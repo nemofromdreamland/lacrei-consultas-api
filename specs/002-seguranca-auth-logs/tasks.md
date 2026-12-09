@@ -104,7 +104,7 @@ token.
 
 **⚠️ CRITICAL**: T012, T017, T019 e T023 dependem desta fase.
 
-- [ ] T003 [compartilhado] Acrescentar a `config/env.py` (com type hints e docstring de uma linha cada), sem mudar os helpers existentes:
+- [X] T003 [compartilhado] Acrescentar a `config/env.py` (com type hints e docstring de uma linha cada), sem mudar os helpers existentes:
   - `env_positive_int(name: str, default: int, *, minimo: int = 1) -> int`: usa `env_int`; valor menor que `minimo` levanta `ImproperlyConfigured(f"{name} deve ser um número inteiro maior ou igual a {minimo}.")`. Usado com `minimo=1` para `JWT_ACCESS_TOKEN_MINUTES`, `JWT_REFRESH_TOKEN_HOURS` e `DJANGO_SECURE_HSTS_SECONDS`, e `minimo=0` para `THROTTLE_NUM_PROXIES`.
   - `env_rate(name: str, default: str) -> str`: aceita só `^[1-9][0-9]*/(s|sec|m|min|h|hour|d|day)$` (o DRF aceita qualquer palavra que comece com s/m/h/d; aqui a lista é fechada, como em [contracts/limites.md](contracts/limites.md)); senão `ImproperlyConfigured(f"{name} deve ter o formato <número>/<unidade>, com unidade s, sec, m, min, h, hour, d ou day.")`. A mensagem não repete o valor.
   - `env_origins(name: str = "CORS_ALLOWED_ORIGINS") -> list[str]`: usa `env_list`; vazio → `[]`. Qualquer item que contenha `*` → `ImproperlyConfigured("CORS_ALLOWED_ORIGINS não aceita '*'. Liste as origens.")` (texto do contrato [cors.md](contracts/cors.md)). Cada item é validado com `urllib.parse.urlsplit`: esquema `http` ou `https`, `netloc` não vazio e sem `@`, `path`, `query` e `fragment` vazios (barra final conta como caminho); senão `ImproperlyConfigured(f"{name} tem uma origem inválida: '{item}'. Use esquema://host[:porta], sem caminho nem barra final.")`.
