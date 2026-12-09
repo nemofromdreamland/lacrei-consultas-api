@@ -307,7 +307,7 @@ correspondente; corrigido, fica verde.
   - `docs/adr/0003-codigos-de-ambiente-e-versao-no-build.md` (R6)
   - Cobre: P7 (documentação viva).
   - Commit: `docs(adr): ADRs 0001 a 0003 de configuração`
-- [ ] T028 Escrever os ADRs de respostas da API, no mesmo modelo, e as três linhas no índice de `docs/DECISOES_E_ERROS.md`:
+- [X] T028 Escrever os ADRs de respostas da API, no mesmo modelo, e as três linhas no índice de `docs/DECISOES_E_ERROS.md`:
   - `docs/adr/0004-envelope-de-erro-unico.md` (R8, incluindo `APPEND_SLASH = False`)
   - `docs/adr/0005-identificador-da-requisicao-uuid4.md` (R9)
   - `docs/adr/0006-health-sem-sql-proprio-e-503-com-corpo-de-saude.md` (R7, citando a emenda 1.1.0 de P4 e, em "Do que abrimos mão": o risco aceito de servidor que aceita conexão mas não responde, não coberto pelo `connect_timeout` de 3 s; e o fato de a libpq aplicar o `connect_timeout` **por endereço**, então um host de banco que resolve para vários IPs pode fazer o 503 passar de 4 s)

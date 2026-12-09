@@ -11,6 +11,9 @@ Cada decisão tem um arquivo próprio em `docs/adr/`. Esta tabela é o índice.
 | [0001](adr/0001-settings-por-ambiente-e-debug-desligado.md) | Settings divididas por ambiente e `DEBUG` desligado por padrão | Exceção F403/F405 do Ruff em `config/settings/*.py`; sem página de depuração por padrão | 001 | aceita |
 | [0002](adr/0002-variaveis-de-ambiente-com-leitor-proprio.md) | Configuração por variáveis de ambiente com leitor próprio de `.env` | Formato de `.env` simplificado (sem aspas, `export` ou interpolação); código próprio a manter | 001 | aceita |
 | [0003](adr/0003-codigos-de-ambiente-e-versao-no-build.md) | Códigos de ambiente (`APP_ENV`) e versão definida no build | Sem valor `test`; versão sempre `dev` fora da imagem | 001 | aceita |
+| [0004](adr/0004-envelope-de-erro-unico.md) | Envelope de erro único para DRF e Django | Mensagens genéricas; URL sem barra final não é redirecionada | 001 | aceita |
+| [0005](adr/0005-identificador-da-requisicao-uuid4.md) | Identificador da requisição com `X-Request-ID` e UUID4 | Valor do cliente pode se repetir; inválido descartado em silêncio | 001 | aceita |
+| [0006](adr/0006-health-sem-sql-proprio-e-503-com-corpo-de-saude.md) | Health check sem SQL próprio e 503 com corpo de saúde | Banco que aceita conexão e não responde não é limitado a 3 s; `connect_timeout` por endereço | 001 | aceita |
 
 <!-- uma linha por ADR, na ordem de criação; ex.:
 | [0001](adr/0001-autenticacao-jwt.md) | Autenticação com JWT (simplejwt) | Sem revogação de token nesta versão | 002 | aceita |
