@@ -21,6 +21,11 @@ services:
     environment:
       DJANGO_SETTINGS_MODULE: config.settings.development
       POSTGRES_HOST: db
+    # Com o db parado, o nome "db" some do DNS do Docker e a resolução levava cerca de 8 s,
+    # fora do limite de 4 s do health (SC-002). O connect_timeout de 3 s não cobre o DNS.
+    dns_opt:
+      - timeout:1
+      - attempts:1
     depends_on:
       db:
         condition: service_healthy
