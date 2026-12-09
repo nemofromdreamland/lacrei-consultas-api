@@ -59,7 +59,22 @@ Cada decisão tem um arquivo próprio em `docs/adr/`. Esta tabela é o índice.
 - **Como evitar:** usar `--entrypoint` em verificações da imagem; registrado no ADR 0008.
 - **Origem:** Claude Code (instrução do `tasks.md`)
 
-## Melhorias propostas
+### E-003 — 503 do health levava 9 s com o banco parado no compose
+- **Data / spec:** 2026-12-08 · 001
+- **Sintoma:** na validação do quickstart (T031), `docker compose stop db` seguido de `curl` no
+  health respondeu 503 em 9,1 s; o SC-002 exige no máximo 4 s. Com `docker compose pause db`, o
+  tempo ficou em 3,6 s.
+- **Causa raiz:** com o contêiner parado, o nome `db` deixa de existir no DNS interno do Docker,
+  que repassa a consulta ao DNS do computador; a resolução só falhava depois de cerca de 8 s
+  (medido com `socket.getaddrinfo` dentro do `web`). O `connect_timeout` de 3 s só conta depois
+  de o nome ser resolvido. Os testes automatizados não pegam isso porque simulam a falha.
+- **Correção:** `dns_opt: [timeout:1, attempts:1]` no serviço `web` do `docker-compose.yml`
+  (commit `fix(docker): limita a resolução de DNS do web para o 503 do health caber em 4 s`). 503
+  medido em 1,3 a 1,6 s depois da correção.
+- **Como evitar:** o passo 2 do quickstart mede os dois cenários (`stop` e `pause`); o ADR 0006
+  registra que o tempo de DNS precisa ser medido de novo na plataforma de deploy (005).
+- **Origem:** ambiente (Docker Desktop no Windows), encontrado pelo Claude Code
+
 
 | ID | Melhoria | Motivo | Esforço (P/M/G) | Prioridade |
 | --- | --- | --- | --- | --- |

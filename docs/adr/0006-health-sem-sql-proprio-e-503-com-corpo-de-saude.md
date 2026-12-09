@@ -34,6 +34,11 @@ só `GET` e responde as quatro chaves `status`, `database`, `environment` e `ver
 - **`connect_timeout` vale por endereço:** a libpq aplica os 3 s a cada IP. Um host de banco que
   resolve para vários IPs pode fazer o 503 passar de 4 s (ex.: 2 IPs fora do ar, cerca de 6 s).
   Mitigação: o compose usa um único host (`db`); revisitar na 005 com o banco gerenciado.
+- **Resolução de DNS fora do `connect_timeout`:** os 3 s só começam depois de o nome do host
+  ser resolvido. No compose, com o `db` parado, o nome some do DNS do Docker e a resolução
+  falhava em cerca de 8 s, levando o 503 a 9,1 s (E-003). Mitigação: `dns_opt` `timeout:1` e
+  `attempts:1` no serviço `web` (503 medido em 1,3 a 1,6 s; pior caso 1 s + 3 s = 4 s). Em
+  outra plataforma (005), o tempo de DNS precisa ser medido de novo.
 - **HEAD e OPTIONS respondem 405:** alguns monitores usam HEAD. Mitigação: Docker e Render (005)
   usam GET.
 - **Conexão nova por requisição:** com `CONN_MAX_AGE = 0`, cada chamada ao health abre uma
