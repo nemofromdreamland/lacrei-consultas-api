@@ -215,7 +215,7 @@ em no máximo 4 s.
   - Testes unitários em `apps/core/tests/test_health.py` (`APITestCase`): `test_banco_disponivel_retorna_true_com_postgresql_no_ar`; `test_banco_disponivel_retorna_false_quando_a_conexao_falha` (mock de `ensure_connection` levantando `OperationalError`); `test_banco_disponivel_retorna_false_quando_a_conexao_nao_e_utilizavel` (mock de `is_usable` devolvendo `False`); `test_banco_configurado_com_connect_timeout_de_3_segundos`.
   - Cobre: FR-008, FR-009, FR-010, FR-011, SC-002.
   - Commit: `feat(core): endpoint de saúde com verificação do banco`
-- [ ] T017 [US2] [compartilhado] Editar `config/urls.py`: `path("api/v1/", include("apps.core.urls"))`. Depende de T016.
+- [X] T017 [US2] [compartilhado] Editar `config/urls.py`: `path("api/v1/", include("apps.core.urls"))`. Depende de T016.
   - Cobre: FR-008. Testes ponta a ponta em T018.
   - Commit: `build(config): rota api/v1/ para a app core`
 - [ ] T018 [US2] Acrescentar a `apps/core/tests/test_health.py` os testes ponta a ponta. Na docstring do módulo, registrar os casos de P2 que não se aplicam, com a justificativa do plan.md e do research.md R17: 400 N/A (o endpoint não recebe entrada), 409 N/A (sem regra de negócio), 401 substituído por "sem credenciais responde 200" (endpoint público por P3), 404 coberto pela rota sem barra final e pelos testes de rota inexistente de T015. Testes:

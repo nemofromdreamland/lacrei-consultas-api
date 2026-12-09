@@ -1,4 +1,8 @@
-urlpatterns: list = []
+from django.urls import include, path
+
+urlpatterns = [
+    path("api/v1/", include("apps.core.urls")),
+]
 
 # Erros fora do DRF (roteamento, host inválido, middleware) também saem no envelope JSON.
 handler400 = "apps.core.exceptions.bad_request"
