@@ -74,16 +74,15 @@ LOGGING = {
     "filters": {
         "request_id": {"()": "apps.core.logging.RequestIdFilter"},
     },
+    # Uma linha JSON por registro, com lista fechada de chaves e exceção sem mensagem (ADR 0014).
     "formatters": {
-        "texto": {
-            "format": "%(asctime)s %(levelname)s %(name)s request_id=%(request_id)s %(message)s"
-        },
+        "json": {"()": "apps.core.logging.JsonFormatter"},
     },
     "handlers": {
         "console": {
             "class": "logging.StreamHandler",
             "stream": "ext://sys.stdout",
-            "formatter": "texto",
+            "formatter": "json",
             "filters": ["request_id"],
         },
     },
