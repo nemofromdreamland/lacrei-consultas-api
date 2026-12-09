@@ -87,7 +87,7 @@ token.
 
 **Purpose**: status do roadmap e dependências novas.
 
-- [ ] T001 Atualizar `docs/ROADMAP.md`: linha `002-seguranca-auth-logs` com status "em implementação" (coluna "Branch / PR" continua `002-seguranca-auth-logs`). Antes, confirmar que a constituição está na 1.2.0 (P3 com a exceção da senha) e que o `/speckit-analyze` rodou sem achados CRITICAL; se faltar algo, PARAR e avisar.
+- [X] T001 Atualizar `docs/ROADMAP.md`: linha `002-seguranca-auth-logs` com status "em implementação" (coluna "Branch / PR" continua `002-seguranca-auth-logs`). Antes, confirmar que a constituição está na 1.2.0 (P3 com a exceção da senha) e que o `/speckit-analyze` rodou sem achados CRITICAL; se faltar algo, PARAR e avisar.
   - Cobre: regra do `docs/ROADMAP.md` ("em implementação" ao começar o `/speckit-implement`).
   - Commit: `docs(roadmap): spec 002 em implementação`
 - [ ] T002 [compartilhado] Adicionar as dependências com `poetry add "djangorestframework-simplejwt@~5.5.1" "django-cors-headers@~4.9.0"` (grupo main). Não mexer em `INSTALLED_APPS` ainda (entra em T012 e T019). Conferir que `pyjwt` veio como transitiva e que `poetry check` passa.

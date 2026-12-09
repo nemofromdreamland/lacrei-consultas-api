@@ -5,7 +5,7 @@ Ordem de execução das specs. Atualize o status conforme as regras abaixo.
 | Spec | Objetivo | Status | Branch / PR |
 | --- | --- | --- | --- |
 | 001-fundacao | Projeto, Docker, health, erros JSON, CI mínima (lint, testes e build) | concluída | `001-fundacao` · [PR #2](https://github.com/nemofromdreamland/lacrei-consultas-api/pull/2) |
-| 002-seguranca-auth-logs | JWT, CORS, sanitização, throttling, logs | em especificação | `002-seguranca-auth-logs` |
+| 002-seguranca-auth-logs | JWT, CORS, sanitização, throttling, logs | em implementação | `002-seguranca-auth-logs` |
 | 003-profissionais | CRUD de profissionais | a fazer | |
 | 004-consultas | CRUD de consultas e busca por profissional | a fazer | |
 | 005-cicd-docs | Build, deploy Render + Neon, Swagger, rollback, README | a fazer | |
