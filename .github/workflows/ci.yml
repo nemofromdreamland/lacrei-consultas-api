@@ -22,13 +22,16 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
+        id: python
         with:
           python-version: ${{ env.PYTHON_VERSION }}
+      # O cache inclui os virtualenvs do Poetry, presos ao caminho do Python: a versão exata
+      # (3.13.x) entra na chave para não restaurar um venv de um Python que não existe mais.
       - name: Cache do Poetry
         uses: actions/cache@v6
         with:
           path: ~/.cache/pypoetry
-          key: poetry-${{ runner.os }}-${{ hashFiles('poetry.lock') }}
+          key: poetry-${{ runner.os }}-py${{ steps.python.outputs.python-version }}-${{ hashFiles('poetry.lock') }}
       - name: Instalar Poetry
         run: pip install "poetry==${POETRY_VERSION}"
       - name: Instalar dependências
@@ -64,13 +67,16 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
+        id: python
         with:
           python-version: ${{ env.PYTHON_VERSION }}
+      # O cache inclui os virtualenvs do Poetry, presos ao caminho do Python: a versão exata
+      # (3.13.x) entra na chave para não restaurar um venv de um Python que não existe mais.
       - name: Cache do Poetry
         uses: actions/cache@v6
         with:
           path: ~/.cache/pypoetry
-          key: poetry-${{ runner.os }}-${{ hashFiles('poetry.lock') }}
+          key: poetry-${{ runner.os }}-py${{ steps.python.outputs.python-version }}-${{ hashFiles('poetry.lock') }}
       - name: Instalar Poetry
         run: pip install "poetry==${POETRY_VERSION}"
       - name: Instalar dependências
