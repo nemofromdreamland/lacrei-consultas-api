@@ -1,5 +1,5 @@
-# Segredos e controle de versão
-.env
+# Segredos e controle de versão (qualquer .env*, inclusive .env.local e .env.production)
+.env*
 .git
 .gitignore
 
