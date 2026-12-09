@@ -330,7 +330,7 @@ correspondente; corrigido, fica verde.
 - [X] T035 [US2] [compartilhado] Correção encontrada em T031: com `docker compose stop db`, o 503 do health levou 9,1 s (SC-002 exige no máximo 4 s), porque o nome `db` some do DNS do Docker e a resolução falhava só depois de cerca de 8 s, antes de o `connect_timeout` de 3 s começar a contar. Acrescentar ao serviço `web` do `docker-compose.yml` `dns_opt: [timeout:1, attempts:1]` (falha de DNS em cerca de 1 s; pior caso 1 s + 3 s = 4 s). Registrar no ADR 0006 e em `docs/DECISOES_E_ERROS.md` (E-003).
   - Cobre: SC-002, FR-009. Verificação: refazer o passo 2 do quickstart com `stop` e com `pause`.
   - Commit: `fix(docker): limita a resolução de DNS do web para o 503 do health caber em 4 s`
-- [ ] T032 Rodar `/speckit-converge` para conferir o código contra spec.md, plan.md e tasks.md. Se ele acrescentar tarefas a este arquivo, implementá-las (uma por commit, com lint e testes) antes de seguir.
+- [X] T032 Rodar `/speckit-converge` para conferir o código contra spec.md, plan.md e tasks.md. Se ele acrescentar tarefas a este arquivo, implementá-las (uma por commit, com lint e testes) antes de seguir.
   - Commit: só o que o converge gerar.
 - [ ] T033 Preparar e abrir o PR: `git fetch origin && git rebase origin/main` (sem force push na `main`; na branch da spec, `git push --force-with-lease` só se o rebase reescrever commits já enviados), CI verde, e `gh pr create --base main --head 001-fundacao` com título `feat(fundacao): fundação do serviço de consultas (spec 001)` e descrição com:
   - **O que mudou**: projeto Django 5.2 + DRF, settings por ambiente, health, envelope de erro, `X-Request-ID`, `wait_for_db`, Docker/compose, CI; lista dos ADRs 0001–0009; nenhum modelo de domínio.
