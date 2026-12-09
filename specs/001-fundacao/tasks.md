@@ -146,7 +146,7 @@ cabeçalho, ausência de stack trace/SQL/caminhos e o registro no log.
 
 ### Identificador da requisição
 
-- [ ] T010 [US3] Implementar o identificador da requisição (R9, [contracts/request-id.md](contracts/request-id.md)), com type hints:
+- [X] T010 [US3] Implementar o identificador da requisição (R9, [contracts/request-id.md](contracts/request-id.md)), com type hints:
   - `apps/core/request_id.py`: `ContextVar` com o valor atual; `get_request_id()` devolve `"-"` fora de requisição; validação com `re.fullmatch(r"[A-Za-z0-9._-]{1,128}", valor)`, só ASCII; geração com `str(uuid.uuid4())` (36 caracteres, minúsculo, com hifens).
   - `apps/core/middleware.py`: `RequestIdMiddleware` lê `X-Request-ID`, reaproveita se válido ou gera um novo, grava em `request.request_id` e na `ContextVar`, escreve `X-Request-ID` em toda resposta e restaura a `ContextVar` com `reset` em `finally`.
   - `apps/core/logging.py`: `RequestIdFilter` injeta `record.request_id` (valor atual ou `"-"`).
