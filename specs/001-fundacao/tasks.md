@@ -208,7 +208,7 @@ URLconf de teste).
 credenciais dá 200 com as quatro chaves; com `docker compose stop db`, dá 503 com `"unavailable"`
 em no máximo 4 s.
 
-- [ ] T016 [US2] Implementar o health (R7, [contracts/health.md](contracts/health.md)), com type hints:
+- [X] T016 [US2] Implementar o health (R7, [contracts/health.md](contracts/health.md)), com type hints:
   - `apps/core/health.py`: `banco_disponivel() -> bool` com `connection.ensure_connection()` seguido de `connection.is_usable()`, capturando `django.db.Error`; em falha, registra no logger `api.health` uma linha curta sem host, usuário, senha nem mensagem do driver. **Sem `cursor()`.**
   - `apps/core/views.py`: `HealthView(APIView)` com `authentication_classes = []`, `permission_classes = [AllowAny]` (única exceção permitida por P3 nesta spec) e `http_method_names = ["get"]`; devolve `{"status", "database", "environment", "version"}` com `database` de `banco_disponivel()`, `status` igual a `database`, `environment` de `settings.APP_ENV`, `version` de `settings.APP_VERSION`; 200 quando `"ok"`, 503 quando `"unavailable"` (corpo de saúde, não o envelope).
   - `apps/core/urls.py`: `path("health/", HealthView.as_view(), name="health")`.
