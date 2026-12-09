@@ -4,6 +4,7 @@ import json
 import logging
 
 from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
+from django.core.exceptions import SuspiciousOperation
 from django.http import Http404
 from django.test import override_settings
 from rest_framework import exceptions, status
@@ -64,6 +65,13 @@ class ExceptionHandlerTests(APITestCase):
         response = self._tratar(DjangoPermissionDenied("detalhe interno"))
         self.assertEqual(response.status_code, 403)
         self.assertEqual(response.data["error"]["code"], "permission_denied")
+
+    def test_suspicious_operation_vira_bad_request_400_sem_log_de_erro(self):
+        with self.assertNoLogs("api.errors", level="ERROR"):
+            response = self._tratar(SuspiciousOperation("detalhe interno"))
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.data["error"]["code"], "bad_request")
+        self.assertEqual(response.data["error"]["message"], MENSAGENS["bad_request"])
 
     def test_excecao_inesperada_vira_internal_error_500_e_registra_em_api_errors(self):
         with self.assertLogs("api.errors", level="ERROR") as logs:
@@ -225,6 +233,11 @@ class ErrosPontaAPontaTests(EnvelopeAssertionsMixin, APITestCase):
         erro = self.assertEnvelope(response, 400, "bad_request")
         self.assertEqual(response["X-Request-ID"], "host-001")
         self.assertEqual(erro["request_id"], "host-001")
+
+    @override_settings(DATA_UPLOAD_MAX_NUMBER_FIELDS=2)
+    def test_parametros_demais_na_url_retornam_400_bad_request_no_envelope(self):
+        response = self.client.get("/so-get/?a=1&b=2&c=3")
+        self.assertEnvelope(response, 400, "bad_request")
 
     def test_permissao_negada_retorna_403_permission_denied_no_envelope(self):
         response = self.client.get("/proibido/")

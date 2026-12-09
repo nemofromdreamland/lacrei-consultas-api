@@ -8,6 +8,7 @@ import logging
 from typing import Any
 
 from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
+from django.core.exceptions import SuspiciousOperation
 from django.http import Http404, HttpRequest, JsonResponse
 from rest_framework import exceptions
 from rest_framework.response import Response
@@ -67,6 +68,12 @@ def api_exception_handler(exc: Exception, context: dict[str, Any]) -> Response:
         exc = exceptions.NotFound()
     elif isinstance(exc, DjangoPermissionDenied):
         exc = exceptions.PermissionDenied()
+    elif isinstance(exc, SuspiciousOperation):
+        # Requisição malformada (ex.: parâmetros demais): 400, como o Django faria fora do DRF.
+        # O log leva só o tipo, porque a mensagem pode trazer dados enviados pela pessoa cliente.
+        logger.warning("Requisição suspeita recusada: %s.", type(exc).__name__)
+        set_rollback()
+        return Response(montar_envelope("bad_request", 400), status=400)
 
     if not isinstance(exc, exceptions.APIException):
         logger.error("Erro inesperado ao processar a requisição.", exc_info=exc)
