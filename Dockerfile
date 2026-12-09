@@ -31,7 +31,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 COPY --from=build /app/.venv /app/.venv
 COPY . /app
 
-RUN useradd --uid 1000 --no-create-home --shell /usr/sbin/nologin app
+# Com home: o gunicorn 27 cria o socket do servidor de controle em ~/.
+RUN useradd --uid 1000 --create-home --shell /usr/sbin/nologin app
 USER app
 
 EXPOSE 8000
