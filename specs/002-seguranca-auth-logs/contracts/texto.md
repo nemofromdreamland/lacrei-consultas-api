@@ -33,5 +33,8 @@ Exemplos:
 Funções puras em `apps/core/sanitizers.py` (com type hints): `contem_html(texto: str) -> bool` e
 `contem_controle(texto: str, multilinha: bool) -> bool`.
 
-Senha (`password` do pedido de token): só `max_length=128`; espaços e qualquer caractere são
-preservados. Isenção registrada em ADR (Clarifications da spec).
+Senha (`password` do pedido de token): só `max_length=128`; espaços, marcação e caracteres de
+controle são preservados. Exceção prevista na P3 desde a constituição 1.2.0; o ADR 0011 explica
+a decisão. Única recusa além do tamanho: o caractere nulo (`\x00`), que o `CharField` do DRF
+recusa em todo campo de texto (`ProhibitNullCharactersValidator`). Não é a regra de texto do
+projeto, e os formulários do Django também recusam `\x00`, então nenhuma senha válida o contém.

@@ -205,7 +205,7 @@ reprova a alteração que gerar qualquer alerta. Em produção, o serviço só a
 redireciona HTTP para HTTPS, instrui os navegadores a usar só HTTPS (HSTS) e marca os cookies que
 emitir como seguros.
 
-**Why this priority**: cumpre a seção Vigência da constituição 1.1.0 e o FR-006 da 001, mas não
+**Why this priority**: cumpre a seção Vigência da constituição (desde a 1.1.0) e o FR-006 da 001, mas não
 muda o comportamento visível em desenvolvimento.
 
 **Independent Test**: rodar a checagem de segurança de implantação com a configuração de produção
