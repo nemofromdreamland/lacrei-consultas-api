@@ -27,6 +27,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     APP_VERSION=$APP_VERSION \
     WEB_CONCURRENCY=2
 
+# Mesmo padrão do config/wsgi.py, para o entrypoint (manage.py) e o gunicorn usarem as mesmas
+# settings. O docker-compose.yml troca para development.
+ENV DJANGO_SETTINGS_MODULE=config.settings.production
+
 # Os scripts do venv guardam caminho absoluto: copiar para o mesmo /app/.venv.
 COPY --from=build /app/.venv /app/.venv
 COPY . /app
