@@ -33,8 +33,8 @@ cp .env.example .env
 docker compose up --build
 ```
 
-Na primeira vez leva cerca de 1 a 3 minutos (download das imagens e instalação das dependências),
-sem contar a instalação do Docker. A aplicação espera o banco responder (nova tentativa a cada
+Medido num clone limpo: 43 s do comando até o health responder 200, com as imagens base do
+Python e do PostgreSQL já baixadas; na primeira vez, some o download delas (algumas centenas de MB). A aplicação espera o banco responder (nova tentativa a cada
 1 s, por até 60 s), aplica as migrations e sobe o gunicorn em `http://localhost:8000`.
 
 Os valores do `.env.example` funcionam localmente sem edição. O `.env` nunca vai para o Git nem
