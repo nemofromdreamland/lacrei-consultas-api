@@ -221,3 +221,14 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Projeto
+staticfiles/
+schema.yml
+
+# Agentes de IA: configuração pessoal, não versionar
+.claude/settings.local.json
+
+# Editor
+.vscode/
+*.code-workspace

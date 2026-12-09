@@ -1,0 +1,86 @@
+# AGENTS.md — API de Consultas · Lacrei Saúde
+
+API RESTful (Django 5.2 + DRF) para gerenciar profissionais de saúde e consultas, com JWT, PostgreSQL, Docker e CI no GitHub Actions. Desafio técnico da Lacrei Saúde: código é cuidado.
+
+## Fontes de verdade (nesta ordem)
+1. `.specify/memory/constitution.md` — princípios inegociáveis.
+2. `specs/NNN-*/spec.md`, `plan.md`, `tasks.md` da spec em andamento.
+3. Este arquivo.
+Se algo conflitar, pare e pergunte. Não resolva conflito por conta própria.
+
+## Comandos
+- Instalar dependências: `poetry install`
+- Subir tudo com Docker: `cp .env.example .env && docker compose up --build`
+- Só o banco (para rodar local): `docker compose up -d db`
+- Migrations: `poetry run python manage.py makemigrations <app>` e `poetry run python manage.py migrate`
+- Servidor local: `poetry run python manage.py runserver`
+- Testes + cobertura: `poetry run coverage run manage.py test && poetry run coverage report`
+- Testes de uma app: `poetry run python manage.py test apps.consultas`
+- Lint: `poetry run ruff check .` · Formatação: `poetry run ruff format .`
+- Schema OpenAPI: `poetry run python manage.py spectacular --validate --fail-on-warn --file schema.yml`
+- Checagem de produção: `DJANGO_SETTINGS_MODULE=config.settings.production poetry run python manage.py check --deploy`
+- Criar usuário da API: `docker compose exec web python manage.py createsuperuser`
+- Logs: `docker compose logs -f web`
+
+Antes de dizer que uma tarefa terminou, rode SEMPRE: ruff check, ruff format --check e os testes da app alterada.
+
+## Estrutura
+- `config/` — settings (`base`, `development`, `test`, `production`), urls, wsgi/asgi
+- `apps/core/` — health, exceptions (envelope de erro), middleware (request id, access log), sanitizers, fields, constants, schema helpers
+- `apps/profissionais/` — modelo, serializers, viewset, filtros, testes
+- `apps/consultas/` — modelo, regras (`services.py`), viewset, busca por profissional, testes
+- `apps/pagamentos/` — gateway Asaas (porta + mock + real), webhook, testes
+- `docker/`, `Dockerfile`, `docker-compose*.yml`, `.env.example`
+- `.github/workflows/` — `ci.yml`, `deploy.yml`
+- `docs/` — `adr/` (uma decisão por arquivo), `DECISOES_E_ERROS.md` (índice dos ADRs, erros e melhorias), `ROADMAP.md`, `ROLLBACK.md`, `ASAAS.md`, `ARQUITETURA.md`
+- `specs/` e `.specify/` — artefatos do Spec Kit
+
+## Convenções
+- Domínio em português (modelos, campos, rotas); código de infraestrutura pode ser em inglês. Mensagens para a pessoa usuária em português do Brasil, com linguagem neutra.
+- Rotas sob `/api/v1/`, plural, com barra final. PK sempre UUID.
+- Toda entrada passa por serializer; todo texto usa `SanitizedCharField`.
+- Regras de negócio em `services.py` (funções puras quando possível), não nas views.
+- Erros sempre no envelope `{"error": {"code", "message", "details", "request_id"}}`, via exceções de `apps/core/exceptions.py`.
+- Testes em `apps/<app>/tests/test_*.py` com `APITestCase`; um teste por comportamento; nome descreve o comportamento (`test_cria_consulta_no_passado_retorna_400`). Datas relativas a `timezone.now()`.
+- Logs via `logging.getLogger("api.<area>")`, sem dados pessoais.
+- Commits: Conventional Commits com escopo (`feat(consultas): ...`). Um assunto por commit, lint e testes passando.
+- Branch por spec: `NNN-nome`. PR para `main` com CI verde.
+- Toda decisão técnica vira um ADR em `docs/adr/NNNN-titulo.md` (modelo em `docs/adr/0000-modelo.md`), no mesmo PR, com a linha correspondente no índice de `docs/DECISOES_E_ERROS.md`. Erros, melhorias e dependências novas também vão para esse arquivo.
+- Documentação em português do Brasil, para quem não acompanhou o projeto: números concretos, nada de "robusto" ou "escalável" sem explicação, e todo ADR com "Do que abrimos mão" preenchido.
+
+## Coordenação entre agentes (revezamento)
+- Um agente ativo por vez, na mesma pasta e na mesma branch. Quem estiver disponível começa a spec (Claude Code ou Codex); quando a sessão dele acaba, o outro continua do ponto exato em que parou. Nunca os dois escrevendo ao mesmo tempo.
+- Informações de stack e contexto que o Spec Kit gera no plan ficam sempre neste `AGENTS.md`, que os dois agentes leem. Se o plan escrever no `CLAUDE.md`, mova o conteúdo para cá no mesmo commit.
+- O estado do trabalho vive em arquivos, não na memória do agente: `tasks.md` (tarefas marcadas), commits e `specs/<spec>/handoff.md`.
+- Commit pequeno ao fim de cada tarefa concluída, com lint e testes da app passando e a tarefa marcada em `tasks.md`. Uma sessão interrompida perde no máximo uma tarefa.
+- Ao encerrar a sessão (limite chegando, fim do dia ou troca de agente): termine a tarefa atual ou desfaça o que está pela metade, atualize `specs/<spec>/handoff.md` com o modelo abaixo e faça o commit `chore(handoff): <spec> após tarefa <ID>`.
+- Ao assumir, antes de escrever código: leia este arquivo, `docs/ROADMAP.md`, `spec.md`, `plan.md`, `tasks.md` e `handoff.md` da spec; rode `git status`, `git log --oneline -10` e os testes. Se houver mudanças não commitadas sem handoff: se os testes passam, termine a tarefa; se não, guarde com `git stash` e registre no handoff.
+- Mudança em arquivo compartilhado (`pyproject.toml`, `poetry.lock`, `config/**`, `docker*`, `Dockerfile`, `.github/workflows/**`) sempre em commit separado e citada no handoff.
+- Trabalho em paralelo só fora do código: enquanto um agente implementa, o outro pode preparar a próxima spec, escrevendo apenas em `specs/<próxima spec>/`, num worktree separado (outra janela do VS Code).
+- Ordem de merge = número da spec. Rebase na `main` antes de abrir PR.
+
+### Modelo de `specs/<spec>/handoff.md`
+- **Agente e data/hora:**
+- **Branch e último commit:**
+- **Concluído nesta sessão (IDs de tasks.md):**
+- **Em andamento (o que ficou pela metade e onde):**
+- **Próxima tarefa:**
+- **Estado de testes e lint:**
+- **Decisões tomadas que ainda não viraram ADR:**
+- **Problemas abertos e armadilhas:**
+- **Comandos para retomar:**
+
+## Nunca faça
+- SQL cru (`raw()`, `extra()`, `cursor()`, f-string em query).
+- Desligar a autenticação global ou adicionar `AllowAny` fora de token, health, docs e webhook.
+- `CORS_ALLOW_ALL_ORIGINS = True` ou `*` em origens.
+- Versionar `.env`, chaves, tokens ou dumps de banco.
+- Registrar em log senha, token, header Authorization, corpo de requisição ou dados pessoais.
+- Editar migration que já está na `main` (crie uma nova).
+- Editar `poetry.lock` à mão (use `poetry add` / `poetry remove`).
+- Baixar `fail_under`, apagar ou pular testes, ou usar `# noqa` sem justificativa no comentário.
+- Usar SQLite, inclusive em testes.
+- Push direto ou force push na `main`.
+- Rodar `docker compose down -v` sem pedir (apaga o banco).
+- Alterar a constituição sem pedido explícito.
+- Implementar algo fora da spec em andamento.
