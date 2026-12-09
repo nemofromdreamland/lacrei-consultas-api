@@ -203,8 +203,12 @@ Cada item segue o formato Decisão / Justificativa / Alternativas. Não restou n
   em dois estágios a partir de `python:3.13-slim`: o estágio de build instala o Poetry (versão
   fixa 2.0.1) e as dependências de produção num `.venv` (`poetry install --only main --no-root`);
   o estágio final copia só o `.venv` e o código, roda com usuário sem privilégios (`app`, UID
-  1000), define `PYTHONDONTWRITEBYTECODE=1`, `PYTHONUNBUFFERED=1`, `ARG/ENV APP_VERSION=dev` e
-  `EXPOSE 8000`. `.dockerignore` exclui `.env`, `.git`, `specs/`, `docs/`, caches e testes de
+  1000). Caminhos: `WORKDIR /app` nos dois estágios; `ENV POETRY_VIRTUALENVS_IN_PROJECT=true` no
+  build, para o venv nascer em `/app/.venv`; o estágio final copia `/app/.venv` para o **mesmo**
+  caminho `/app/.venv`, porque os scripts do venv (`gunicorn`, `python`) guardam caminho
+  absoluto; `ENV PATH="/app/.venv/bin:$PATH"` no final, para `python` e `gunicorn` do `CMD` e do
+  entrypoint virem do venv; o código fica em `/app`. A imagem final também define
+  `PYTHONDONTWRITEBYTECODE=1`, `PYTHONUNBUFFERED=1`, `ARG/ENV APP_VERSION=dev` e `EXPOSE 8000`. `.dockerignore` exclui `.env`, `.git`, `specs/`, `docs/`, caches e testes de
   cobertura.
 - **Justificativa**: `runserver` não é feito para produção; gunicorn é o servidor WSGI mais usado
   com Django e tem uma dependência só. Dois estágios deixam o Poetry fora da imagem final.
@@ -245,7 +249,11 @@ Cada item segue o formato Decisão / Justificativa / Alternativas. Não restou n
 
 - **Decisão**: em `pyproject.toml`: `target-version = "py313"`, `line-length = 100`,
   `select = ["E", "F", "I", "B", "UP", "S", "DJ", "SIM"]`, `extend-exclude` para migrations.
-  Nenhuma exceção por arquivo prevista; se surgir, vai com comentário justificando (P1).
+  Uma exceção por arquivo prevista: F403/F405 em `config/settings/*.py`, com comentário
+  (settings em camadas). `development.py`, `test.py` e `production.py` herdam de `base.py` com
+  `from .base import *`, padrão documentado do Django para settings divididas (R2, ADR 0001); o
+  import com `*` aciona F403 (import estrela) e F405 (nome possivelmente indefinido), ambos do
+  grupo F. É a única exceção do projeto; qualquer outra vai com comentário justificando (P1).
   Coverage: `source = ["apps", "config"]`, `branch = true`, `omit` de migrations e de
   `config/wsgi.py`, `fail_under = 70`, `show_missing = true`. O coverage 7 lê o `pyproject.toml`
   nativamente no Python 3.11+, sem o extra `[toml]`.

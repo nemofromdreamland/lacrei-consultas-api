@@ -50,7 +50,7 @@ gerenciamento, 1 workflow de CI. Sem usuários nem dados de domínio.
 
 | Princípio | Situação | Como o plano cumpre |
 | --- | --- | --- |
-| **P1 Qualidade** | ✅ | Ruff com E, F, I, B, UP, S, DJ, SIM em `pyproject.toml`; CI falha em `ruff check` e `ruff format --check`; type hints nas funções públicas de `health.py`, `request_id.py`, `exceptions.py` e `config/env.py`; nenhuma exceção por arquivo prevista. |
+| **P1 Qualidade** | ✅ | Ruff com E, F, I, B, UP, S, DJ, SIM em `pyproject.toml`; CI falha em `ruff check` e `ruff format --check`; type hints nas funções públicas de `health.py`, `request_id.py`, `exceptions.py` e `config/env.py`; uma exceção por arquivo prevista: F403/F405 em `config/settings/*.py`, com comentário (settings em camadas). |
 | **P2 Testes** | ✅ (com N/A registrado) | `APITestCase` para health, erros, request id, `wait_for_db` e leitura de ambiente; PostgreSQL local e na CI; `fail_under = 70`. No health, 400 e 409 são N/A (sem entrada e sem regra de negócio) e o caso 401 vira "sem credenciais responde 200", porque o endpoint é público por P3 — decisão da pessoa responsável em 2026-12-08 ([research.md R17](research.md#r17-testes-da-fundação-p2)). |
 | **P3 Segurança** | ✅ | Só ORM/API do Django; o health usa `ensure_connection()`/`is_usable()`, sem `cursor()`. `AllowAny` apenas no health. Permissão padrão `IsAuthenticated`. Segredos só por variável de ambiente, `.env` fora do Git e da imagem, `.env.example` documentando cada variável. Logs sem corpo, tokens ou dados pessoais; `X-Request-ID` inválido é descartado. Sem entrada de texto nesta spec, então `SanitizedCharField` ainda não é necessário (entra na 002). CORS não é configurado (nenhuma origem é aceita; entra na 002). |
 | **P4 JSON padronizado** | ✅ (constituição 1.1.0) | Envelope em todos os erros do DRF e do Django (400, 403, 404, 405, 500), sem stack trace, SQL ou caminhos; `DEBUG` desligado por padrão e `APPEND_SLASH = False` para nunca sair HTML. O 503 do health com o corpo de saúde é a exceção única ao envelope prevista em P4 desde a emenda 1.1.0 (ver [Pré-requisito](#pré-requisito-antes-do-speckit-implement)). |
@@ -194,6 +194,7 @@ apps/
     └── tests/
         ├── __init__.py
         ├── urls_falha.py      # URLconf só de teste para provocar 500
+        ├── utils.py           # mixin com assertEnvelope (T015)
         ├── test_health.py
         ├── test_erros.py
         ├── test_request_id.py
