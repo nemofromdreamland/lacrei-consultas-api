@@ -12,7 +12,17 @@ from django.core.exceptions import ImproperlyConfigured
 from django.db import connection
 from rest_framework.test import APITestCase
 
-from config.env import env_bool, env_int, env_list, env_str, load_env_file, require_env
+from config.env import (
+    env_bool,
+    env_int,
+    env_list,
+    env_origins,
+    env_positive_int,
+    env_rate,
+    env_str,
+    load_env_file,
+    require_env,
+)
 
 SETTINGS_MODULES = ("config.settings.production", "config.settings.base")
 
@@ -101,6 +111,99 @@ class EnvHelpersTests(APITestCase):
         ):
             require_env("VAZIA", "ESPACOS")
         self.assertIn("ESPACOS, VAZIA", str(ctx.exception))
+
+
+class EnvHelpersSpec002Tests(APITestCase):
+    """Validação das variáveis novas da spec 002 (FR-010, FR-013)."""
+
+    def test_env_positive_int_usa_padrao_quando_ausente(self):
+        with mock.patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(env_positive_int("X", 15), 15)
+
+    def test_env_positive_int_recusa_zero_e_negativo(self):
+        for valor in ("0", "-3"):
+            with (
+                self.subTest(valor=valor),
+                mock.patch.dict(os.environ, {"X": valor}, clear=True),
+                self.assertRaises(ImproperlyConfigured) as ctx,
+            ):
+                env_positive_int("X", 15)
+            self.assertEqual(str(ctx.exception), "X deve ser um número inteiro maior ou igual a 1.")
+
+    def test_env_positive_int_aceita_zero_com_minimo_zero(self):
+        with mock.patch.dict(os.environ, {"X": "0"}, clear=True):
+            self.assertEqual(env_positive_int("X", 5, minimo=0), 0)
+
+    def test_env_positive_int_recusa_texto(self):
+        with (
+            mock.patch.dict(os.environ, {"X": "abc"}, clear=True),
+            self.assertRaises(ImproperlyConfigured),
+        ):
+            env_positive_int("X", 15)
+
+    def test_env_rate_aceita_unidades_do_contrato(self):
+        for valor in ("5/min", "60/hour", "1000/day", "10/s", "3/m", "2/h", "1/d", "7/sec"):
+            with self.subTest(valor=valor), mock.patch.dict(os.environ, {"T": valor}, clear=True):
+                self.assertEqual(env_rate("T", "5/min"), valor)
+
+    def test_env_rate_usa_padrao_quando_ausente(self):
+        with mock.patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(env_rate("T", "60/hour"), "60/hour")
+
+    def test_env_rate_recusa_formato_invalido(self):
+        for valor in ("5", "5/minuto", "0/min", "-1/min", "abc/min", "5/min/x", "5 /min"):
+            with (
+                self.subTest(valor=valor),
+                mock.patch.dict(os.environ, {"THROTTLE_RATE_TOKEN": valor}, clear=True),
+                self.assertRaises(ImproperlyConfigured) as ctx,
+            ):
+                env_rate("THROTTLE_RATE_TOKEN", "5/min")
+            mensagem = str(ctx.exception)
+            self.assertIn("THROTTLE_RATE_TOKEN", mensagem)
+            self.assertNotIn(valor, mensagem)
+
+    def test_env_origins_vazio_retorna_lista_vazia(self):
+        for ambiente in ({}, {"CORS_ALLOWED_ORIGINS": ""}, {"CORS_ALLOWED_ORIGINS": " , "}):
+            with self.subTest(ambiente=ambiente), mock.patch.dict(os.environ, ambiente, clear=True):
+                self.assertEqual(env_origins(), [])
+
+    def test_env_origins_aceita_lista_valida(self):
+        valor = "https://app.lacrei.org,http://localhost:3000"
+        with mock.patch.dict(os.environ, {"CORS_ALLOWED_ORIGINS": valor}, clear=True):
+            self.assertEqual(env_origins(), ["https://app.lacrei.org", "http://localhost:3000"])
+
+    def test_env_origins_recusa_asterisco_sozinho_ou_na_lista(self):
+        for valor in ("*", "https://app.lacrei.org,*", "https://*.lacrei.org"):
+            with (
+                self.subTest(valor=valor),
+                mock.patch.dict(os.environ, {"CORS_ALLOWED_ORIGINS": valor}, clear=True),
+                self.assertRaises(ImproperlyConfigured) as ctx,
+            ):
+                env_origins()
+            self.assertEqual(
+                str(ctx.exception), "CORS_ALLOWED_ORIGINS não aceita '*'. Liste as origens."
+            )
+
+    def test_env_origins_recusa_sem_esquema_com_barra_final_com_caminho_query_ou_fragmento(self):
+        invalidas = (
+            "app.lacrei.org",
+            "ftp://app.lacrei.org",
+            "https://app.lacrei.org/",
+            "https://app.lacrei.org/app",
+            "https://app.lacrei.org?x=1",
+            "https://app.lacrei.org?",
+            "https://app.lacrei.org#topo",
+            "https://pessoa@app.lacrei.org",
+            "https://",
+        )
+        for valor in invalidas:
+            with (
+                self.subTest(valor=valor),
+                mock.patch.dict(os.environ, {"CORS_ALLOWED_ORIGINS": valor}, clear=True),
+                self.assertRaises(ImproperlyConfigured) as ctx,
+            ):
+                env_origins()
+            self.assertIn(f"origem inválida: '{valor}'", str(ctx.exception))
 
 
 class SettingsPorAmbienteTests(APITestCase):
