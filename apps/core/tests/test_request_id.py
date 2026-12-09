@@ -54,3 +54,35 @@ class RequestIdUnitTests(APITestCase):
         fora = logging.LogRecord("api", logging.INFO, __file__, 1, "msg", None, None)
         filtro.filter(fora)
         self.assertEqual(fora.request_id, "-")
+
+
+class RequestIdPontaAPontaTests(APITestCase):
+    URL = "/api/v1/rota-que-nao-existe/"
+
+    def _assert_uuid4(self, valor: str) -> None:
+        self.assertEqual(len(valor), 36)
+        self.assertEqual(uuid.UUID(valor).version, 4)
+
+    def test_resposta_sem_cabecalho_traz_uuid4_novo(self):
+        response = self.client.get(self.URL)
+        self._assert_uuid4(response["X-Request-ID"])
+
+    def test_cabecalho_valido_volta_igual_na_resposta(self):
+        response = self.client.get(self.URL, HTTP_X_REQUEST_ID="teste-123")
+        self.assertEqual(response["X-Request-ID"], "teste-123")
+
+    def test_cabecalho_invalido_e_substituido_por_uuid4_novo(self):
+        for valor in ("", "a" * 129, "tem espaco", "linha\nnova"):
+            with self.subTest(valor=valor):
+                response = self.client.get(self.URL, HTTP_X_REQUEST_ID=valor)
+                self.assertNotEqual(response["X-Request-ID"], valor)
+                self._assert_uuid4(response["X-Request-ID"])
+
+    def test_requisicoes_diferentes_recebem_identificadores_diferentes(self):
+        primeiro = self.client.get(self.URL)["X-Request-ID"]
+        segundo = self.client.get(self.URL)["X-Request-ID"]
+        self.assertNotEqual(primeiro, segundo)
+
+    def test_contexto_do_identificador_e_restaurado_apos_a_resposta(self):
+        self.client.get(self.URL, HTTP_X_REQUEST_ID="teste-123")
+        self.assertEqual(get_request_id(), "-")

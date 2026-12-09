@@ -156,7 +156,7 @@ cabeçalho, ausência de stack trace/SQL/caminhos e o registro no log.
 - [X] T011 [US3] [compartilhado] Editar `config/settings/base.py`: `apps.core.middleware.RequestIdMiddleware` como **primeiro** item de `MIDDLEWARE`; `RequestIdFilter` no handler de console do `LOGGING` com o formato `%(asctime)s %(levelname)s %(name)s request_id=%(request_id)s %(message)s` (R10); ajustar `config/settings/test.py` se o logging de teste precisar do filtro. Depende de T010.
   - Cobre: FR-017, FR-019, FR-016 (formato do log sem corpo nem cabeçalhos). Testes ponta a ponta em T012.
   - Commit: `build(config): registra RequestIdMiddleware e request_id no formato de log`
-- [ ] T012 [US3] Acrescentar a `apps/core/tests/test_request_id.py` os testes ponta a ponta via cliente HTTP (ainda sem rotas, usando uma rota inexistente):
+- [X] T012 [US3] Acrescentar a `apps/core/tests/test_request_id.py` os testes ponta a ponta via cliente HTTP (ainda sem rotas, usando uma rota inexistente):
   - `test_resposta_sem_cabecalho_traz_uuid4_novo`
   - `test_cabecalho_valido_volta_igual_na_resposta`
   - `test_cabecalho_invalido_e_substituido_por_uuid4_novo` (subTest: vazio, 129 caracteres, espaço, quebra de linha)
