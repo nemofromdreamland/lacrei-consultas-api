@@ -53,35 +53,37 @@ gerenciamento, 1 workflow de CI. Sem usuários nem dados de domínio.
 | **P1 Qualidade** | ✅ | Ruff com E, F, I, B, UP, S, DJ, SIM em `pyproject.toml`; CI falha em `ruff check` e `ruff format --check`; type hints nas funções públicas de `health.py`, `request_id.py`, `exceptions.py` e `config/env.py`; nenhuma exceção por arquivo prevista. |
 | **P2 Testes** | ✅ (com N/A registrado) | `APITestCase` para health, erros, request id, `wait_for_db` e leitura de ambiente; PostgreSQL local e na CI; `fail_under = 70`. No health, 400 e 409 são N/A (sem entrada e sem regra de negócio) e o caso 401 vira "sem credenciais responde 200", porque o endpoint é público por P3 — decisão da pessoa responsável em 2026-12-08 ([research.md R17](research.md#r17-testes-da-fundação-p2)). |
 | **P3 Segurança** | ✅ | Só ORM/API do Django; o health usa `ensure_connection()`/`is_usable()`, sem `cursor()`. `AllowAny` apenas no health. Permissão padrão `IsAuthenticated`. Segredos só por variável de ambiente, `.env` fora do Git e da imagem, `.env.example` documentando cada variável. Logs sem corpo, tokens ou dados pessoais; `X-Request-ID` inválido é descartado. Sem entrada de texto nesta spec, então `SanitizedCharField` ainda não é necessário (entra na 002). CORS não é configurado (nenhuma origem é aceita; entra na 002). |
-| **P4 JSON padronizado** | ⚠️ depende de emenda | Envelope em todos os erros do DRF e do Django (400, 403, 404, 405, 500), sem stack trace, SQL ou caminhos; `DEBUG` desligado por padrão e `APPEND_SLASH = False` para nunca sair HTML. **Pendente**: o health responde 503 com o corpo de saúde (decisão da spec), e o 503 não está na lista de status de P4. A pessoa responsável decidiu emendar a constituição (ver [Pré-requisito](#pré-requisito-antes-do-speckit-implement)). |
+| **P4 JSON padronizado** | ✅ (constituição 1.1.0) | Envelope em todos os erros do DRF e do Django (400, 403, 404, 405, 500), sem stack trace, SQL ou caminhos; `DEBUG` desligado por padrão e `APPEND_SLASH = False` para nunca sair HTML. O 503 do health com o corpo de saúde é a exceção única ao envelope prevista em P4 desde a emenda 1.1.0 (ver [Pré-requisito](#pré-requisito-antes-do-speckit-implement)). |
 | **P5 Linguagem inclusiva** | ✅ | Mensagens de erro em português com linguagem neutra, numa tabela única revisável; nenhum dado pessoal coletado. |
 | **P6 Commits** | ✅ | Branch `001-fundacao`; um commit por tarefa; arquivos compartilhados em commits separados; PR para `main` com CI verde. |
-| **P7 Documentação viva** | ⚠️ parcial, aceito | README criado nesta spec (FR-007); ADRs listados abaixo, escritos no fim da spec; `DECISOES_E_ERROS.md` atualizado. **Schema OpenAPI**: fica para a spec 005 (decisão da pessoa responsável em 2026-12-08), junto com Swagger; até lá o contrato do health e do envelope vive em [contracts/](contracts/). A 005 deve documentar o health e as respostas de erro desta spec. |
+| **P7 Documentação viva** | ✅ (schema OpenAPI ainda não vigente) | README criado nesta spec (FR-007); ADRs listados abaixo, escritos no fim da spec; `DECISOES_E_ERROS.md` atualizado. **Schema OpenAPI**: pela seção Vigência da constituição 1.1.0, a regra vale a partir da spec 005, que DEVE documentar também o health e as respostas de erro desta spec; até lá o contrato do health e do envelope vive em [contracts/](contracts/). |
 | **P8 Simplicidade** | ✅ | Só quatro dependências de produção; leitor de `.env`, espera pelo banco, request id e envelope feitos com recursos nativos; nenhum app Django sem uso (`admin`, `sessions`, `staticfiles` ficam fora). Cada dependência entra em `docs/DECISOES_E_ERROS.md`. |
-| **Restrições de Produção** | ✅ adiado por clarify | `DEBUG = False` fixo e `ALLOWED_HOSTS` obrigatório em `production.py`. `check --deploy` sem alertas fica para a spec 002 (Clarifications da spec): o ambiente de produção só passa a existir na 005, e a 002 põe a checagem na CI antes disso. |
+| **Restrições de Produção** | ✅ (`check --deploy` ainda não vigente) | `DEBUG = False` fixo e `ALLOWED_HOSTS` obrigatório em `production.py`. `check --deploy` sem alertas: pela seção Vigência da constituição 1.1.0, vale a partir da spec 002, que põe a checagem na CI antes de existir ambiente de produção (spec 005); coerente com as Clarifications da spec. |
 | **Fluxo de Desenvolvimento** | ✅ | specify → clarify → plan concluídos; seguem tasks → analyze → implement. |
 
-**Resultado do gate**: aprovado para a Fase 0 e a Fase 1. O item de P4 não bloqueia o
-planejamento, mas **bloqueia o `/speckit-implement`** até a emenda ser feita.
+**Resultado do gate**: aprovado para a Fase 0 e a Fase 1. A pendência de P4 foi resolvida pela
+emenda 1.1.0; o `/speckit-implement` depende só de o `/speckit-analyze` não ter achados CRITICAL.
 
 ### Pré-requisito antes do `/speckit-implement`
 
-A pessoa responsável pediu uma emenda à constituição, a ser feita por ela (ou a pedido explícito
-dela) antes da implementação, fora deste plano:
+**Feito**: emenda **1.1.0** da constituição, em 2026-12-08, a pedido explícito da pessoa
+responsável (commit `docs(constituicao): emenda 1.1.0 ...` na branch `001-fundacao`):
 
-- incluir **503** na lista de status semânticos de P4;
-- dizer que o endpoint de saúde, quando o banco está indisponível, responde 503 com o próprio
-  corpo de saúde (`status`, `database`, `environment`, `version`) em vez do envelope de erro.
+- **503** incluído na lista de status semânticos de P4;
+- P4 diz que o endpoint de saúde, quando o banco está indisponível, responde 503 com o próprio
+  corpo de saúde (`status`, `database`, `environment`, `version`) em vez do envelope de erro,
+  única exceção ao envelope;
+- nova seção **Vigência**: `check --deploy` sem alertas vale a partir da spec 002 e o schema
+  OpenAPI de P7 a partir da spec 005.
 
-Versão sugerida: 1.1.0 (MINOR, porque amplia uma regra) ou 1.0.1 (PATCH, se for entendida só como
-esclarecimento); a escolha é de quem emenda. O `/speckit-analyze` deve tratar a ausência da
-emenda como achado CRITICAL.
+Registro em `docs/DECISOES_E_ERROS.md`, seção "Emendas da constituição". O gate T001 do
+[tasks.md](tasks.md) confere que a emenda está na branch antes de qualquer código.
 
 ### Reavaliação após a Fase 1
 
 Depois de escrever [data-model.md](data-model.md), [contracts/](contracts/) e
 [quickstart.md](quickstart.md), nenhum novo conflito apareceu. Os contratos mantêm as decisões da
-tabela acima; a única pendência continua sendo a emenda de P4.
+tabela acima; a pendência de P4 foi resolvida pela emenda 1.1.0.
 
 ## Dependências
 
@@ -116,8 +118,8 @@ no handoff.
 | `config/__init__.py` | criar | Vazio. |
 | `config/env.py` | criar | Leitor de `.env` e helpers de variável de ambiente ([R4](research.md#r4-configuração-por-variáveis-de-ambiente-sem-dependência-nova-adr)). |
 | `config/settings/__init__.py` | criar | Vazio. |
-| `config/settings/base.py` | criar | Configuração comum: apps, middlewares, DRF, banco, logging, idioma e fuso. |
-| `config/settings/development.py` | criar | `DEBUG` por variável (padrão `False`), hosts locais padrão, `APP_ENV` padrão `development`. |
+| `config/settings/base.py` | criar | Configuração comum: apps, middlewares, DRF, banco, logging, idioma e fuso; `APP_ENV` com padrão `development` e validação da lista. |
+| `config/settings/development.py` | criar | `DEBUG` por variável (padrão `False`), hosts locais padrão. |
 | `config/settings/test.py` | criar | Ajustes de teste (hasher de senha rápido, logging silencioso), mesmo PostgreSQL. |
 | `config/settings/production.py` | criar | `DEBUG = False`, `require_env` das variáveis obrigatórias, `APP_ENV` em `staging`/`production`. |
 | `config/urls.py` | criar | `api/v1/` → `apps.core.urls`; `handler400/403/404/500`. |
@@ -254,6 +256,6 @@ Dependências novas (tabela acima) entram na seção "Dependências adicionadas"
 
 ## Complexity Tracking
 
-Nenhuma violação a justificar. As duas pendências do Constitution Check foram decididas pela
-pessoa responsável: P4 será resolvido por emenda constitucional antes da implementação; o schema
-OpenAPI de P7 fica para a spec 005.
+Nenhuma violação a justificar. As duas pendências do Constitution Check foram resolvidas pela
+emenda 1.1.0 da constituição: P4 passou a prever o 503 do health com corpo de saúde, e a seção
+Vigência fixa o schema OpenAPI de P7 a partir da spec 005 e o `check --deploy` a partir da 002.

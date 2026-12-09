@@ -5,7 +5,8 @@ Requisitos: FR-012 a FR-016, SC-003, SC-004. Decisões:
 
 Vale para **toda** resposta de erro do serviço: exceções do DRF e erros gerados fora dele
 (roteamento, middleware, host inválido), via `handler400`, `handler403`, `handler404` e
-`handler500`. A única exceção é o 503 do health ([health.md](health.md)).
+`handler500`. A única exceção é o 503 do health ([health.md](health.md)), prevista em P4 pela
+constituição 1.1.0.
 
 ```json
 {

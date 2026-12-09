@@ -9,7 +9,7 @@ funcionam localmente sem edição; nenhum deles é segredo real.
 
 | Variável | Descrição | Valor no `.env.example` | Development / test | Production |
 | --- | --- | --- | --- | --- |
-| `DJANGO_SETTINGS_MODULE` | Módulo de settings | (definido pelo compose) | `config.settings.development` / `config.settings.test` | `config.settings.production` |
+| `DJANGO_SETTINGS_MODULE` | Módulo de settings | linha **comentada**, só documentando: "definido pelo compose ou pelo manage.py; não defina aqui". Se vier do arquivo `.env`, é ignorada | `config.settings.development` / `config.settings.test` | `config.settings.production` |
 | `DJANGO_SECRET_KEY` | Chave de assinatura do Django | texto de exemplo marcado como "troque em produção" | obrigatória | obrigatória |
 | `DJANGO_DEBUG` | Liga páginas de depuração (HTML) | `False` | opcional, padrão `False` | ignorada (`False` fixo) |
 | `DJANGO_ALLOWED_HOSTS` | Hosts aceitos, separados por vírgula | `localhost,127.0.0.1` | opcional, padrão `localhost,127.0.0.1` | obrigatória |
@@ -33,8 +33,12 @@ As mesmas variáveis `POSTGRES_*` configuram o contêiner `postgres` do compose.
 entrypoint.sh
   1. python manage.py wait_for_db      # tenta a cada 1 s, até DB_WAIT_TIMEOUT
   2. python manage.py migrate --noinput
-  3. exec gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers ${WEB_CONCURRENCY:-2} --timeout 30
+  3. exec gunicorn config.wsgi:application --bind 0.0.0.0:8000 --timeout 30
 ```
+
+O número de workers vem de `WEB_CONCURRENCY`, que o gunicorn lê sozinho do ambiente; por isso o
+`CMD` não passa `--workers` e fica em forma exec, sem `sh -c`. A imagem define
+`ENV WEB_CONCURRENCY=2`, para que o padrão seja 2 mesmo sem a variável.
 
 | Situação | Comportamento | Código de saída |
 | --- | --- | --- |
@@ -45,6 +49,9 @@ entrypoint.sh
 
 ## Comandos locais
 
-`manage.py` lê o arquivo `.env` da raiz, se existir, sem sobrescrever variáveis já definidas no
-ambiente. Usa `config.settings.development` por padrão e `config.settings.test` no subcomando
-`test`, a menos que `DJANGO_SETTINGS_MODULE` esteja definido.
+`manage.py` escolhe o módulo de settings **antes** de ler o `.env`, olhando só o ambiente real:
+usa `DJANGO_SETTINGS_MODULE` se estiver definido no ambiente; senão, `config.settings.test` no
+subcomando `test` e `config.settings.development` nos demais. Depois lê o arquivo `.env` da raiz,
+se existir, sem sobrescrever variáveis já definidas no ambiente e ignorando
+`DJANGO_SETTINGS_MODULE` vinda do arquivo (assim um `.env` copiado de outro lugar não faz
+`manage.py test` rodar com as settings erradas).

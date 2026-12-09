@@ -32,8 +32,9 @@ Requisitos: FR-008 a FR-011, SC-002. Decisões: [research.md R7](../research.md#
 }
 ```
 
-O 503 usa o corpo de saúde, não o envelope de erro. Isso depende da emenda de P4 descrita no
-[plano](../plan.md#pré-requisito-antes-do-speckit-implement).
+O 503 usa o corpo de saúde, não o envelope de erro. É a única exceção ao envelope prevista em P4
+pela constituição 1.1.0 (`.specify/memory/constitution.md`; ver também o
+[plano](../plan.md#pré-requisito-antes-do-speckit-implement)).
 
 ## Regras
 

@@ -110,7 +110,7 @@ Cada item segue o formato Decisão / Justificativa / Alternativas. Não restou n
     (parâmetro da libpq). Com `CONN_MAX_AGE = 0` (padrão), cada requisição abre conexão nova, então
     o limite de conexão cobre o caso de banco fora do ar ou inalcançável.
   - Resposta 200 ou 503 com as quatro chaves exatas; em 503 o corpo é o de saúde, não o envelope
-    de erro (depende da emenda constitucional, ver plano).
+    de erro (exceção única ao envelope prevista em P4 pela constituição 1.1.0).
 - **Risco aceito**: um servidor que aceita a conexão mas não responde ao `SELECT 1` interno do
   `is_usable()` não é coberto pelo `connect_timeout`. Mitigação: registrado no ADR do health;
   revisitar se aparecer em produção (opção: `statement_timeout` por conexão).
@@ -196,7 +196,10 @@ Cada item segue o formato Decisão / Justificativa / Alternativas. Não restou n
 ## R12. Servidor de aplicação e imagem **(ADR)**
 
 - **Decisão**: gunicorn com workers síncronos: `gunicorn config.wsgi:application --bind
-  0.0.0.0:8000 --workers ${WEB_CONCURRENCY:-2} --timeout 30`, sem log de acesso (R10). Dockerfile
+  0.0.0.0:8000 --timeout 30`, sem log de acesso (R10), com `CMD` em forma exec. O número de
+  workers vem de `WEB_CONCURRENCY`, que o gunicorn lê sozinho do ambiente, então não há
+  `--workers` nem `sh -c`; o Dockerfile define `ENV WEB_CONCURRENCY=2` para que o padrão seja 2
+  mesmo sem a variável (sem ela, o gunicorn usaria 1). Dockerfile
   em dois estágios a partir de `python:3.13-slim`: o estágio de build instala o Poetry (versão
   fixa 2.0.1) e as dependências de produção num `.venv` (`poetry install --only main --no-root`);
   o estágio final copia só o `.venv` e o código, roda com usuário sem privilégios (`app`, UID

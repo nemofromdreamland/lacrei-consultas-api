@@ -46,6 +46,17 @@ docker compose start db
 Esperado: `503`, `status` e `database` iguais a `"unavailable"`, `environment` e `version`
 presentes, nenhum detalhe do banco no corpo, tempo de no máximo 4 s.
 
+Com o `stop`, a conexão é recusada na hora e o limite de 3 s não chega a ser usado. Para exercitar
+o caminho do `connect_timeout` (banco que existe mas não responde), congele o contêiner:
+
+```bash
+docker compose pause db
+curl -i -w "\ntempo: %{time_total}s\n" http://localhost:8000/api/v1/health/
+docker compose unpause db
+```
+
+Esperado: `503` com o mesmo corpo de saúde, em cerca de 3 s e no máximo 4 s.
+
 ## 3. Erros e identificador (US3 · FR-012 a FR-019 · SC-003, SC-004)
 
 ```bash
