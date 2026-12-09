@@ -1,20 +1,25 @@
 <!--
 Sync Impact Report
-- Versão: 1.0.0 → 1.1.0 (MINOR: amplia a regra de P4 e acrescenta a seção Vigência)
-- Princípios alterados: IV. Respostas em JSON com formato padronizado (503 na lista de status
-  semânticos; exceção única ao envelope para o 503 do endpoint de saúde)
-- Seções adicionadas: Vigência (datas de início de "check --deploy sem alertas" e do schema
-  OpenAPI de P7)
+- Versão: 1.1.0 → 1.2.0 (MINOR: amplia a regra de P3 com uma exceção explícita, mesmo critério
+  da 1.1.0 para a exceção de P4)
+- Princípios alterados: III. Segurança (senhas passam por serializer com tamanho máximo, mas não
+  são alteradas nem recusadas pela regra de texto; continuam proibidas em exibição, texto
+  guardado e log)
+- Seções adicionadas: nenhuma
 - Seções removidas: nenhuma
 - Templates verificados: .specify/templates/plan-template.md ✅ (gate genérico, sem mudança);
   spec-template.md ✅; tasks-template.md ✅; checklist-template.md ✅; constitution-template.md ✅
   (nenhum cita princípios específicos)
-- Artefatos dependentes: specs/001-fundacao/plan.md e contracts/ passam a citar a 1.1.0;
-  registro da emenda em docs/DECISOES_E_ERROS.md (seção "Emendas da constituição")
+- Artefatos dependentes: specs/002-seguranca-auth-logs (spec.md Clarifications e FR-017,
+  plan.md Constitution Check, research.md R6, tasks.md T029) passam a citar a 1.2.0 em vez de
+  "isenção sem emenda"; registro da emenda em docs/DECISOES_E_ERROS.md (seção "Emendas da
+  constituição")
 - TODOs: nenhum
 
 Histórico: 1.0.0 (2026-12-08) — ratificação inicial, P1–P8, Restrições de Produção e Fluxo de
-Desenvolvimento.
+Desenvolvimento. 1.1.0 (2026-12-08) — P4 com 503 e exceção do health; seção Vigência.
+1.2.0 (2026-12-09) — P3 com exceção da senha na regra de texto (achado D1 do /speckit-analyze
+da spec 002).
 -->
 # Constituição da API de Gerenciamento de Consultas – Lacrei Saúde
 
@@ -48,6 +53,9 @@ Desenvolvimento.
   `extra()`, `cursor()` nem SQL montado com strings.
 - Toda entrada DEVE ser validada e sanitizada em serializers (texto sem HTML, sem caracteres de
   controle, com tamanho máximo). Views NÃO DEVEM ler `request.data` sem passar por um serializer.
+- Exceção única à sanitização: senhas DEVEM passar por serializer com tamanho máximo, mas NÃO
+  DEVEM ser alteradas nem recusadas pela regra de texto (HTML, caracteres de controle, espaços nas
+  pontas). Senhas NÃO DEVEM ser exibidas, guardadas como texto nem registradas em log.
 - CORS DEVE aceitar só as origens listadas na variável de ambiente `CORS_ALLOWED_ORIGINS`.
   `CORS_ALLOW_ALL_ORIGINS` NÃO DEVE ser usado.
 - Todo endpoint DEVE exigir autenticação, exceto: obtenção e renovação de token, health check,
@@ -56,7 +64,10 @@ Desenvolvimento.
   de variáveis de ambiente, com `.env.example` documentando cada uma.
 - Logs NÃO DEVEM conter dados pessoais, corpo de requisição, senhas ou tokens.
 
-**Justificativa**: a API trata dados de saúde; o padrão é negar e expor o mínimo.
+**Justificativa**: a API trata dados de saúde; o padrão é negar e expor o mínimo. A senha fica fora
+da regra de texto porque o risco que ela combate (marcação ou controle exibidos, guardados ou
+registrados) não se aplica a um valor que só é comparado com um hash; alterá-la ou recusá-la
+impediria a pessoa de usar a própria senha.
 
 ### IV. Respostas em JSON com formato padronizado
 
@@ -155,4 +166,4 @@ As demais regras desta constituição valem desde a ratificação.
   esclarece redação sem mudar significado.
 - Orientações operacionais para agentes ficam em `AGENTS.md`, subordinado a esta constituição.
 
-**Version**: 1.1.0 | **Ratified**: 2026-12-08 | **Last Amended**: 2026-12-08
+**Version**: 1.2.0 | **Ratified**: 2026-12-08 | **Last Amended**: 2026-12-09
