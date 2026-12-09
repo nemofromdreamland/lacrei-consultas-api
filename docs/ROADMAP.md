@@ -1,6 +1,6 @@
 # Roadmap
 
-Ordem de execução das specs. Atualize o status ao abrir e ao fazer merge de cada PR.
+Ordem de execução das specs. Atualize o status conforme as regras abaixo.
 
 | Spec | Objetivo | Status | Branch / PR |
 | --- | --- | --- | --- |
@@ -14,3 +14,9 @@ Ordem de execução das specs. Atualize o status ao abrir e ao fazer merge de ca
 
 Status possíveis: a fazer · em especificação · em implementação · em revisão · concluída.
 Regra: só uma spec fica "em implementação" por vez.
+
+Quem muda o status, sempre na branch da spec (nunca commit direto na `main` para isso):
+- "em especificação": quem roda o `/speckit-specify`.
+- "em implementação": ao começar o `/speckit-implement`.
+- "em revisão": ao abrir o PR.
+- "concluída": no último commit da branch, antes do merge.

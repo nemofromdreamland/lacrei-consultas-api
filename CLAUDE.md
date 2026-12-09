@@ -5,10 +5,10 @@
 Tudo acima vale integralmente. Abaixo, só o específico do Claude Code.
 
 ## Fluxo
-- Comandos do Spec Kit: digite `/` para ver os nomes instalados (`/speckit.*` ou `/speckit-*`, conforme a versão): specify, clarify, plan, tasks, analyze, implement.
+- Comandos do Spec Kit (formato `/speckit-*`), nesta ordem: `/speckit-constitution` (uma vez no projeto) → `/speckit-specify` → `/speckit-clarify` → `/speckit-plan` → `/speckit-tasks` → `/speckit-analyze` → `/speckit-implement` → `/speckit-converge` (antes do PR, para conferir o código contra spec e plan). Não usamos `/speckit-checklist` nem `/speckit-taskstoissues`.
 - Antes de implementar, confirme que o analyze não tem achados CRITICAL.
 - Implemente uma tarefa de `tasks.md` por vez. Ao fim de cada tarefa: ruff, testes da app, tarefa marcada em `tasks.md` e commit.
-- Use o modo de planejamento para mudanças que toquem mais de 3 arquivos.
+- O `tasks.md` é o plano aprovado: não use o modo de planejamento por tarefa. Use-o só para fazer algo fora do `tasks.md`/`plan.md` ou tocar arquivos que o `plan.md` não prevê.
 
 ## Revezamento com o Codex
 - O Codex continua o trabalho quando esta sessão acabar. Escreva tudo pensando em quem chega depois sem nenhum contexto da conversa.
@@ -18,7 +18,7 @@ Tudo acima vale integralmente. Abaixo, só o específico do Claude Code.
 ## Ferramentas
 - Prefira rodar comandos com `poetry run`.
 - Para investigar código grande, use um subagente de busca e traga só a conclusão.
-- Peça confirmação antes de: adicionar dependência, mexer em arquivos compartilhados (ver AGENTS.md), apagar arquivos ou volumes.
+- Peça confirmação antes de: adicionar dependência fora do `plan.md`, mexer em arquivos compartilhados que o `plan.md` não prevê (ver AGENTS.md), apagar arquivos ou volumes.
 
 ## Ao terminar uma spec
 - Atualize `README.md`, `docs/ROADMAP.md` e `docs/DECISOES_E_ERROS.md`, e escreva os ADRs da spec em `docs/adr/`.

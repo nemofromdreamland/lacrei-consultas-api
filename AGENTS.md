@@ -25,6 +25,8 @@ Se algo conflitar, pare e pergunte. Não resolva conflito por conta própria.
 Antes de dizer que uma tarefa terminou, rode SEMPRE: ruff check, ruff format --check e os testes da app alterada.
 
 ## Estrutura
+Estrutura-alvo: as pastas abaixo são criadas ao longo das specs (ver `docs/ROADMAP.md`); a ausência de uma delas antes da spec correspondente não é erro.
+
 - `config/` — settings (`base`, `development`, `test`, `production`), urls, wsgi/asgi
 - `apps/core/` — health, exceptions (envelope de erro), middleware (request id, access log), sanitizers, fields, constants, schema helpers
 - `apps/profissionais/` — modelo, serializers, viewset, filtros, testes
@@ -44,7 +46,7 @@ Antes de dizer que uma tarefa terminou, rode SEMPRE: ruff check, ruff format --c
 - Testes em `apps/<app>/tests/test_*.py` com `APITestCase`; um teste por comportamento; nome descreve o comportamento (`test_cria_consulta_no_passado_retorna_400`). Datas relativas a `timezone.now()`.
 - Logs via `logging.getLogger("api.<area>")`, sem dados pessoais.
 - Commits: Conventional Commits com escopo (`feat(consultas): ...`). Um assunto por commit, lint e testes passando.
-- Branch por spec: `NNN-nome`. PR para `main` com CI verde.
+- Branch por spec: `NNN-nome`. PR para `main` com CI verde. Exceção única: os commits de configuração inicial do repositório (antes da spec 001) foram direto na `main`; a partir da spec 001, tudo entra por branch e PR.
 - Toda decisão técnica vira um ADR em `docs/adr/NNNN-titulo.md` (modelo em `docs/adr/0000-modelo.md`), no mesmo PR, com a linha correspondente no índice de `docs/DECISOES_E_ERROS.md`. Erros, melhorias e dependências novas também vão para esse arquivo.
 - Documentação em português do Brasil, para quem não acompanhou o projeto: números concretos, nada de "robusto" ou "escalável" sem explicação, e todo ADR com "Do que abrimos mão" preenchido.
 
@@ -55,7 +57,7 @@ Antes de dizer que uma tarefa terminou, rode SEMPRE: ruff check, ruff format --c
 - Commit pequeno ao fim de cada tarefa concluída, com lint e testes da app passando e a tarefa marcada em `tasks.md`. Uma sessão interrompida perde no máximo uma tarefa.
 - Ao encerrar a sessão (limite chegando, fim do dia ou troca de agente): termine a tarefa atual ou desfaça o que está pela metade, atualize `specs/<spec>/handoff.md` com o modelo abaixo e faça o commit `chore(handoff): <spec> após tarefa <ID>`.
 - Ao assumir, antes de escrever código: leia este arquivo, `docs/ROADMAP.md`, `spec.md`, `plan.md`, `tasks.md` e `handoff.md` da spec; rode `git status`, `git log --oneline -10` e os testes. Se houver mudanças não commitadas sem handoff: se os testes passam, termine a tarefa; se não, guarde com `git stash` e registre no handoff.
-- Mudança em arquivo compartilhado (`pyproject.toml`, `poetry.lock`, `config/**`, `docker*`, `Dockerfile`, `.github/workflows/**`) sempre em commit separado e citada no handoff.
+- Mudança em arquivo compartilhado (`pyproject.toml`, `poetry.lock`, `config/**`, `docker*`, `Dockerfile`, `.github/workflows/**`) sempre em commit separado e citada no handoff. Os arquivos compartilhados que o `plan.md` da spec atual prevê podem ser criados e editados sem pedir confirmação; dependência fora do `plan.md` e qualquer exclusão continuam exigindo confirmação.
 - Trabalho em paralelo só fora do código: enquanto um agente implementa, o outro pode preparar a próxima spec, escrevendo apenas em `specs/<próxima spec>/`, num worktree separado (outra janela do VS Code).
 - Ordem de merge = número da spec. Rebase na `main` antes de abrir PR.
 
