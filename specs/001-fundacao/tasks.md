@@ -319,7 +319,7 @@ correspondente; corrigido, fica verde.
   - `docs/adr/0009-postgresql-17-em-todos-os-ambientes.md` (R1, R13)
   - Cobre: P7.
   - Commit: `docs(adr): ADRs 0007 a 0009 de infraestrutura`
-- [ ] T030 Atualizar `docs/DECISOES_E_ERROS.md` (P7, P8):
+- [X] T030 Atualizar `docs/DECISOES_E_ERROS.md` (P7, P8):
   - Seção "Dependências adicionadas": as 6 linhas da tabela do plan.md (`django ~5.2.20`, `djangorestframework ~3.18.3`, `psycopg[binary] ~3.3.10`, `gunicorn ~27.0.1`, `ruff 0.17.6`, `coverage ~7.18.0`), com a justificativa de cada uma e a spec 001.
   - Seção "Melhorias propostas", seguindo a numeração existente (M-003 em diante): risco aceito do health (R7), com `statement_timeout` por conexão como opção; schema OpenAPI cobrindo o health e as respostas de erro desta spec (pendência da 005, P7); tirar as migrations do entrypoint do contêiner quando houver deploy com mais de uma instância (pendência da 005, R11).
   - Seção "Erros encontrados": uma entrada E-NNN para cada erro relevante encontrado durante a implementação desta spec (se houver), no modelo do arquivo.

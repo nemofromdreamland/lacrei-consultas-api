@@ -24,15 +24,40 @@ Cada decisão tem um arquivo próprio em `docs/adr/`. Esta tabela é o índice.
 
 ## Erros encontrados
 
-<!-- copie o bloco abaixo para cada erro relevante -->
-
-### E-001 — <título curto do problema>
+<!-- copie o bloco abaixo para cada erro relevante
+### E-NNN — <título curto do problema>
 - **Data / spec:** AAAA-MM-DD · NNN
 - **Sintoma:** o que apareceu (mensagem, teste falhando, comportamento).
 - **Causa raiz:** por que aconteceu.
 - **Correção:** o que foi feito (link do commit ou PR).
 - **Como evitar:** teste, regra de lint ou mudança no AGENTS.md adicionada.
 - **Origem:** humano · Claude Code · Codex · ambiente
+-->
+
+### E-001 — Gunicorn 27 sem permissão para criar o socket de controle
+- **Data / spec:** 2026-12-08 · 001
+- **Sintoma:** na primeira subida com `docker compose up --build`, o health respondia 200, mas o
+  log do `web` mostrava `[ERROR] Control server error: [Errno 13] Permission denied: '/home/app'`.
+- **Causa raiz:** o gunicorn 27 abre um servidor de controle com socket em
+  `~/.gunicorn/gunicorn.ctl`, e o usuário `app` da imagem tinha sido criado com
+  `--no-create-home`, então `/home/app` não existia.
+- **Correção:** `useradd --create-home` no `Dockerfile` (commit
+  `fix(docker): cria home do usuário app para o socket de controle do gunicorn 27`).
+- **Como evitar:** ao subir a imagem, conferir o log do `web` além do `curl` no health; o ADR 0008
+  registra o motivo do diretório home.
+- **Origem:** Claude Code
+
+### E-002 — Verificação da imagem passava pelo entrypoint
+- **Data / spec:** 2026-12-08 · 001
+- **Sintoma:** o comando de verificação de T021,
+  `docker run --rm lacrei-consultas-api:local python -c "import django, ..."`, falhou com
+  `ImproperlyConfigured: settings.DATABASES is improperly configured`.
+- **Causa raiz:** com `ENTRYPOINT ["sh", "docker/entrypoint.sh"]`, os argumentos do `docker run`
+  viram o `CMD`; o entrypoint roda `wait_for_db` antes, sem banco nem variáveis.
+- **Correção:** verificar com `docker run --rm --entrypoint python lacrei-consultas-api:local -c
+  "..."`. A imagem estava correta.
+- **Como evitar:** usar `--entrypoint` em verificações da imagem; registrado no ADR 0008.
+- **Origem:** Claude Code (instrução do `tasks.md`)
 
 ## Melhorias propostas
 
@@ -40,11 +65,20 @@ Cada decisão tem um arquivo próprio em `docs/adr/`. Esta tabela é o índice.
 | --- | --- | --- | --- | --- |
 | M-001 | Revogação de refresh token (blacklist) | Logout real e resposta a vazamento | P | Alta |
 | M-002 | Duração de consulta com bloqueio de sobreposição | Hoje só o mesmo horário exato é bloqueado | M | Média |
+| M-003 | `statement_timeout` por conexão no health | Um banco que aceita a conexão mas não responde não é limitado pelo `connect_timeout` de 3 s e pode prender o health até o `--timeout 30` do gunicorn (risco aceito no ADR 0006) | P | Média |
+| M-004 | Schema OpenAPI cobrindo o health e as respostas de erro da 001 | Pendência da spec 005 (constituição P7, seção Vigência); até lá o contrato vive em `specs/001-fundacao/contracts/` | P | Alta (na 005) |
+| M-005 | Tirar as migrations do entrypoint do contêiner | Com mais de uma instância subindo junto, duas podem migrar ao mesmo tempo; pendência da 005 (ADR 0007) | P | Alta (na 005) |
 
 ## Dependências adicionadas
 
 | Pacote | Versão | Para quê | Spec |
 | --- | --- | --- | --- |
+| `django` | `~5.2.20` | Framework exigido pelo desafio; 5.2 é LTS (suporte até abril de 2028) | 001 |
+| `djangorestframework` | `~3.18.3` | Exigido pelo desafio; views, handler de exceções e renderização JSON | 001 |
+| `psycopg[binary]` | `~3.3.10` | Driver PostgreSQL recomendado pelo Django 5.2; o pacote binário evita compilar a libpq na imagem | 001 |
+| `gunicorn` | `~27.0.1` | Servidor WSGI do contêiner; `runserver` não serve para produção (ADR 0008) | 001 |
+| `ruff` (dev) | `0.17.6` | Lint e formatação (P1); versão exata porque versões novas mudam a formatação | 001 |
+| `coverage` (dev) | `~7.18.0` | Cobertura com `fail_under = 70` (P2) | 001 |
 
 ## Emendas da constituição
 
