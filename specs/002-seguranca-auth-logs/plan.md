@@ -63,7 +63,7 @@ formatter, 1 passo de CI, 8 variáveis de ambiente novas
 | --- | --- | --- |
 | **P1 Qualidade** | ✅ | Ruff sem exceção nova; type hints nas funções públicas de `sanitizers.py`, `fields.py`, `autenticacao.py`, `logging.py` e nos helpers novos de `config/env.py`. |
 | **P2 Testes** | ✅ (com N/A registrado) | `APITestCase` para tudo. Nas rotas de token: 200, 400, 404 (rota vizinha inexistente), 405; o caso "sem autenticação → 401" vira "credencial errada → 401", porque as rotas são públicas por P3; 409 é N/A (sem regra de conflito). O uso do token é testado numa rota protegida só de teste ([R5](research.md#r5-rota-protegida-para-os-testes), [R12](research.md#r12-testes-da-spec-p2)). |
-| **P3 Segurança** | ✅ (isenção registrada) | Públicas só token, renovação e health. CORS só com `CORS_ALLOWED_ORIGINS`, sem `CORS_ALLOW_ALL_ORIGINS`, e `*` impede a inicialização. `SanitizedCharField` em todo texto de entrada. **Senha isenta da regra de texto**, como decidido nas Clarifications e exigido pelo FR-017: vai para um ADR com a justificativa (a senha nunca é exibida, guardada como texto ou registrada em log); não é emenda. Logs sem dados pessoais garantidos pelo formatter. Sem SQL próprio. |
+| **P3 Segurança** | ✅ (exceção da senha prevista na 1.2.0) | Públicas só token, renovação e health. CORS só com `CORS_ALLOWED_ORIGINS`, sem `CORS_ALLOW_ALL_ORIGINS`, e `*` impede a inicialização. `SanitizedCharField` em todo texto de entrada. **Senha fora da regra de texto**, como decidido nas Clarifications e exigido pelo FR-017: exceção prevista na P3 desde a constituição 1.2.0 (emenda feita depois do `/speckit-analyze`, achado D1) e explicada no ADR 0011. Logs sem dados pessoais garantidos pelo formatter. Sem SQL próprio. |
 | **P4 JSON padronizado** | ✅ | 401 e 429 no envelope; código novo `token_not_valid` na tabela; falha de CSRF no envelope via `CSRF_FAILURE_VIEW`; o `detail` da biblioteca de JWT nunca vai para a resposta. |
 | **P5 Linguagem inclusiva** | ✅ | Mensagens novas em português, neutras ("Este campo não pode conter HTML."). Logs sem identificação da conta (Clarifications), o que é minimização (LGPD). |
 | **P6 Commits** | ✅ | Branch `002-seguranca-auth-logs`; um commit por tarefa; arquivos compartilhados em commits separados. |
@@ -110,7 +110,7 @@ no handoff.
 | `config/env.py` | editar | `env_positive_int`, `env_rate`, `env_origins` (validação com `ImproperlyConfigured`). |
 | `config/settings/base.py` | editar | Apps `rest_framework_simplejwt` e `corsheaders`; ordem dos middlewares ([contracts/configuracao.md](contracts/configuracao.md#ordem-dos-middlewares)); `CACHES`; DRF (autenticação, limites, `NUM_PROXIES`); `SIMPLE_JWT`; CORS; `CSRF_FAILURE_VIEW`; `LOGGING` com o formatter JSON e os loggers `api.access` e `api.auth`. |
 | `config/settings/production.py` | editar | HTTPS, HSTS, cookies seguros, `SECURE_PROXY_SSL_HEADER` ([R11](research.md#r11-endurecimento-de-produção-e-check---deploy-adr)). |
-| `config/settings/test.py` | editar (se preciso) | Só se os testes de limite exigirem ajuste de cache; o console já é silencioso. |
+| `config/settings/test.py` | editar | `CACHES` com `DummyCache`, para a contagem de limite não se acumular entre os testes; só `test_limites.py` liga o `LocMemCache` ([R8](research.md#r8-limite-de-requisições-adr)). O console já é silencioso. |
 | `.env.example` | editar | As 8 variáveis novas ([contracts/configuracao.md](contracts/configuracao.md#variáveis-novas)). |
 | `.github/workflows/ci.yml` | editar | Passo de `check --deploy` no job `lint` ([contracts/ci.md](contracts/ci.md)). |
 
@@ -155,7 +155,7 @@ config/
 └── settings/
     ├── base.py                    ~
     ├── production.py              ~
-    └── test.py                    ~ (se preciso)
+    └── test.py                    ~ CACHES com DummyCache
 apps/core/
 ├── autenticacao.py                + serializers e views de token
 ├── exceptions.py                  ~ token_not_valid, log de 401 em api.auth, csrf_failure
@@ -166,6 +166,8 @@ apps/core/
 ├── urls.py                        ~ auth/token/, auth/token/refresh/
 ├── views.py                       ~ HealthView com throttle_classes = []
 └── tests/
+    ├── urls_falha.py              ~ views de teste sem autenticação; falhas com dado pessoal
+    ├── utils.py                   ~ captura de logs em JSON; importação das settings de produção
     ├── urls_protegidas.py         + URLconf só de teste com rota protegida
     ├── test_autenticacao.py       +
     ├── test_limites.py            +
@@ -221,5 +223,6 @@ O ADR 0008 (gunicorn) ganha uma nota: o log de acesso agora vem da aplicação (
 
 ## Complexity Tracking
 
-Nenhuma violação a justificar. A isenção da senha na regra de texto foi decidida nas
-Clarifications da spec. Ela é registrada em ADR (0011) e não exige emenda da constituição.
+Nenhuma violação a justificar. A senha fora da regra de texto foi decidida nas Clarifications
+da spec e passou a constar da P3 na constituição 1.2.0 (achado D1 do `/speckit-analyze`); o
+ADR 0011 explica a decisão.

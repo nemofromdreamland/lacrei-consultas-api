@@ -8,8 +8,9 @@ description: "Lista de tarefas da spec 002-seguranca-auth-logs"
 **Input**: documentos de design em `specs/002-seguranca-auth-logs/` (spec.md, plan.md,
 research.md, data-model.md, contracts/, quickstart.md)
 
-**Prerequisites**: `/speckit-analyze` sem achados CRITICAL (constituição, Fluxo de
-Desenvolvimento). Banco no ar (`docker compose up -d db`).
+**Prerequisites**: constituição 1.2.0 (P3 com a exceção da senha, commit `de7e86b`) e
+`/speckit-analyze` sem achados CRITICAL (constituição, Fluxo de Desenvolvimento). Banco no ar
+(`docker compose up -d db`).
 
 **Tests**: obrigatórios (constituição P2). Toda tarefa de código traz seus testes `APITestCase` em
 `apps/core/tests/`, um teste por comportamento, com nome que descreve o comportamento, sempre
@@ -86,7 +87,7 @@ token.
 
 **Purpose**: status do roadmap e dependências novas.
 
-- [ ] T001 Atualizar `docs/ROADMAP.md`: linha `002-seguranca-auth-logs` com status "em implementação" (coluna "Branch / PR" continua `002-seguranca-auth-logs`). Antes, confirmar que o `/speckit-analyze` rodou sem achados CRITICAL; se houver, PARAR e avisar.
+- [ ] T001 Atualizar `docs/ROADMAP.md`: linha `002-seguranca-auth-logs` com status "em implementação" (coluna "Branch / PR" continua `002-seguranca-auth-logs`). Antes, confirmar que a constituição está na 1.2.0 (P3 com a exceção da senha) e que o `/speckit-analyze` rodou sem achados CRITICAL; se faltar algo, PARAR e avisar.
   - Cobre: regra do `docs/ROADMAP.md` ("em implementação" ao começar o `/speckit-implement`).
   - Commit: `docs(roadmap): spec 002 em implementação`
 - [ ] T002 [compartilhado] Adicionar as dependências com `poetry add "djangorestframework-simplejwt@~5.5.1" "django-cors-headers@~4.9.0"` (grupo main). Não mexer em `INSTALLED_APPS` ainda (entra em T012 e T019). Conferir que `pyjwt` veio como transitiva e que `poetry check` passa.
@@ -210,7 +211,7 @@ exige JWT e responde 401 sem ele.
   - `test_access_expirado_adulterado_malformado_ou_refresh_retorna_401_token_not_valid` (subTest; US1-AS6, FR-006)
   - `test_conta_desativada_ou_apagada_apos_emissao_retorna_401` (subTest)
   - `test_health_com_token_invalido_continua_200` (armadilha 5) e `test_rota_inexistente_com_ou_sem_credencial_retorna_404`
-  - `test_apenas_tres_rotas_sao_publicas` (SC-002: percorre `get_resolver(config.urls).url_patterns` recursivamente e confere que só `health`, `token_obter` e `token_renovar` não exigem autenticação; uma rota nova sem autenticação quebra o teste)
+  - `test_apenas_tres_rotas_sao_publicas` (SC-002): percorre recursivamente `get_resolver("config.urls").url_patterns` (`URLResolver` → desce em `url_patterns`; `URLPattern` → `callback.cls` das views DRF). Uma rota é **pública** quando a classe da view não exige autenticação: `IsAuthenticated` não está em `permission_classes` (ex.: `AllowAny` no health, `()` nas views de token). O conjunto de nomes públicos (`pattern.name`) DEVE ser exatamente `{"health", "token_obter", "token_renovar"}`; toda rota sem `callback.cls` (view que não é DRF) falha o teste, para nenhuma rota escapar da verificação. Uma rota nova sem autenticação quebra o teste.
   - Cobre: FR-005, FR-006, SC-002, US1-AS2, AS3, AS6; edge cases de esquema errado, conta desativada e rota inexistente.
   - Commit: `test(core): rotas protegidas exigem JWT e respondem 401 no envelope`
 - [ ] T016 [US2] Testes de logs do pedido de token em `apps/core/tests/test_logs.py` (depende de T013; fica aqui porque precisa das rotas de token): `test_pedido_de_token_nao_registra_senha_usuario_tokens_nem_corpo` (captura `api`, `django`, `django.request`; busca a senha, o nome de usuário, os dois tokens emitidos e o corpo JSON nas linhas) e `test_authorization_nao_aparece_em_nenhum_registro` (chamada à rota protegida com `Bearer <access>` válido e com um inválido).
@@ -255,7 +256,7 @@ origem não listada não recebe; `*` impede a inicialização.
 - [ ] T019 [compartilhado] Em `config/settings/base.py` ([R7](research.md#r7-cors-adr), [contracts/cors.md](contracts/cors.md)): `INSTALLED_APPS` + `"corsheaders"`; `MIDDLEWARE` com `"corsheaders.middleware.CorsMiddleware"` entre `SecurityMiddleware` e `CommonMiddleware`; `CORS_ALLOWED_ORIGINS = env_origins()`; `CORS_ALLOW_CREDENTIALS = False`; `CORS_ALLOW_HEADERS = (*corsheaders.defaults.default_headers, "x-request-id")`; `CORS_EXPOSE_HEADERS = ["X-Request-ID"]`. Nunca `CORS_ALLOW_ALL_ORIGINS` nem `CORS_ALLOWED_ORIGIN_REGEXES`. Depende de T003.
   - Cobre: FR-012 a FR-015. Verificação: suíte verde e `poetry run python manage.py check` sem erro de `corsheaders`.
   - Commit: `build(config): CORS só para as origens configuradas`
-- [ ] T020 [US4] Testes em `apps/core/tests/test_cors.py` com `@override_settings(CORS_ALLOWED_ORIGINS=["http://localhost:3000"])`: `test_origem_listada_recebe_allow_origin_e_expose_request_id` (US4-AS1), `test_origem_nao_listada_nao_recebe_cabecalhos_cors_e_status_nao_muda` (US4-AS2, SC-007), `test_preflight_de_origem_listada_em_rota_protegida_sem_credencial_responde_200` (`ROOT_URLCONF` de `urls_protegidas`; `Access-Control-Allow-Headers` contém `authorization`, `content-type` e `x-request-id`; US4-AS3, FR-014), `test_preflight_de_origem_nao_listada_nao_autoriza`, `test_nunca_envia_allow_origin_asterisco_nem_allow_credentials`, `test_lista_vazia_nao_autoriza_nenhuma_origem` (`CORS_ALLOWED_ORIGINS=[]`), `test_preflight_gera_registro_de_acesso`, `test_settings_com_asterisco_impedem_inicializacao` (importa `config.settings.base` em ambiente controlado com `CORS_ALLOWED_ORIGINS=*`, padrão de `test_configuracao.py` com restauração de `sys.modules`; `ImproperlyConfigured` com a mensagem do contrato; US4-AS4, FR-013).
+- [ ] T020 [US4] Testes em `apps/core/tests/test_cors.py` com `@override_settings(CORS_ALLOWED_ORIGINS=["http://localhost:3000"])`: `test_origem_listada_recebe_allow_origin_e_expose_request_id` (US4-AS1), `test_origem_nao_listada_nao_recebe_cabecalhos_cors_e_status_nao_muda` (US4-AS2, SC-007), `test_preflight_de_origem_listada_em_rota_protegida_sem_credencial_responde_200` (`ROOT_URLCONF` de `urls_protegidas`; `Access-Control-Allow-Headers` contém `authorization`, `content-type` e `x-request-id`; US4-AS3, FR-014), `test_preflight_de_origem_nao_listada_nao_autoriza`, `test_preflight_responde_sem_corpo` ([erros.md](contracts/erros.md#respostas-sem-corpo)), `test_nunca_envia_allow_origin_asterisco_nem_allow_credentials`, `test_lista_vazia_nao_autoriza_nenhuma_origem` (`CORS_ALLOWED_ORIGINS=[]`), `test_preflight_gera_registro_de_acesso`, `test_settings_com_asterisco_impedem_inicializacao` (importa `config.settings.base` em ambiente controlado com `CORS_ALLOWED_ORIGINS=*`, padrão de `test_configuracao.py` com restauração de `sys.modules`; `ImproperlyConfigured` com a mensagem do contrato; US4-AS4, FR-013).
   - Cobre: FR-012 a FR-015, SC-007, US4-AS1 a AS4; edge cases de lista vazia e formato inválido (este em T004).
   - Commit: `test(core): CORS com origens listadas, preflight e recusa de '*'`
 
@@ -282,7 +283,7 @@ HTTPS (health responde 200); HSTS só por HTTPS; em desenvolvimento, nada disso.
   - Commit: `build(config): HTTPS, HSTS e cookies seguros em produção`
 - [ ] T024 [US6] Testes em `apps/core/tests/test_seguranca_producao.py` (se o helper de importar `config.settings.production` com ambiente controlado estiver só em `test_configuracao.py`, movê-lo para `apps/core/tests/utils.py` e reutilizar nos dois):
   - `test_producao_define_redirect_hsts_proxy_e_cookies_seguros` (valores do contrato), `test_producao_hsts_padrao_de_um_ano`, `test_producao_hsts_pela_variavel`, `test_producao_recusa_hsts_zero_ou_invalido` (subTest `0`, `abc`)
-  - Com `override_settings` nos valores de produção (`SECURE_SSL_REDIRECT`, `SECURE_REDIRECT_EXEMPT`, `SECURE_PROXY_SSL_HEADER`, `SECURE_HSTS_*`): `test_http_redireciona_301_para_https_no_mesmo_caminho` (US6-AS3), `test_health_por_http_nao_redireciona` (US6-AS3, FR-026), `test_https_via_proxy_nao_redireciona_e_envia_hsts` (`HTTP_X_FORWARDED_PROTO="https"`; `Strict-Transport-Security: max-age=31536000; includeSubDomains; preload`; US6-AS4), `test_redirecionamento_gera_registro_de_acesso`
+  - Com `override_settings` nos valores de produção (`SECURE_SSL_REDIRECT`, `SECURE_REDIRECT_EXEMPT`, `SECURE_PROXY_SSL_HEADER`, `SECURE_HSTS_*`): `test_http_redireciona_301_para_https_no_mesmo_caminho` (US6-AS3; corpo vazio, [erros.md](contracts/erros.md#respostas-sem-corpo)), `test_health_por_http_nao_redireciona` (US6-AS3, FR-026), `test_https_via_proxy_nao_redireciona_e_envia_hsts` (`HTTP_X_FORWARDED_PROTO="https"`; `Strict-Transport-Security: max-age=31536000; includeSubDomains; preload`; US6-AS4), `test_redirecionamento_gera_registro_de_acesso`
   - Com as settings de teste: `test_desenvolvimento_atende_http_sem_redirecionar_nem_hsts` (US6-AS5, FR-027), `test_respostas_trazem_x_frame_options_deny`, `test_falha_de_csrf_ponta_a_ponta_responde_no_envelope` (`APIClient(enforce_csrf_checks=True)`, POST em `/falha-django/` de `urls_falha`)
   - Cobre: FR-024, FR-026, FR-027, US6-AS3 a AS5.
   - Commit: `test(core): endurecimento de produção e redirecionamento com exceção do health`
@@ -307,13 +308,13 @@ HTTPS (health responde 200); HSTS só por HTTPS; em desenvolvimento, nada disso.
 - [ ] T028 Conferir `AGENTS.md` contra o que foi implementado (stack da 002 e comando de checagem já entraram em `2d1e6d4`): se algum comando ou caminho mudou, atualizar; senão, nenhuma mudança e nenhum commit.
   - Cobre: coordenação entre agentes (AGENTS.md é fonte de verdade de stack).
   - Commit (se houver mudança): `docs(agents): ajustes da spec 002`
-- [ ] T029 [P] Escrever `docs/adr/0010-autenticacao-jwt-sem-rotacao-nem-revogacao.md` (R1–R4: simplejwt, 15 min/24 h, sem rotação, sem blacklist, `UPDATE_LAST_LOGIN` desligado, correção do 500 da conta apagada; "Do que abrimos mão": logout e revogação, M-001) e `docs/adr/0011-regra-de-texto-com-senha-isenta.md` (R6: recusar em vez de remover, HTML codificado, `Cc` e não `Cf`, expressão sem `\s*`; **isenção da senha à P3** com a justificativa das Clarifications, sem emenda). Modelo `docs/adr/0000-modelo.md`, uma página cada; linhas no índice de `docs/DECISOES_E_ERROS.md`.
-  - Cobre: P7, FR-017 (ADR da isenção).
+- [ ] T029 [P] Escrever `docs/adr/0010-autenticacao-jwt-sem-rotacao-nem-revogacao.md` (R1–R4: simplejwt, 15 min/24 h, sem rotação, sem blacklist, `UPDATE_LAST_LOGIN` desligado, correção do 500 da conta apagada; "Do que abrimos mão": logout e revogação, M-001) e `docs/adr/0011-regra-de-texto-com-senha-isenta.md` (R6: recusar em vez de remover, HTML codificado, `Cc` e não `Cf`, expressão sem `\s*`; **senha fora da regra de texto**: exceção prevista na P3 desde a constituição 1.2.0, com a justificativa das Clarifications e o histórico do achado D1 do analyze). Modelo `docs/adr/0000-modelo.md`, uma página cada; linhas no índice de `docs/DECISOES_E_ERROS.md`.
+  - Cobre: P7, FR-017 (ADR da exceção da senha).
   - Commit: `docs(adr): 0010 autenticação JWT e 0011 regra de texto`
-- [ ] T030 [P] Escrever `docs/adr/0012-cors-com-origens-validadas-na-inicializacao.md` (R7) e `docs/adr/0013-limites-nativos-com-contagem-em-memoria.md` (R8: escopos e padrões, `NUM_PROXIES`, `DummyCache` nos testes; "Do que abrimos mão": limite multiplicado pelo número de workers e zerado ao reiniciar; quando revisitar: mais de uma instância, na 005). Linhas no índice de `docs/DECISOES_E_ERROS.md`.
+- [ ] T030 [P] Escrever `docs/adr/0012-cors-com-origens-validadas-na-inicializacao.md` (R7; preflight responde sem corpo, ver [erros.md](contracts/erros.md#respostas-sem-corpo)) e `docs/adr/0013-limites-nativos-com-contagem-em-memoria.md` (R8: escopos e padrões, `NUM_PROXIES`, `DummyCache` nos testes; "Do que abrimos mão": limite multiplicado pelo número de workers e zerado ao reiniciar; quando revisitar: mais de uma instância, na 005). Linhas no índice de `docs/DECISOES_E_ERROS.md`.
   - Cobre: P7.
   - Commit: `docs(adr): 0012 CORS e 0013 limites de requisição`
-- [ ] T031 [P] Escrever `docs/adr/0014-logs-json-com-excecao-sem-mensagem.md` (R9, R10: formatter próprio, lista fechada, exceção sem mensagem, log de acesso da aplicação, nenhuma identificação da conta; "Do que abrimos mão": mensagem da exceção ajuda a depurar, linhas do gunicorn em texto) e `docs/adr/0015-endurecimento-de-producao-e-check-deploy-na-ci.md` (R11: HTTPS com exceção do health, HSTS de 1 ano com preload, CSRF/X-Frame-Options, `--fail-level WARNING`, nada silenciado). Acrescentar ao `docs/adr/0008-gunicorn-e-imagem-em-dois-estagios.md` uma nota: o log de acesso agora vem da aplicação (ADR 0014). Linhas no índice de `docs/DECISOES_E_ERROS.md`.
+- [ ] T031 [P] Escrever `docs/adr/0014-logs-json-com-excecao-sem-mensagem.md` (R9, R10: formatter próprio, lista fechada, exceção sem mensagem, log de acesso da aplicação, nenhuma identificação da conta; mensagens dos loggers do Django passam como estão, ex.: `DisallowedHost` cita o `Host`; "Do que abrimos mão": mensagem da exceção ajuda a depurar, linhas do gunicorn em texto) e `docs/adr/0015-endurecimento-de-producao-e-check-deploy-na-ci.md` (R11: HTTPS com exceção do health, HSTS de 1 ano com preload, CSRF/X-Frame-Options, `--fail-level WARNING`, nada silenciado, 301 sem corpo). Acrescentar ao `docs/adr/0008-gunicorn-e-imagem-em-dois-estagios.md` uma nota: o log de acesso agora vem da aplicação (ADR 0014). Linhas no índice de `docs/DECISOES_E_ERROS.md`.
   - Cobre: P7.
   - Commit: `docs(adr): 0014 logs em JSON e 0015 endurecimento de produção`
 - [ ] T032 Atualizar `docs/DECISOES_E_ERROS.md`: "Dependências adicionadas" com `djangorestframework-simplejwt ~5.5.1` e `django-cors-headers ~4.9.0` (para quê, spec 002); M-006 marcada como resolvida na 002 (formatter de T005, ADR 0014); erros encontrados nesta spec (pelo menos: 500 do simplejwt ao renovar token de conta apagada; `check --deploy` saindo com 0 sem `--fail-level WARNING`; taxas de limite fixadas na importação; expressão de HTML de R6 que recusaria `a < b`; mudança de 403 para 401 em rota protegida sem credencial; e qualquer outro achado durante a implementação); melhorias novas (cache compartilhado para os limites e `THROTTLE_NUM_PROXIES` da plataforma na 005; retirar a exceção do health no redirecionamento na 005; schema OpenAPI das rotas de token e dos 401/429 na 005).
@@ -413,7 +414,7 @@ Cada fase termina com a suíte verde e pode ser o ponto de passagem do bastão.
 | FR-014 Preflight sem autenticação, `X-Request-ID` | T019, T020 |
 | FR-015 Sem cookies entre origens | T019, T020 |
 | FR-016 Regra única de texto | T010 |
-| FR-017 Texto em toda entrada; senha isenta (ADR) | T013, T029 |
+| FR-017 Texto em toda entrada; senha fora da regra (P3 1.2.0 + ADR) | T013, T029 |
 | FR-018 HTML codificado ou incompleto | T010 |
 | FR-019 Um registro de acesso por requisição | T005–T009 |
 | FR-020 Tudo no mesmo formato | T005, T006, T009 |
@@ -431,7 +432,7 @@ Cada fase termina com a suíte verde e pode ser o ponto de passagem do bastão.
 
 | Critério | Tarefas |
 | --- | --- |
-| SC-001 Token e chamada autenticada em < 5 min pelo README | T027, T033 |
+| SC-001 Obter e renovar token em < 5 min pelo README; uso do token pelos testes | T015, T027, T033 |
 | SC-002 Só 3 rotas públicas | T015 |
 | SC-003 0 dados sensíveis nos registros | T005, T009, T016 |
 | SC-004 1 registro de acesso por requisição, `request_id` igual | T009 |
@@ -444,6 +445,7 @@ Cada fase termina com a suíte verde e pode ser o ponto de passagem do bastão.
 
 | Item | Tarefa |
 | --- | --- |
+| Emenda 1.2.0 da P3 (senha) | feita antes do implement (`de7e86b`); conferida em T001 |
 | ROADMAP "em implementação" / "em revisão" | T001 / T035 |
 | `.env.example` | T026 |
 | README | T027 |

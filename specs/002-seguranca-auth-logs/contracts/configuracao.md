@@ -26,7 +26,7 @@ variável e a regra, sem exibir valores de outras variáveis.
 
 | Configuração | Valor |
 | --- | --- |
-| `SECURE_SSL_REDIRECT` | `True` (301 para `https://` no mesmo caminho) |
+| `SECURE_SSL_REDIRECT` | `True` (301 para `https://` no mesmo caminho, sem corpo: [erros.md](erros.md#respostas-sem-corpo)) |
 | `SECURE_REDIRECT_EXEMPT` | `[r"^api/v1/health/$"]` |
 | `SECURE_PROXY_SSL_HEADER` | `("HTTP_X_FORWARDED_PROTO", "https")` |
 | `SECURE_HSTS_SECONDS` | `DJANGO_SECURE_HSTS_SECONDS` (31536000) |

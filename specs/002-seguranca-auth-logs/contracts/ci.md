@@ -15,5 +15,7 @@ Variáveis do passo: `DJANGO_SETTINGS_MODULE=config.settings.production`, `APP_E
 `POSTGRES_HOST` com valores fictícios (a checagem não conecta ao banco). Sem
 `--fail-level WARNING`, o comando sai com 0 mesmo com alertas.
 
-Prova de reprovação (SC-006): num PR de teste, comentar `SECURE_SSL_REDIRECT` em
-`production.py` → o passo falha com `security.W008`.
+Prova de reprovação (SC-006), feita localmente na implementação: comentar `SECURE_SSL_REDIRECT`
+em `production.py` e rodar o mesmo comando com as mesmas variáveis → código de saída 1 com
+`security.W008`; desfazer antes do commit. Como o passo da CI roda exatamente esse comando, a
+mesma alteração reprova o job `lint`. Não é preciso abrir um PR descartável.

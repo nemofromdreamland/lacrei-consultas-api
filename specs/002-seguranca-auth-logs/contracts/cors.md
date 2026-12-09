@@ -21,7 +21,7 @@ fragmento. Vazia ou ausente = nenhuma origem autorizada.
 | --- | --- |
 | Qualquer método com `Origin` listada | `Access-Control-Allow-Origin: <origem>`, `Access-Control-Expose-Headers: X-Request-ID`, `Vary: origin` |
 | Qualquer método com `Origin` não listada | sem cabeçalhos `Access-Control-*`; o status da rota não muda (o navegador bloqueia a leitura) |
-| Preflight (`OPTIONS` + `Access-Control-Request-Method`) de origem listada, em qualquer rota, inclusive protegida e sem `Authorization` | 200, corpo vazio, `Access-Control-Allow-Origin`, `Access-Control-Allow-Methods`, `Access-Control-Allow-Headers` (inclui `authorization`, `content-type`, `x-request-id`), `Access-Control-Max-Age` |
+| Preflight (`OPTIONS` + `Access-Control-Request-Method`) de origem listada, em qualquer rota, inclusive protegida e sem `Authorization` | 200, corpo vazio ([erros.md](erros.md#respostas-sem-corpo)), `Access-Control-Allow-Origin`, `Access-Control-Allow-Methods`, `Access-Control-Allow-Headers` (inclui `authorization`, `content-type`, `x-request-id`), `Access-Control-Max-Age` |
 | Preflight de origem não listada | 200 sem `Access-Control-Allow-Origin` |
 
 Nunca: `Access-Control-Allow-Origin: *` nem `Access-Control-Allow-Credentials: true`.

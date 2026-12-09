@@ -33,9 +33,11 @@ dados pessoais e endurecer a configuração de produção. Nenhum dado de domín
   registro identifica a conta (nem por identificador interno); o identificador da requisição é o
   único elo entre resposta e log.
 - Q: A senha fica fora da regra de texto, mesmo com a constituição P3 pedindo sanitização de toda
-  entrada? → A: Sim. A senha só tem tamanho máximo verificado e nunca é alterada. A isenção é
-  registrada em ADR desta spec, sem emenda da constituição: a senha nunca é exibida, guardada
-  como texto nem registrada em log, então o risco que a sanitização combate não se aplica a ela.
+  entrada? → A: Sim. A senha só tem tamanho máximo verificado e nunca é alterada: ela nunca é
+  exibida, guardada como texto nem registrada em log, então o risco que a sanitização combate não
+  se aplica a ela. (Atualizado depois do `/speckit-analyze`, achado D1: a decisão original era
+  registrar a isenção só em ADR, sem emenda; isso contrariava a Governance da constituição. A
+  exceção passou a constar da P3 na constituição 1.2.0, e o ADR desta spec explica a decisão.)
 - Q: Em produção, o endereço de saúde continua respondendo por HTTP sem redirecionar para HTTPS?
   → A: Sim. O endereço de saúde é a única rota isenta do redirecionamento (responde por HTTP e por
   HTTPS); todas as outras redirecionam. A spec 005 confirma o comportamento da plataforma e pode
@@ -207,9 +209,9 @@ emitir como seguros.
 muda o comportamento visível em desenvolvimento.
 
 **Independent Test**: rodar a checagem de segurança de implantação com a configuração de produção
-e conferir zero alertas; abrir um pull request que remove uma das proteções e conferir que a
-verificação automática é reprovada; em configuração de produção, chamar a API por HTTP e
-conferir o redirecionamento.
+e conferir zero alertas; desligar localmente uma das proteções e conferir que o mesmo comando
+que a verificação automática roda termina com falha; em configuração de produção, chamar a API
+por HTTP e conferir o redirecionamento.
 
 **Acceptance Scenarios**:
 
@@ -255,8 +257,10 @@ conferir o redirecionamento.
   barra final): o serviço se recusa a iniciar e diz qual valor está inválido.
 - **Falha inesperada antes de identificar a requisição** ou fora da camada de API: o registro de
   erro também omite a mensagem original da exceção.
-- **Registros gerados por componentes da plataforma** (ex.: aviso de requisição suspeita, erro
-  interno do servidor): saem no mesmo formato estruturado e seguem as mesmas regras de omissão.
+- **Registros gerados pelo Django** (ex.: aviso de requisição suspeita, erro interno do
+  servidor): saem no mesmo formato estruturado e seguem as mesmas regras de omissão. A mensagem
+  desses avisos é a do próprio Django e pode citar um valor técnico da requisição (ex.: o
+  cabeçalho `Host` recusado), nunca credencial, corpo ou dado pessoal.
 - **Valores de configuração de segurança em produção** (ex.: duração do HSTS): vêm com padrão
   seguro e podem ser ajustados por variável de ambiente sem gerar alerta na checagem.
 
@@ -315,9 +319,9 @@ conferir o redirecionamento.
   tabulação em campos de várias linhas); recusa marcação HTML (nunca a remove em silêncio); e recusa
   texto acima do tamanho máximo do campo, sempre com 400 no envelope indicando o campo.
 - **FR-017**: Todo campo de texto de entrada da API DEVE usar essa regra, exceto senhas, que só
-  têm tamanho máximo verificado e nunca são alteradas. Essa isenção à constituição P3 DEVE ser
-  registrada em ADR desta spec, com a justificativa (a senha nunca é exibida, guardada como texto
-  nem registrada em log).
+  têm tamanho máximo verificado e nunca são alteradas nem recusadas pela regra de texto. Essa
+  exceção está prevista na P3 desde a constituição 1.2.0 e DEVE ser explicada em ADR desta spec,
+  com a justificativa (a senha nunca é exibida, guardada como texto nem registrada em log).
 - **FR-018**: Tentativas de burlar a regra com HTML codificado (ex.: entidades como `&lt;script&gt;`)
   ou com marcação incompleta DEVEM ter o mesmo tratamento que marcação comum.
 
@@ -327,8 +331,10 @@ conferir o redirecionamento.
   estruturado legível por máquina (um objeto JSON por linha), com: data e hora, nível,
   identificador da requisição, método, caminho sem parâmetros de consulta, status HTTP e duração
   em milissegundos.
-- **FR-020**: Todos os registros da aplicação e da plataforma (acesso, erros, avisos) DEVEM sair
-  no mesmo formato estruturado, com o identificador da requisição quando houver.
+- **FR-020**: Todos os registros da aplicação e do Django (acesso, erros, avisos de segurança)
+  DEVEM sair no mesmo formato estruturado, com o identificador da requisição quando houver.
+  Exceção: as linhas de início e parada dos processos do servidor de aplicação (gunicorn), que
+  não trazem dados de requisição, continuam em texto.
 - **FR-021**: Nenhum registro DEVE conter: corpo da requisição ou da resposta, cabeçalho de
   autorização, cookies, senhas, tokens, parâmetros de consulta, dados pessoais ou qualquer
   identificação da conta autenticada (nem nome de usuário, nem identificador interno).
@@ -355,8 +361,10 @@ conferir o redirecionamento.
 - **FR-028**: O arquivo de configuração de exemplo DEVE descrever cada variável nova (origens
   permitidas, limites de requisição, durações de token e configurações de HTTPS), com valores que
   funcionam localmente sem edição.
-- **FR-029**: O README DEVE explicar como criar uma conta, obter e renovar tokens e chamar uma rota
-  protegida (exemplos de linha de comando).
+- **FR-029**: O README DEVE explicar como criar uma conta, obter e renovar tokens e como enviar o
+  token de acesso às rotas protegidas (cabeçalho e exemplos de linha de comando). Como esta spec
+  não cria rota protegida de domínio, o exemplo de chamada a uma rota protegida que responde com
+  sucesso entra no README da spec 003.
 
 ### Key Entities
 
@@ -375,8 +383,9 @@ conferir o redirecionamento.
 
 ### Measurable Outcomes
 
-- **SC-001**: Uma pessoa com conta criada, seguindo só o README, obtém um token e faz uma chamada
-  autenticada em menos de 5 minutos.
+- **SC-001**: Uma pessoa com conta criada, seguindo só o README, obtém e renova um token em menos
+  de 5 minutos. O uso do token numa rota protegida é verificado pelos testes automatizados nesta
+  spec (rota protegida só de teste) e pelo README a partir da spec 003.
 - **SC-002**: 100% das rotas, exceto as 3 públicas (obtenção de token, renovação e saúde),
   respondem 401 sem credencial, verificado por testes automatizados.
 - **SC-003**: 0 ocorrências de senha, token, conteúdo do cabeçalho de autorização, corpo da

@@ -42,4 +42,8 @@ ou renovação); query string; nome de usuário; id da conta; e-mail ou outro da
 de exceção; valores de variáveis locais.
 
 Exceção conhecida: as linhas de início e parada dos workers do gunicorn continuam em texto, sem
-dados de requisição ([research.md R10](../research.md)).
+dados de requisição ([research.md R10](../research.md); FR-020).
+
+Mensagens dos loggers do Django (ex.: `django.security.DisallowedHost`, que cita o valor do
+cabeçalho `Host` recusado) entram na chave `message` como o Django as escreve. Elas não trazem
+credencial, corpo nem dado pessoal; a regra fica registrada no ADR 0014.

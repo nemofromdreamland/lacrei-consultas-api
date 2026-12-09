@@ -106,13 +106,15 @@ Fatos medidos antes de decidir (2026-12-09):
     `multilinha=True`. O caractere nulo já é recusado pelo `CharField` do DRF.
   - Recusa marcação HTML: o texto é decodificado com `html.unescape` até ficar estável (no
     máximo 3 vezes, para cobrir `&amp;lt;`) e então procurado pela expressão
-    `<\s*[A-Za-z!/?]`, que pega tags abertas, fechadas, incompletas (`<script` sem `>`),
-    comentários e declarações. `a < b` e `<3` passam.
+    `<[A-Za-z!/?]` (sem espaço entre `<` e a letra, que é o que o navegador reconhece como
+    início de tag), que pega tags abertas, fechadas, incompletas (`<script` sem `>`),
+    comentários e declarações. `a < b` e `<3` passam. (Corrigido depois do `/speckit-analyze`,
+    achado I1: a versão anterior, `<\s*[A-Za-z!/?]`, recusava `a < b`.)
   - Mensagens em português, no `details` do envelope: "Este campo não pode conter HTML." e "Este
     campo não pode conter caracteres de controle."; o limite usa a mensagem do DRF em pt-BR, que
     já cita o número de caracteres.
-  - A senha fica fora da regra (Clarifications): só `max_length=128`, sem remover espaços. O ADR
-    registra a isenção à P3 com a justificativa da spec.
+  - A senha fica fora da regra (Clarifications): só `max_length=128`, sem remover espaços.
+    Exceção prevista na P3 desde a constituição 1.2.0; o ADR explica a decisão.
 - **Justificativa**: recusar (Clarifications) é previsível e não altera dado de saúde em silêncio.
   Sem dependência, só com `html` e `unicodedata` da biblioteca padrão (P8). O teste é a regra
   única que as specs 003 e 004 vão reutilizar.
@@ -166,7 +168,10 @@ Fatos medidos antes de decidir (2026-12-09):
   efetivo pode chegar ao dobro (Assumptions da spec).
 - **Testes**: as taxas do DRF são lidas na importação das classes (`THROTTLE_RATES`), e
   `override_settings` não as altera. Os testes usam `mock.patch.object(<classe>,
-  "THROTTLE_RATES", {...})` e `cache.clear()` no `setUp`.
+  "THROTTLE_RATES", {...})` e `cache.clear()` no `setUp`. Com o limite global ligado, a contagem
+  no `LocMemCache` se acumularia entre todos os testes da suíte e passaria de 60/hora; por isso
+  `config/settings/test.py` usa `DummyCache` (o limite nunca dispara) e só `test_limites.py` liga
+  o `LocMemCache` com `override_settings(CACHES=...)` (achado I3 do `/speckit-analyze`).
 - **Alternativas**: Redis como cache compartilhado (serviço novo, fica para quando houver mais de
   uma instância, na 005); `django-ratelimit` (dependência nova para o que o DRF já faz).
 

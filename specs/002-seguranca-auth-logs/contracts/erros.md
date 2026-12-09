@@ -21,5 +21,18 @@ só as mudanças desta spec.
 
 Respostas 401 trazem `WWW-Authenticate: Bearer realm="api"`.
 
+## Respostas sem corpo
+
+Duas respostas desta spec não têm corpo, como o 204 que a P4 já prevê, e por isso não levam o
+envelope nem outro JSON:
+
+| Resposta | Status | Origem |
+| --- | --- | --- |
+| Redirecionamento para HTTPS (produção) | 301 + `Location` | `SecurityMiddleware` do Django |
+| Preflight de CORS (`OPTIONS` + `Access-Control-Request-Method`) | 200 | `CorsMiddleware` |
+
+O `Content-Type` que o Django põe nessas respostas não acompanha corpo: nenhum conteúdo que não
+seja JSON é enviado. Os testes conferem que o corpo é vazio.
+
 O envelope nunca repete o `detail` da biblioteca de JWT (texto em inglês, com o motivo técnico):
 só o código e a mensagem da tabela, com `details: null`.
