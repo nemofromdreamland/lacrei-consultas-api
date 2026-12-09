@@ -1,0 +1,41 @@
+# Imagem da API em dois estágios (ADR 0008): o Poetry fica só no estágio de build.
+
+FROM python:3.13-slim AS build
+
+WORKDIR /app
+
+ENV PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    POETRY_VIRTUALENVS_IN_PROJECT=true \
+    POETRY_NO_INTERACTION=1
+
+RUN pip install "poetry==2.0.1"
+
+COPY pyproject.toml poetry.lock ./
+RUN poetry install --only main --no-root
+
+
+FROM python:3.13-slim AS final
+
+WORKDIR /app
+
+ARG APP_VERSION=dev
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PATH="/app/.venv/bin:$PATH" \
+    APP_VERSION=$APP_VERSION \
+    WEB_CONCURRENCY=2
+
+# Os scripts do venv guardam caminho absoluto: copiar para o mesmo /app/.venv.
+COPY --from=build /app/.venv /app/.venv
+COPY . /app
+
+RUN useradd --uid 1000 --no-create-home --shell /usr/sbin/nologin app
+USER app
+
+EXPOSE 8000
+
+# Chamado via sh: o bit de execução não é confiável neste repositório (core.filemode=false).
+ENTRYPOINT ["sh", "docker/entrypoint.sh"]
+CMD ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000", "--timeout", "30"]
