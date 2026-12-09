@@ -1,0 +1,19 @@
+# Segredos e controle de versão (qualquer .env*, inclusive .env.local e .env.production)
+.env*
+.git
+.gitignore
+
+# Documentação e artefatos do Spec Kit (não são necessários para rodar)
+specs/
+docs/
+.specify/
+.claude/
+.agents/
+
+# Ambientes e caches locais
+.venv
+**/__pycache__
+.ruff_cache
+.coverage
+.coverage.*
+htmlcov/

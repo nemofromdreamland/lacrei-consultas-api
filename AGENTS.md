@@ -2,6 +2,9 @@
 
 API RESTful (Django 5.2 + DRF) para gerenciar profissionais de saúde e consultas, com JWT, PostgreSQL, Docker e CI no GitHub Actions. Desafio técnico da Lacrei Saúde: código é cuidado.
 
+## Stack e versões
+Definidas no `plan.md` da spec 001: Python 3.13 · Django 5.2 LTS · DRF 3.18 · psycopg 3 · gunicorn · PostgreSQL 17 (`postgres:17-alpine`) · imagem `python:3.13-slim` · Poetry 2.0 · Ruff (versão fixa) · coverage 7. O `manage.py` lê o `.env` local e usa `config.settings.test` automaticamente no subcomando `test`.
+
 ## Fontes de verdade (nesta ordem)
 1. `.specify/memory/constitution.md` — princípios inegociáveis.
 2. `specs/NNN-*/spec.md`, `plan.md`, `tasks.md` da spec em andamento.

@@ -1,10 +1,20 @@
 <!--
 Sync Impact Report
-- Versão: (template) → 1.0.0
-- Princípios: definidos P1–P8 (I a VIII) a partir do template genérico de 5 princípios
-- Seções adicionadas: Restrições de Produção; Fluxo de Desenvolvimento
+- Versão: 1.0.0 → 1.1.0 (MINOR: amplia a regra de P4 e acrescenta a seção Vigência)
+- Princípios alterados: IV. Respostas em JSON com formato padronizado (503 na lista de status
+  semânticos; exceção única ao envelope para o 503 do endpoint de saúde)
+- Seções adicionadas: Vigência (datas de início de "check --deploy sem alertas" e do schema
+  OpenAPI de P7)
 - Seções removidas: nenhuma
+- Templates verificados: .specify/templates/plan-template.md ✅ (gate genérico, sem mudança);
+  spec-template.md ✅; tasks-template.md ✅; checklist-template.md ✅; constitution-template.md ✅
+  (nenhum cita princípios específicos)
+- Artefatos dependentes: specs/001-fundacao/plan.md e contracts/ passam a citar a 1.1.0;
+  registro da emenda em docs/DECISOES_E_ERROS.md (seção "Emendas da constituição")
 - TODOs: nenhum
+
+Histórico: 1.0.0 (2026-12-08) — ratificação inicial, P1–P8, Restrições de Produção e Fluxo de
+Desenvolvimento.
 -->
 # Constituição da API de Gerenciamento de Consultas – Lacrei Saúde
 
@@ -54,9 +64,15 @@ Sync Impact Report
 - Erros DEVEM seguir o envelope
   `{"error": {"code": str, "message": str, "details": object|null, "request_id": str}}`.
 - Erros NÃO DEVEM expor stack trace, SQL ou caminhos internos.
-- Status HTTP DEVEM ser semânticos: 200, 201, 204, 400, 401, 403, 404, 405, 409, 429, 500, 502.
+- Status HTTP DEVEM ser semânticos: 200, 201, 204, 400, 401, 403, 404, 405, 409, 429, 500, 502,
+  503.
+- Exceção única ao envelope: o endpoint de saúde, quando o banco de dados está indisponível, DEVE
+  responder 503 com o próprio corpo de saúde (`status`, `database`, `environment`, `version`), e
+  não com o envelope de erro. Nenhuma outra resposta de erro PODE dispensar o envelope.
 
 **Justificativa**: clientes tratam qualquer erro com um único parser; o `request_id` liga erro e log.
+O 503 do health é lido por orquestradores e monitores, que esperam o mesmo formato de corpo em
+200 e em 503 para saber qual dependência falhou.
 
 ### V. Linguagem inclusiva e dados mínimos
 
@@ -108,6 +124,19 @@ Sync Impact Report
 - `ALLOWED_HOSTS` DEVE ser explícito.
 - `manage.py check --deploy` DEVE rodar sem alertas com as settings de produção.
 
+## Vigência
+
+Algumas regras só fazem sentido depois que a infraestrutura correspondente existe. Elas passam a
+valer nas specs abaixo; antes disso, as specs DEVEM registrar no Constitution Check que a regra
+ainda não está vigente, citando esta seção.
+
+- **`manage.py check --deploy` sem alertas** (Restrições de Produção): vale a partir da spec 002,
+  que coloca a checagem na CI antes de existir ambiente de produção (spec 005).
+- **Schema OpenAPI** (P7, último item): vale a partir da spec 005, que DEVE documentar também o
+  endpoint de saúde e as respostas de erro da spec 001.
+
+As demais regras desta constituição valem desde a ratificação.
+
 ## Fluxo de Desenvolvimento
 
 - Toda spec DEVE seguir o fluxo do Spec Kit: specify → clarify → plan → tasks → analyze →
@@ -126,4 +155,4 @@ Sync Impact Report
   esclarece redação sem mudar significado.
 - Orientações operacionais para agentes ficam em `AGENTS.md`, subordinado a esta constituição.
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-08 | **Last Amended**: 2026-12-08
+**Version**: 1.1.0 | **Ratified**: 2026-12-08 | **Last Amended**: 2026-12-08

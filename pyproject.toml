@@ -1,0 +1,48 @@
+[project]
+name = "lacrei-consultas-api"
+version = "0.1.0"
+description = "API de consultas da Lacrei Saúde"
+authors = [
+    {name = "nemofromdreamland"}
+]
+readme = "README.md"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "django (>=5.2.20,<5.3.0)",
+    "djangorestframework (>=3.18.3,<3.19.0)",
+    "psycopg[binary] (>=3.3.10,<3.4.0)",
+    "gunicorn (>=27.0.1,<27.1.0)"
+]
+
+[tool.poetry]
+package-mode = false
+
+[tool.poetry.group.dev.dependencies]
+ruff = "0.17.6"
+coverage = "~7.18.0"
+
+[tool.ruff]
+target-version = "py313"
+line-length = 100
+extend-exclude = ["**/migrations/**"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "DJ", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+# Settings em camadas: development/test/production herdam de base com import *,
+# padrão documentado do Django para settings divididas (ADR 0001). Única exceção do projeto.
+"config/settings/*.py" = ["F403", "F405"]
+
+[tool.coverage.run]
+source = ["apps", "config"]
+branch = true
+omit = ["*/migrations/*", "config/wsgi.py"]
+
+[tool.coverage.report]
+fail_under = 70
+show_missing = true
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"

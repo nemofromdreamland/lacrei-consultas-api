@@ -1,0 +1,99 @@
+# Verificação automática de todo push e pull request (contracts/ci.md).
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  POETRY_VERSION: "2.0.1"
+  PYTHON_VERSION: "3.13"
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        id: python
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      # O cache inclui os virtualenvs do Poetry, presos ao caminho do Python: a versão exata
+      # (3.13.x) entra na chave para não restaurar um venv de um Python que não existe mais.
+      - name: Cache do Poetry
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/pypoetry
+          key: poetry-${{ runner.os }}-py${{ steps.python.outputs.python-version }}-${{ hashFiles('poetry.lock') }}
+      - name: Instalar Poetry
+        run: pip install "poetry==${POETRY_VERSION}"
+      - name: Instalar dependências
+        run: poetry install --no-interaction
+      - name: Ruff (lint)
+        run: poetry run ruff check .
+      - name: Ruff (formatação)
+        run: poetry run ruff format --check .
+
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: lacrei_consultas
+          POSTGRES_USER: lacrei
+          POSTGRES_PASSWORD: senha-descartavel-da-ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 15
+    env:
+      POSTGRES_DB: lacrei_consultas
+      POSTGRES_USER: lacrei
+      POSTGRES_PASSWORD: senha-descartavel-da-ci
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: "5432"
+      APP_ENV: development
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        id: python
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      # O cache inclui os virtualenvs do Poetry, presos ao caminho do Python: a versão exata
+      # (3.13.x) entra na chave para não restaurar um venv de um Python que não existe mais.
+      - name: Cache do Poetry
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/pypoetry
+          key: poetry-${{ runner.os }}-py${{ steps.python.outputs.python-version }}-${{ hashFiles('poetry.lock') }}
+      - name: Instalar Poetry
+        run: pip install "poetry==${POETRY_VERSION}"
+      - name: Instalar dependências
+        run: poetry install --no-interaction
+      - name: Gerar DJANGO_SECRET_KEY descartável
+        run: |
+          chave="$(python -c 'import secrets; print(secrets.token_urlsafe(50))')"
+          echo "::add-mask::${chave}"
+          echo "DJANGO_SECRET_KEY=${chave}" >> "$GITHUB_ENV"
+      - name: Testes com cobertura (PostgreSQL 17)
+        run: poetry run coverage run manage.py test
+      - name: Relatório de cobertura (mínimo 70%)
+        run: poetry run coverage report
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build da imagem (sem publicar)
+        run: docker build --build-arg APP_VERSION=${{ github.sha }} .
