@@ -14,6 +14,9 @@ Cada decisão tem um arquivo próprio em `docs/adr/`. Esta tabela é o índice.
 | [0004](adr/0004-envelope-de-erro-unico.md) | Envelope de erro único para DRF e Django | Mensagens genéricas; URL sem barra final não é redirecionada | 001 | aceita |
 | [0005](adr/0005-identificador-da-requisicao-uuid4.md) | Identificador da requisição com `X-Request-ID` e UUID4 | Valor do cliente pode se repetir; inválido descartado em silêncio | 001 | aceita |
 | [0006](adr/0006-health-sem-sql-proprio-e-503-com-corpo-de-saude.md) | Health check sem SQL próprio e 503 com corpo de saúde | Banco que aceita conexão e não responde não é limitado a 3 s; `connect_timeout` por endereço | 001 | aceita |
+| [0007](adr/0007-espera-pelo-banco-e-migrations-no-entrypoint.md) | Espera pelo banco com comando próprio e migrations no entrypoint | Migrations a cada subida; risco com mais de uma instância (revisitar na 005) | 001 | aceita |
+| [0008](adr/0008-gunicorn-e-imagem-em-dois-estagios.md) | Gunicorn e imagem em dois estágios no contêiner | Workers síncronos; sem log de acesso até a 002 | 001 | aceita |
+| [0009](adr/0009-postgresql-17-em-todos-os-ambientes.md) | PostgreSQL 17 em todos os ambientes, inclusive testes e CI | Testes dependem do Docker e são mais lentos que em SQLite | 001 | aceita |
 
 <!-- uma linha por ADR, na ordem de criação; ex.:
 | [0001](adr/0001-autenticacao-jwt.md) | Autenticação com JWT (simplejwt) | Sem revogação de token nesta versão | 002 | aceita |

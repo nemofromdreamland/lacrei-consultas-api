@@ -313,7 +313,7 @@ correspondente; corrigido, fica verde.
   - `docs/adr/0006-health-sem-sql-proprio-e-503-com-corpo-de-saude.md` (R7, citando a emenda 1.1.0 de P4 e, em "Do que abrimos mão": o risco aceito de servidor que aceita conexão mas não responde, não coberto pelo `connect_timeout` de 3 s; e o fato de a libpq aplicar o `connect_timeout` **por endereço**, então um host de banco que resolve para vários IPs pode fazer o 503 passar de 4 s)
   - Cobre: P7.
   - Commit: `docs(adr): ADRs 0004 a 0006 de respostas da API`
-- [ ] T029 Escrever os ADRs de infraestrutura, no mesmo modelo, e as três linhas no índice de `docs/DECISOES_E_ERROS.md`:
+- [X] T029 Escrever os ADRs de infraestrutura, no mesmo modelo, e as três linhas no índice de `docs/DECISOES_E_ERROS.md`:
   - `docs/adr/0007-espera-pelo-banco-e-migrations-no-entrypoint.md` (R11; revisitar na 005 com mais de uma instância)
   - `docs/adr/0008-gunicorn-e-imagem-em-dois-estagios.md` (R12, incluindo a decisão de chamar o entrypoint com `ENTRYPOINT ["sh", "docker/entrypoint.sh"]` porque `core.filemode=false` neste repositório torna o bit de execução não confiável (T020), e o `CMD` em forma exec sem `--workers`, com `WEB_CONCURRENCY` lido pelo gunicorn)
   - `docs/adr/0009-postgresql-17-em-todos-os-ambientes.md` (R1, R13)
