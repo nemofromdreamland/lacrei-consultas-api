@@ -21,7 +21,9 @@ settings erradas por esquecer a variável `DJANGO_SETTINGS_MODULE`.
 `base.py` tem tudo o que é comum; os demais começam com `from .base import *`. O `manage.py`
 usa `config.settings.test` no subcomando `test` e `config.settings.development` nos outros
 (variável do ambiente sempre prevalece); `config/wsgi.py` usa `config.settings.production` por
-padrão. `DEBUG` vem de `DJANGO_DEBUG` com padrão `False` em development e é `False` fixo em
+padrão, e o `Dockerfile` define `DJANGO_SETTINGS_MODULE=config.settings.production` para o
+entrypoint (`manage.py wait_for_db` e `migrate`) usar as mesmas settings do gunicorn (E-005); o
+`docker-compose.yml` troca para development. `DEBUG` vem de `DJANGO_DEBUG` com padrão `False` em development e é `False` fixo em
 production; `APPEND_SLASH = False`.
 
 ## Do que abrimos mão

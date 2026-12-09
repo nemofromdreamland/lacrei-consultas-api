@@ -75,6 +75,40 @@ Cada decisão tem um arquivo próprio em `docs/adr/`. Esta tabela é o índice.
   registra que o tempo de DNS precisa ser medido de novo na plataforma de deploy (005).
 - **Origem:** ambiente (Docker Desktop no Windows), encontrado pelo Claude Code
 
+### E-004 — Requisição malformada dentro do DRF respondia 500
+- **Data / spec:** 2026-12-09 · 001
+- **Sintoma:** na revisão do PR #2, `GET /api/v1/health/` com mais de 1000 parâmetros na URL
+  respondia 500 `internal_error` e registrava um traceback em nível ERROR; o esperado é 400.
+- **Causa raiz:** o `EXCEPTION_HANDLER` próprio transformava em 500 toda exceção que não fosse
+  `APIException`. O handler padrão do DRF devolve `None` nesses casos, e o Django responde 400
+  para a família `SuspiciousOperation` (`TooManyFieldsSent`, `RequestDataTooBig`). Esse
+  comportamento se perdeu ao substituir o handler.
+- **Correção:** `SuspiciousOperation` vira `bad_request` (400) no envelope, com log de aviso só
+  com o tipo (commit `fix(core): requisição malformada dentro do DRF responde 400, não 500`).
+  Conferido no compose: 1001 parâmetros respondem 400.
+- **Como evitar:** dois testes em `test_erros.py` (handler isolado e ponta a ponta com
+  `DATA_UPLOAD_MAX_NUMBER_FIELDS=2`); ADR 0004 atualizado.
+- **Origem:** Claude Code, encontrado na revisão com `/code-review`
+
+### E-005 — Entrypoint da imagem rodava com settings diferentes das do gunicorn
+- **Data / spec:** 2026-12-09 · 001
+- **Sintoma:** na revisão do PR #2, `docker run` da imagem sem variáveis falhava com
+  `settings.DATABASES is improperly configured`, em vez de listar as variáveis obrigatórias
+  ausentes (FR-005).
+- **Causa raiz:** sem `DJANGO_SETTINGS_MODULE`, o `manage.py` (usado pelo entrypoint em
+  `wait_for_db` e `migrate`) cai em development, e o `config/wsgi.py` (gunicorn) cai em
+  production. O compose esconde a diferença porque define a variável.
+- **Correção:** `ENV DJANGO_SETTINGS_MODULE=config.settings.production` no `Dockerfile` (commit
+  `fix(docker): entrypoint da imagem usa as mesmas settings do gunicorn`). Agora a mesma execução
+  termina com `Variáveis de ambiente obrigatórias ausentes: APP_ENV, DJANGO_ALLOWED_HOSTS, ...`.
+- **Como evitar:** ADR 0001 e README registram que a imagem usa produção por padrão; o teste de
+  fumaça da imagem na spec 005 deve rodar sem `DJANGO_SETTINGS_MODULE`.
+- **Origem:** Claude Code, encontrado na revisão com `/code-review`
+
+Na mesma revisão, dois ajustes menores sem erro observado: `.dockerignore` passou a excluir
+qualquer `.env*` (antes só `.env`) e a chave do cache do Poetry na CI passou a incluir a versão
+exata do Python.
+
 
 | ID | Melhoria | Motivo | Esforço (P/M/G) | Prioridade |
 | --- | --- | --- | --- | --- |
@@ -83,6 +117,7 @@ Cada decisão tem um arquivo próprio em `docs/adr/`. Esta tabela é o índice.
 | M-003 | `statement_timeout` por conexão no health | Um banco que aceita a conexão mas não responde não é limitado pelo `connect_timeout` de 3 s e pode prender o health até o `--timeout 30` do gunicorn (risco aceito no ADR 0006) | P | Média |
 | M-004 | Schema OpenAPI cobrindo o health e as respostas de erro da 001 | Pendência da spec 005 (constituição P7, seção Vigência); até lá o contrato vive em `specs/001-fundacao/contracts/` | P | Alta (na 005) |
 | M-005 | Tirar as migrations do entrypoint do contêiner | Com mais de uma instância subindo junto, duas podem migrar ao mesmo tempo; pendência da 005 (ADR 0007) | P | Alta (na 005) |
+| M-006 | Log de erro inesperado sem a mensagem da exceção | O traceback em `api.errors` (e em `django.request`) inclui a mensagem da exceção, que pode trazer valores de linhas do banco (ex.: `IntegrityError` com e-mail). Na 001 não há dado pessoal, mas a regra de logs sem dados pessoais precisa cobrir isso; pendência da 002 (logs) | P | Alta (na 002) |
 
 ## Dependências adicionadas
 

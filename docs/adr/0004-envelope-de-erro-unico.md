@@ -23,7 +23,9 @@ vezes repetem o texto técnico da exceção.
 `server_error` (ligadas em `config/urls.py`). O `code` vem do `default_code` do DRF, com
 `ValidationError` virando `validation_error` e levando os erros por campo em `details`. A
 mensagem vem sempre da tabela, nunca do texto da exceção. Exceção inesperada no DRF vira
-`internal_error` (500) e é registrada no logger `api.errors`. `APPEND_SLASH = False`, para que
+`internal_error` (500) e é registrada no logger `api.errors`. `SuspiciousOperation` do Django
+(ex.: mais de 1000 parâmetros na URL) vira `bad_request` (400), como o Django responderia fora do
+DRF, com log de aviso só com o tipo da exceção (E-004). `APPEND_SLASH = False`, para que
 `/api/v1/health` (sem barra) responda 404 no envelope em vez de um redirecionamento 301 com corpo
 HTML.
 

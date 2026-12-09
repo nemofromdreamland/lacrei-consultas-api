@@ -63,7 +63,8 @@ Cada variável está descrita no [.env.example](.env.example).
 
 Com as settings de produção (`config.settings.production`), faltar qualquer variável obrigatória
 (ou deixá-la vazia) impede a inicialização, com uma mensagem que lista só os nomes, por exemplo:
-`Variáveis de ambiente obrigatórias ausentes: DJANGO_ALLOWED_HOSTS, DJANGO_SECRET_KEY`.
+`Variáveis de ambiente obrigatórias ausentes: DJANGO_ALLOWED_HOSTS, DJANGO_SECRET_KEY`. A imagem
+Docker usa as settings de produção por padrão; o `docker-compose.yml` troca para development.
 
 ## Conferir a saúde
 
