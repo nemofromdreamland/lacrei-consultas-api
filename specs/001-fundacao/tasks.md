@@ -277,7 +277,7 @@ build da imagem; qualquer falha reprova.
 **Independent Test**: PR com erro de lint, teste quebrado ou Dockerfile inválido reprova o job
 correspondente; corrigido, fica verde.
 
-- [ ] T023 [US4] [compartilhado] Criar `.github/workflows/ci.yml` conforme [contracts/ci.md](contracts/ci.md) e R14: disparo em `push` (todas as branches) e `pull_request`; `permissions: contents: read`; `concurrency` por branch com `cancel-in-progress: true`; três jobs independentes:
+- [X] T023 [US4] [compartilhado] Criar `.github/workflows/ci.yml` conforme [contracts/ci.md](contracts/ci.md) e R14: disparo em `push` (todas as branches) e `pull_request`; `permissions: contents: read`; `concurrency` por branch com `cancel-in-progress: true`; três jobs independentes:
   - `lint`: Python 3.13, Poetry 2.0.1, `poetry install`, `poetry run ruff check .` e `poetry run ruff format --check .`.
   - `test`: `services: postgres` com `postgres:17-alpine`, `--health-cmd pg_isready` e porta 5432; `env` do job com `POSTGRES_*`, `POSTGRES_HOST=localhost`, `APP_ENV=development` e `DJANGO_SECRET_KEY` descartável gerada na própria execução (nenhum segredo do repositório); `poetry install`; `poetry run coverage run manage.py test` e `poetry run coverage report` (reprova abaixo de `fail_under = 70`).
   - `build`: `docker build --build-arg APP_VERSION=${{ github.sha }} .`, sem login e sem push.
