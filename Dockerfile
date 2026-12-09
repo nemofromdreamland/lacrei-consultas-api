@@ -16,6 +16,7 @@ RUN poetry install --only main --no-root
 
 
 FROM python:3.13-slim AS final
+INSTRUCAO_INVALIDA isto quebra o build
 
 WORKDIR /app
 

@@ -132,8 +132,3 @@ class HealthPontaAPontaTests(EnvelopeAssertionsMixin, APITestCase):
         duracao = time.perf_counter() - inicio
         self.assertEqual(response.status_code, 200)
         self.assertLess(duracao, 1.0)
-
-
-class FalhaProposital(APITestCase):
-    def test_falha_proposital_para_reprovar_a_ci(self):
-        self.assertEqual(1, 2)
