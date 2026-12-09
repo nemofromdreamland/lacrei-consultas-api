@@ -19,6 +19,28 @@ Esta spec cria a camada de segurança que as specs de domínio (003 profissionai
 navegadores de origens autorizadas, limpar o texto que entra, registrar cada acesso sem expor
 dados pessoais e endurecer a configuração de produção. Nenhum dado de domínio é criado aqui.
 
+## Clarifications
+
+### Session 2026-12-09
+
+- Q: Quando um campo de texto chega com marcação HTML, a API recusa a requisição ou remove a
+  marcação e aceita o resto? → A: Recusa com 400 `validation_error`, indicando o campo. Nada é
+  removido em silêncio.
+- Q: Quanto tempo valem os tokens de acesso e de renovação, e o de renovação é trocado a cada
+  uso? → A: Acesso 15 min, renovação 24 h, sem rotação. Os dois valores são configuráveis por
+  variável de ambiente.
+- Q: O registro de acesso traz um identificador interno da conta autenticada? → A: Não. Nenhum
+  registro identifica a conta (nem por identificador interno); o identificador da requisição é o
+  único elo entre resposta e log.
+- Q: A senha fica fora da regra de texto, mesmo com a constituição P3 pedindo sanitização de toda
+  entrada? → A: Sim. A senha só tem tamanho máximo verificado e nunca é alterada. A isenção é
+  registrada em ADR desta spec, sem emenda da constituição: a senha nunca é exibida, guardada
+  como texto nem registrada em log, então o risco que a sanitização combate não se aplica a ela.
+- Q: Em produção, o endereço de saúde continua respondendo por HTTP sem redirecionar para HTTPS?
+  → A: Sim. O endereço de saúde é a única rota isenta do redirecionamento (responde por HTTP e por
+  HTTPS); todas as outras redirecionam. A spec 005 confirma o comportamento da plataforma e pode
+  retirar a exceção.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Obter e renovar credencial de acesso (Priority: P1)
@@ -159,9 +181,9 @@ enviar ao endereço de token um nome de usuário com marcação e com tamanho ex
 
 **Acceptance Scenarios**:
 
-1. **Given** um texto com marcação HTML, **When** passa pela regra de texto, **Then**
-   [NEEDS CLARIFICATION: o texto com HTML é recusado com 400 (`validation_error`, indicando o
-   campo) ou a marcação é removida em silêncio e o restante é aceito?].
+1. **Given** um texto com marcação HTML, **When** passa pela regra de texto, **Then** é recusado
+   com 400 (`validation_error`) indicando o campo, sem nenhuma parte do texto ser removida ou
+   aceita.
 2. **Given** um texto com caracteres de controle (exceto quebra de linha e tabulação nos campos
    que aceitam várias linhas), **When** passa pela regra, **Then** é recusado com 400 indicando o
    campo.
@@ -196,7 +218,8 @@ conferir o redirecionamento.
 2. **Given** uma alteração que desliga uma proteção exigida pela checagem, **When** a verificação
    automática roda, **Then** é reprovada.
 3. **Given** o serviço com configuração de produção, **When** recebe uma requisição por HTTP,
-   **Then** responde com redirecionamento permanente para o mesmo endereço em HTTPS.
+   **Then** responde com redirecionamento permanente para o mesmo endereço em HTTPS, exceto no
+   endereço de saúde, que responde normalmente.
 4. **Given** o serviço com configuração de produção, **When** responde por HTTPS, **Then** a
    resposta traz a instrução HSTS.
 5. **Given** o serviço em desenvolvimento, **When** recebe requisições por HTTP, **Then** atende
@@ -209,8 +232,10 @@ conferir o redirecionamento.
 - **Rota inexistente sem credenciais**: continua respondendo 404 no envelope (como na 001), não
   401, para não exigir autenticação de algo que não existe.
 - **Endereço de saúde**: continua público e não sofre limite de requisições, porque
-  orquestradores o consultam a cada poucos segundos; em produção, continua respondendo às
-  verificações internas da plataforma mesmo sem HTTPS (detalhe confirmado na spec 005).
+  orquestradores o consultam a cada poucos segundos; em produção, é a única rota isenta do
+  redirecionamento para HTTPS, para as verificações internas da plataforma e do contêiner, que
+  chegam por HTTP, não falharem com o redirecionamento (a spec 005 confirma e pode retirar a
+  exceção).
 - **Endereços de token com método diferente de envio (POST)**: 405 no envelope.
 - **Corpo do pedido de token vazio, sem campos obrigatórios ou não-JSON**: 400 no envelope
   (`validation_error` ou `parse_error`), sem 500.
@@ -246,9 +271,10 @@ conferir o redirecionamento.
   token de acesso e um token de renovação.
 - **FR-002**: O serviço DEVE oferecer um endereço público de renovação que recebe um token de
   renovação válido e responde 200 com um novo token de acesso.
-- **FR-003**: O token de acesso DEVE valer por [NEEDS CLARIFICATION: duração dos tokens — sugestão:
-  acesso 15 min e renovação 24 h, sem rotação do token de renovação, já que a revogação é a
-  melhoria M-001 e não entra nesta spec; confirmar ou indicar outros valores e se haverá rotação].
+- **FR-003**: O token de acesso DEVE valer 15 minutos e o de renovação 24 horas, ambos
+  configuráveis por variável de ambiente. A renovação NÃO DEVE emitir novo token de renovação
+  (sem rotação): o mesmo token de renovação serve até expirar, já que a revogação é a melhoria
+  M-001 e não entra nesta spec.
 - **FR-004**: Credenciais inválidas (usuário inexistente, senha errada, conta inativa) DEVEM
   resultar em 401 no envelope de erro, com a mesma mensagem e o mesmo código para os três casos.
 - **FR-005**: Toda rota, exceto obtenção e renovação de token e endereço de saúde, DEVE continuar
@@ -286,10 +312,12 @@ conferir o redirecionamento.
 
 - **FR-016**: O serviço DEVE ter uma regra única e reutilizável para campos de texto de entrada
   que: remove espaços nas pontas; recusa caracteres de controle (exceto quebra de linha e
-  tabulação em campos de várias linhas); trata marcação HTML conforme definido na US5; e recusa
+  tabulação em campos de várias linhas); recusa marcação HTML (nunca a remove em silêncio); e recusa
   texto acima do tamanho máximo do campo, sempre com 400 no envelope indicando o campo.
 - **FR-017**: Todo campo de texto de entrada da API DEVE usar essa regra, exceto senhas, que só
-  têm tamanho máximo verificado e nunca são alteradas.
+  têm tamanho máximo verificado e nunca são alteradas. Essa isenção à constituição P3 DEVE ser
+  registrada em ADR desta spec, com a justificativa (a senha nunca é exibida, guardada como texto
+  nem registrada em log).
 - **FR-018**: Tentativas de burlar a regra com HTML codificado (ex.: entidades como `&lt;script&gt;`)
   ou com marcação incompleta DEVEM ter o mesmo tratamento que marcação comum.
 
@@ -302,10 +330,8 @@ conferir o redirecionamento.
 - **FR-020**: Todos os registros da aplicação e da plataforma (acesso, erros, avisos) DEVEM sair
   no mesmo formato estruturado, com o identificador da requisição quando houver.
 - **FR-021**: Nenhum registro DEVE conter: corpo da requisição ou da resposta, cabeçalho de
-  autorização, cookies, senhas, tokens, parâmetros de consulta ou dados pessoais. A identificação
-  da pessoa autenticada no registro de acesso é [NEEDS CLARIFICATION: o registro de acesso inclui
-  um identificador interno, não pessoal, da conta autenticada (ajuda a investigar abuso, mas é
-  dado pseudonimizado pela LGPD) ou nenhuma identificação da conta?].
+  autorização, cookies, senhas, tokens, parâmetros de consulta, dados pessoais ou qualquer
+  identificação da conta autenticada (nem nome de usuário, nem identificador interno).
 - **FR-022**: O registro de falha inesperada DEVE trazer o tipo do erro, o local da falha
   (sequência de chamadas) e o identificador da requisição, sem a mensagem original da exceção e
   sem valores de variáveis (resolve a M-006).
@@ -318,9 +344,9 @@ conferir o redirecionamento.
   DEVE terminar sem alertas.
 - **FR-025**: A verificação automática de cada push e pull request DEVE rodar essa checagem com a
   configuração de produção e DEVE ser reprovada se houver qualquer alerta.
-- **FR-026**: Em produção, o serviço DEVE redirecionar requisições HTTP para HTTPS (exceto o
-  endereço de saúde, ver Edge Cases), enviar a instrução HSTS e marcar como seguros todos os
-  cookies que emitir.
+- **FR-026**: Em produção, o serviço DEVE redirecionar requisições HTTP para HTTPS, enviar a
+  instrução HSTS e marcar como seguros todos os cookies que emitir. O endereço de saúde é a única
+  exceção ao redirecionamento: responde por HTTP e por HTTPS.
 - **FR-027**: Em desenvolvimento e nos testes, nenhuma dessas proteções de HTTPS DEVE impedir o uso
   por HTTP local.
 

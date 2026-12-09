@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain
+- [x] No [NEEDS CLARIFICATION] markers remain
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
@@ -31,10 +31,10 @@
 
 ## Notes
 
-- 3 marcadores [NEEDS CLARIFICATION] abertos, para resolver no `/speckit-clarify`:
-  1. US5 / FR-016: texto com HTML é recusado (400) ou a marcação é removida em silêncio.
-  2. FR-003: duração dos tokens de acesso e de renovação, e se há rotação do token de renovação.
-  3. FR-021: o registro de acesso traz ou não um identificador interno da conta autenticada.
+- Os 3 marcadores [NEEDS CLARIFICATION] da versão inicial foram resolvidos no `/speckit-clarify`
+  de 2026-12-09 (HTML recusado; tokens 15 min / 24 h sem rotação; logs sem identificação da
+  conta), com mais 2 decisões (senha isenta da regra de texto, com ADR; health isento do
+  redirecionamento para HTTPS). Ver a seção Clarifications da spec.
 - Termos técnicos que aparecem de propósito, porque a constituição ou a spec 001 os fixam: nome da
   variável `CORS_ALLOWED_ORIGINS` (P3), envelope de erro e seus códigos (P4), JSON como formato
   dos registros (pedido na descrição), HSTS e HTTPS (FR-006 da 001). A biblioteca de JWT citada
