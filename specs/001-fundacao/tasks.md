@@ -61,7 +61,7 @@ variáveis de exemplo e banco local para os testes.
 - [X] T002 [P] Atualizar `docs/ROADMAP.md`: linha `001-fundacao` com status "em implementação" e coluna "Branch / PR" com `001-fundacao`.
   - Cobre: fluxo do `docs/ROADMAP.md` (status da spec atualizado ao começar a implementação).
   - Commit: `docs(roadmap): spec 001 em implementação`
-- [ ] T003 [compartilhado] Criar `pyproject.toml` e `poetry.lock`: `poetry init --no-interaction` com `requires-python = ">=3.13,<3.14"` no formato `[project]` e `[tool.poetry] package-mode = false`; depois `poetry add "django@~5.2.20" "djangorestframework@~3.18.3" "psycopg[binary]@~3.3.10" "gunicorn@~27.0.1"` e `poetry add --group dev "ruff==0.17.6" "coverage@~7.18.0"`. Configurar no `pyproject.toml` (R15): Ruff com `target-version = "py313"`, `line-length = 100`, `select = ["E", "F", "I", "B", "UP", "S", "DJ", "SIM"]`, `extend-exclude` para migrations e uma única exceção por arquivo, com este texto exato:
+- [X] T003 [compartilhado] Criar `pyproject.toml` e `poetry.lock`: `poetry init --no-interaction` com `requires-python = ">=3.13,<3.14"` no formato `[project]` e `[tool.poetry] package-mode = false`; depois `poetry add "django@~5.2.20" "djangorestframework@~3.18.3" "psycopg[binary]@~3.3.10" "gunicorn@~27.0.1"` e `poetry add --group dev "ruff==0.17.6" "coverage@~7.18.0"`. Configurar no `pyproject.toml` (R15): Ruff com `target-version = "py313"`, `line-length = 100`, `select = ["E", "F", "I", "B", "UP", "S", "DJ", "SIM"]`, `extend-exclude` para migrations e uma única exceção por arquivo, com este texto exato:
 
   ```toml
   [tool.ruff.lint.per-file-ignores]
