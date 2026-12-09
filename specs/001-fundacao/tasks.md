@@ -332,13 +332,13 @@ correspondente; corrigido, fica verde.
   - Commit: `fix(docker): limita a resolução de DNS do web para o 503 do health caber em 4 s`
 - [X] T032 Rodar `/speckit-converge` para conferir o código contra spec.md, plan.md e tasks.md. Se ele acrescentar tarefas a este arquivo, implementá-las (uma por commit, com lint e testes) antes de seguir.
   - Commit: só o que o converge gerar.
-- [ ] T033 Preparar e abrir o PR: `git fetch origin && git rebase origin/main` (sem force push na `main`; na branch da spec, `git push --force-with-lease` só se o rebase reescrever commits já enviados), CI verde, e `gh pr create --base main --head 001-fundacao` com título `feat(fundacao): fundação do serviço de consultas (spec 001)` e descrição com:
+- [X] T033 Preparar e abrir o PR: `git fetch origin && git rebase origin/main` (sem force push na `main`; na branch da spec, `git push --force-with-lease` só se o rebase reescrever commits já enviados), CI verde, e `gh pr create --base main --head 001-fundacao` com título `feat(fundacao): fundação do serviço de consultas (spec 001)` e descrição com:
   - **O que mudou**: projeto Django 5.2 + DRF, settings por ambiente, health, envelope de erro, `X-Request-ID`, `wait_for_db`, Docker/compose, CI; lista dos ADRs 0001–0009; nenhum modelo de domínio.
   - **Como testar (curl)**: `cp .env.example .env && docker compose up --build`; `curl -i http://localhost:8000/api/v1/health/` (200); `docker compose stop db` + mesmo `curl` (503) + `docker compose start db`; `curl -i http://localhost:8000/api/v1/nao-existe/` (404); `curl -i -X POST http://localhost:8000/api/v1/health/` (405); `curl -i -H "X-Request-ID: avaliacao-001" http://localhost:8000/api/v1/nao-existe/`; testes com `poetry run coverage run manage.py test && poetry run coverage report`.
   - **Checklist da Definição de Pronto** (da constituição e do AGENTS.md): emenda de P4 presente; `ruff check` e `ruff format --check` sem erros; todos os testes passando contra PostgreSQL; cobertura ≥ 70% (informar o valor; meta 85%); CI verde nos jobs `lint`, `test` e `build`, com os links de reprovação de T024; nenhum segredo versionado; README atualizado; ADRs 0001–0009 com "Do que abrimos mão" preenchido e índice atualizado; `DECISOES_E_ERROS.md` com dependências, melhorias e erros; quickstart 1–6 validado (T031); `/speckit-converge` sem pendências (T032); `docs/ROADMAP.md` em "em revisão" (T034); nada fora do escopo da spec.
   - Rodapé do PR com a atribuição do agente.
   - Sem commit.
-- [ ] T034 Atualizar `docs/ROADMAP.md`: linha `001-fundacao` com status "em revisão" e coluna "Branch / PR" com `001-fundacao` e o link do PR aberto em T033; `git push` para atualizar o PR.
+- [X] T034 Atualizar `docs/ROADMAP.md`: linha `001-fundacao` com status "em revisão" e coluna "Branch / PR" com `001-fundacao` e o link do PR aberto em T033; `git push` para atualizar o PR.
   - Commit: `docs(roadmap): spec 001 em revisão`
 
 ---
