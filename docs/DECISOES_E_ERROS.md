@@ -8,6 +8,9 @@ Cada decisão tem um arquivo próprio em `docs/adr/`. Esta tabela é o índice.
 
 | ADR | Decisão | Do que abrimos mão (resumo) | Spec | Status |
 | --- | --- | --- | --- | --- |
+| [0001](adr/0001-settings-por-ambiente-e-debug-desligado.md) | Settings divididas por ambiente e `DEBUG` desligado por padrão | Exceção F403/F405 do Ruff em `config/settings/*.py`; sem página de depuração por padrão | 001 | aceita |
+| [0002](adr/0002-variaveis-de-ambiente-com-leitor-proprio.md) | Configuração por variáveis de ambiente com leitor próprio de `.env` | Formato de `.env` simplificado (sem aspas, `export` ou interpolação); código próprio a manter | 001 | aceita |
+| [0003](adr/0003-codigos-de-ambiente-e-versao-no-build.md) | Códigos de ambiente (`APP_ENV`) e versão definida no build | Sem valor `test`; versão sempre `dev` fora da imagem | 001 | aceita |
 
 <!-- uma linha por ADR, na ordem de criação; ex.:
 | [0001](adr/0001-autenticacao-jwt.md) | Autenticação com JWT (simplejwt) | Sem revogação de token nesta versão | 002 | aceita |
