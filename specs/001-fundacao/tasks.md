@@ -56,16 +56,18 @@ endpoint de saúde (US2), e o 405 do health precisa do envelope (US3).
 **Purpose**: gate da constituição, status do roadmap, projeto Poetry, esqueleto da app,
 variáveis de exemplo e banco local para os testes.
 
-- [ ] T001 Gate: confirmar em `.specify/memory/constitution.md` que a emenda de P4 já está na branch `001-fundacao` (vinda da `main` ou feita nela): (a) **503** consta na lista de status semânticos de P4; (b) o texto diz que o endpoint de saúde, com o banco indisponível, responde 503 com o próprio corpo de saúde (`status`, `database`, `environment`, `version`) em vez do envelope de erro; (c) a versão subiu de 1.0.0 (para 1.0.1 ou 1.1.0). Confirmar também que o `/speckit-analyze` rodou sem achados CRITICAL. **Se qualquer item faltar, PARAR e avisar a pessoa responsável; não escrever a emenda.** Conferir ainda se a emenda está registrada em `docs/DECISOES_E_ERROS.md` (Governança); se não estiver, avisar, mas isso não bloqueia.
+- [ ] T001 Gate: confirmar em `.specify/memory/constitution.md` que a emenda de P4 já está na branch `001-fundacao` (vinda da `main` ou feita nela): (a) **503** consta na lista de status semânticos de P4; (b) o texto diz que o endpoint de saúde, com o banco indisponível, responde 503 com o próprio corpo de saúde (`status`, `database`, `environment`, `version`) em vez do envelope de erro; (c) a versão subiu de 1.0.0 (para 1.0.1 ou 1.1.0). Confirmar também que o `/speckit-analyze` rodou sem achados CRITICAL. **Se qualquer item faltar, PARAR e avisar a pessoa responsável; não escrever a emenda.** Conferir ainda se a emenda está registrada em `docs/DECISOES_E_ERROS.md` (seção "Emendas da constituição"); se não estiver, avisar, mas isso não bloqueia.
   - Cobre: pré-requisito do plan.md (P4). Sem commit.
 - [ ] T002 [P] Atualizar `docs/ROADMAP.md`: linha `001-fundacao` com status "em implementação" e coluna "Branch / PR" com `001-fundacao`.
+  - Cobre: fluxo do `docs/ROADMAP.md` (status da spec atualizado ao começar a implementação).
   - Commit: `docs(roadmap): spec 001 em implementação`
 - [ ] T003 [compartilhado] Criar `pyproject.toml` e `poetry.lock`: `poetry init --no-interaction` com `requires-python = ">=3.13,<3.14"` no formato `[project]` e `[tool.poetry] package-mode = false`; depois `poetry add "django@~5.2.20" "djangorestframework@~3.18.3" "psycopg[binary]@~3.3.10" "gunicorn@~27.0.1"` e `poetry add --group dev "ruff==0.17.6" "coverage@~7.18.0"`. Configurar no `pyproject.toml` (R15): Ruff com `target-version = "py313"`, `line-length = 100`, `select = ["E", "F", "I", "B", "UP", "S", "DJ", "SIM"]`, `extend-exclude` para migrations, nenhuma exceção por arquivo; coverage com `source = ["apps", "config"]`, `branch = true`, `omit` de migrations e de `config/wsgi.py`, `fail_under = 70`, `show_missing = true`.
   - Cobre: FR-021 (`fail_under`), SC-007, P1. Verificação: `poetry check` e `poetry run ruff --version` mostra 0.17.6.
   - Commit: `build(deps): projeto Poetry com Django, DRF, psycopg, gunicorn, Ruff e coverage`
 - [ ] T004 Criar o esqueleto da app core: `apps/__init__.py` (vazio), `apps/core/__init__.py` (vazio), `apps/core/apps.py` (`CoreConfig` com `name = "apps.core"`) e `apps/core/tests/__init__.py` (vazio). Nenhum comportamento ainda, então nenhum teste.
+  - Cobre: estrutura de código do plan.md (Project Structure, `apps/core`).
   - Commit: `chore(core): esqueleto da app core`
-- [ ] T005 [P] [compartilhado] Criar `.env.example` com todas as variáveis de [contracts/configuracao.md](contracts/configuracao.md), cada uma com uma linha de comentário descrevendo-a e o valor do contrato: `DJANGO_SECRET_KEY` (texto de exemplo marcado "troque em produção", não um segredo real), `DJANGO_DEBUG=False`, `DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1`, `APP_ENV=development`, `APP_VERSION` documentada como definida pelo build (comentada, não editável), `POSTGRES_DB=lacrei_consultas`, `POSTGRES_USER=lacrei`, `POSTGRES_PASSWORD` (senha local de exemplo), `POSTGRES_HOST=localhost` (com nota: o compose troca para `db`), `POSTGRES_PORT=5432`, `DB_WAIT_TIMEOUT=60`, `WEB_CONCURRENCY=2`, `WEB_HOST_PORT=8000`, `POSTGRES_HOST_PORT=5432`. Os valores precisam funcionar localmente sem edição. Conferir que `.gitignore` já ignora `.env` (não editar `.gitignore`).
+- [ ] T005 [P] [compartilhado] Criar `.env.example` com todas as variáveis de [contracts/configuracao.md](contracts/configuracao.md), cada uma com uma linha de comentário descrevendo-a e o valor do contrato: `DJANGO_SECRET_KEY` (texto de exemplo marcado "troque em produção", não um segredo real), `DJANGO_DEBUG=False`, `DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1`, `APP_ENV=development`, `APP_VERSION` documentada como definida pelo build (comentada, não editável), `POSTGRES_DB=lacrei_consultas`, `POSTGRES_USER=lacrei`, `POSTGRES_PASSWORD` (senha local de exemplo), `POSTGRES_HOST=localhost` (com nota: o compose troca para `db`), `POSTGRES_PORT=5432`, `DB_WAIT_TIMEOUT=60`, `WEB_CONCURRENCY=2`, `WEB_HOST_PORT=8000`, `POSTGRES_HOST_PORT=5432`. Acrescentar também uma linha **comentada** documentando `DJANGO_SETTINGS_MODULE`, com o texto "definido pelo compose ou pelo manage.py; não defina aqui" (se alguém a descomentar, `load_env_file` a ignora; ver T007/T008). Os valores precisam funcionar localmente sem edição. Conferir que `.gitignore` já ignora `.env` (não editar `.gitignore`).
   - Cobre: FR-002, FR-003, SC-005.
   - Commit: `chore(config): .env.example com todas as variáveis documentadas`
 - [ ] T006 [compartilhado] Criar `docker-compose.yml` só com o serviço `db`: imagem `postgres:17-alpine`; `POSTGRES_DB`, `POSTGRES_USER` e `POSTGRES_PASSWORD` vindos do `.env`; healthcheck com `pg_isready -U $POSTGRES_USER -d $POSTGRES_DB`; volume nomeado para os dados; porta `127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432` (R12). Depende de T005.
@@ -84,7 +86,7 @@ variáveis de exemplo e banco local para os testes.
 
 - [ ] T007 [compartilhado] Criar a configuração do projeto (R2–R7, R10, R16):
   - `config/__init__.py` e `config/settings/__init__.py` vazios.
-  - `config/env.py` (cerca de 40 linhas, com type hints): `load_env_file(path)` lê linhas `CHAVE=valor`, ignora linhas vazias e com `#`, **não** sobrescreve variável já definida e não falha se o arquivo não existir; `env_str`, `env_bool`, `env_int`, `env_list` com valor padrão; `require_env(*nomes)` confere todas de uma vez e, faltando alguma, levanta `ImproperlyConfigured("Variáveis de ambiente obrigatórias ausentes: A, B")` com os nomes em ordem alfabética e nunca com valores; variável definida com valor vazio conta como ausente.
+  - `config/env.py` (cerca de 40 linhas, com type hints): `load_env_file(path)` lê linhas `CHAVE=valor`, ignora linhas vazias e com `#`, **não** sobrescreve variável já definida, **ignora `DJANGO_SETTINGS_MODULE` vinda do arquivo** (a escolha do módulo é do `manage.py` ou do compose; T008) e não falha se o arquivo não existir; `env_str`, `env_bool`, `env_int`, `env_list` com valor padrão; `require_env(*nomes)` confere todas de uma vez e, faltando alguma, levanta `ImproperlyConfigured("Variáveis de ambiente obrigatórias ausentes: A, B")` com os nomes em ordem alfabética e nunca com valores; variável definida com valor vazio conta como ausente.
   - `config/settings/base.py`: `INSTALLED_APPS` = `django.contrib.contenttypes`, `django.contrib.auth`, `rest_framework`, `apps.core`; `MIDDLEWARE` = `SecurityMiddleware`, `CommonMiddleware` (o `RequestIdMiddleware` entra em T011); `ROOT_URLCONF = "config.urls"`; `APPEND_SLASH = False`; `DATABASES` PostgreSQL a partir de `POSTGRES_DB/USER/PASSWORD/HOST/PORT` (porta padrão 5432), `CONN_MAX_AGE = 0`, `OPTIONS = {"connect_timeout": 3}`; `REST_FRAMEWORK` com só `JSONRenderer` e `JSONParser`, `DEFAULT_PERMISSION_CLASSES = ["rest_framework.permissions.IsAuthenticated"]` e `DEFAULT_AUTHENTICATION_CLASSES = []` (o `EXCEPTION_HANDLER` entra em T014); `APP_ENV` com padrão `development`, que falha na inicialização com mensagem listando `development`, `staging`, `production` se vier fora da lista; `APP_VERSION` com padrão `"dev"`; `DB_WAIT_TIMEOUT` inteiro positivo, padrão 60 (valor inválido falha na inicialização); `LANGUAGE_CODE = "pt-br"`, `TIME_ZONE = "America/Sao_Paulo"`, `USE_TZ = True`; `LOGGING` com handler de console e loggers `api` (INFO), `django` (INFO) e `django.request` (ERROR), ainda sem `request_id` no formato (entra em T011).
   - `config/settings/development.py`: `DEBUG = env_bool("DJANGO_DEBUG", False)`; `ALLOWED_HOSTS` de `DJANGO_ALLOWED_HOSTS` com padrão `localhost,127.0.0.1`; `SECRET_KEY` de `DJANGO_SECRET_KEY`.
   - `config/settings/test.py`: importa de `development`/`base`, `PASSWORD_HASHERS` com `MD5PasswordHasher`, logging de console silencioso; mesmo PostgreSQL.
@@ -92,14 +94,16 @@ variáveis de exemplo e banco local para os testes.
   - `config/urls.py`: `urlpatterns = []` por enquanto (a rota `api/v1/` entra em T017 e os handlers em T014).
   - `config/wsgi.py`: `DJANGO_SETTINGS_MODULE` padrão `config.settings.production`.
   - Cobre: FR-005, FR-006, FR-010 (`APP_ENV`, `APP_VERSION`), FR-009/SC-002 (`connect_timeout` 3), FR-012 (`DEBUG` desligado e `APPEND_SLASH = False`), FR-022. Testes em T009 (commit separado, porque arquivo compartilhado não vai junto com código de app).
+  - **Nota (P2)**: T007 só é considerada pronta junto com T009. O commit de T007 entra sem testes porque arquivo compartilhado não vai junto com código de app, mas P2 diz que nenhuma tarefa está pronta sem os testes correspondentes passando.
   - Commit: `build(config): settings por ambiente e leitor de variáveis de ambiente`
-- [ ] T008 Criar `manage.py`: chama `load_env_file` no `.env` da raiz; usa `config.settings.development` por padrão e `config.settings.test` quando o subcomando é `test`; `DJANGO_SETTINGS_MODULE` já definido no ambiente sempre prevalece. Depende de T007.
+- [ ] T008 Criar `manage.py`, nesta ordem: (1) escolhe o módulo de settings olhando **só o ambiente real**, antes de ler qualquer arquivo: `DJANGO_SETTINGS_MODULE` já definido no ambiente sempre prevalece; senão, `config.settings.test` quando o subcomando é `test` e `config.settings.development` nos demais; (2) só depois chama `load_env_file` no `.env` da raiz, que ignora `DJANGO_SETTINGS_MODULE` vinda do arquivo (T007). Assim um `.env` com essa variável nunca troca as settings de teste. Depende de T007.
   - Cobre: FR-022 (testes com as settings de teste no PostgreSQL). Verificação: `poetry run python manage.py check` e `poetry run python manage.py test apps.core` (0 testes, sem erro).
-  - Commit: `build(config): manage.py com leitura do .env e settings de teste automáticas`
-- [ ] T009 Escrever `apps/core/tests/test_configuracao.py` (`APITestCase`). Para as settings de produção, rodar a importação em subprocesso (`sys.executable -c "import config.settings.production"`) com ambiente controlado, para não contaminar as settings do processo de teste. Testes:
+  - Commit: `build(projeto): manage.py com leitura do .env e settings de teste automáticas`
+- [ ] T009 Escrever `apps/core/tests/test_configuracao.py` (`APITestCase`). Para as settings de produção, importar o módulo no próprio processo de teste, com ambiente controlado (assim a regra S603 do Ruff não é acionada e T003 continua sem exceção por arquivo): `mock.patch.dict(os.environ, {...}, clear=True)`; `sys.modules.pop("config.settings.production", None)` e `sys.modules.pop("config.settings.base", None)`; `importlib.import_module("config.settings.production")`. Ao fim de cada teste (em `addCleanup` ou `finally`), restaurar `sys.modules` com as entradas originais desses dois módulos (ou removê-las, se não existiam), para não contaminar as settings do processo de teste. Testes:
   - `test_load_env_file_le_chave_valor_e_ignora_comentarios_e_linhas_vazias`
   - `test_load_env_file_nao_sobrescreve_variavel_ja_definida`
   - `test_load_env_file_sem_arquivo_nao_falha`
+  - `test_django_settings_module_no_env_file_e_ignorado` (arquivo temporário com `DJANGO_SETTINGS_MODULE=config.settings.production`, ambiente sem a variável: depois de `load_env_file`, ela continua ausente)
   - `test_env_helpers_usam_padrao_quando_variavel_ausente`
   - `test_env_bool_int_e_list_convertem_valores`
   - `test_require_env_lista_todos_os_nomes_ausentes_em_ordem_alfabetica`
@@ -163,7 +167,7 @@ cabeçalho, ausência de stack trace/SQL/caminhos e o registro no log.
 - [ ] T014 [US3] [compartilhado] Ligar o envelope: em `config/settings/base.py`, `REST_FRAMEWORK["EXCEPTION_HANDLER"] = "apps.core.exceptions.api_exception_handler"`; em `config/urls.py`, `handler400`, `handler403`, `handler404` e `handler500` apontando para as views de `apps.core.exceptions`. Depende de T013.
   - Cobre: FR-012, FR-014. Testes ponta a ponta em T015.
   - Commit: `build(config): liga o envelope de erro no DRF e nos handlers do Django`
-- [ ] T015 [US3] Criar `apps/core/tests/urls_falha.py` (URLconf só de teste) com: uma view Django que levanta `RuntimeError` cuja mensagem contém um falso SQL e um falso caminho (ex.: `SELECT * FROM segredo` e `/app/apps/core/x.py`); uma `APIView` que levanta a mesma exceção; uma `APIView` com `http_method_names = ["get"]`; uma view que levanta `django.core.exceptions.PermissionDenied`. Acrescentar a `apps/core/tests/test_erros.py` os testes ponta a ponta (`@override_settings(ROOT_URLCONF="apps.core.tests.urls_falha")` onde preciso e `self.client.raise_request_exception = False` nos testes de 500):
+- [ ] T015 [US3] Criar `apps/core/tests/utils.py` com o helper `assertEnvelope(response, status, code)` (método de um mixin para `APITestCase`), que confere de uma vez: status HTTP igual a `status`; `Content-Type` `application/json`; corpo com só a chave `error` e, dentro dela, exatamente as 4 chaves `code`, `message`, `details`, `request_id`; `error.code` igual a `code`; `error.request_id` igual ao cabeçalho `X-Request-ID` da mesma resposta; e ausência, no corpo, de `Traceback`, `File "`, `SELECT` e caminhos (`/app`, `apps/core`, `.py`). **Todos os testes de erro desta tarefa DEVEM usar `assertEnvelope`** (SC-003: `request_id` em todo erro), assim como o 405 de T018. Criar também `apps/core/tests/urls_falha.py` (URLconf só de teste) com: uma view Django que levanta `RuntimeError` cuja mensagem contém um falso SQL e um falso caminho (ex.: `SELECT * FROM segredo` e `/app/apps/core/x.py`); uma `APIView` que levanta a mesma exceção; uma `APIView` com `http_method_names = ["get"]`; uma view que levanta `django.core.exceptions.PermissionDenied`. Acrescentar a `apps/core/tests/test_erros.py` os testes ponta a ponta (`@override_settings(ROOT_URLCONF="apps.core.tests.urls_falha")` onde preciso e `self.client.raise_request_exception = False` nos testes de 500):
   - `test_rota_inexistente_sem_credenciais_retorna_404_not_found_no_envelope` (404, não 401)
   - `test_metodo_nao_permitido_retorna_405_method_not_allowed_no_envelope`
   - `test_falha_interna_fora_do_drf_retorna_500_internal_error_no_envelope`
@@ -172,10 +176,11 @@ cabeçalho, ausência de stack trace/SQL/caminhos e o registro no log.
   - `test_falha_interna_registra_log_error_com_o_mesmo_request_id` (logger `django.request` fora do DRF e `api.errors` dentro; **armadilha**: o `RequestIdFilter` fica no handler, e o `assertLogs` instala um handler próprio que não passa pelo filtro; anexar ao logger um handler de captura com `RequestIdFilter` e comparar `record.request_id` com o cabeçalho e com `error.request_id`)
   - `test_log_da_falha_nao_contem_corpo_nem_authorization` (requisição com corpo e cabeçalho `Authorization`; nenhum dos dois aparece no texto formatado do log)
   - `test_host_nao_permitido_retorna_400_bad_request_no_envelope` (`HTTP_HOST="invalido.exemplo"`)
+  - `test_host_nao_permitido_traz_x_request_id_no_cabecalho_e_no_corpo` (o `DisallowedHost` é levantado num middleware posterior ao `RequestIdMiddleware`; o 400 precisa trazer o cabeçalho e o mesmo valor em `error.request_id`; usa `assertEnvelope`)
   - `test_permissao_negada_retorna_403_permission_denied_no_envelope`
   - `test_request_id_enviado_volta_no_cabecalho_e_no_corpo_do_erro`
   - `test_respostas_de_erro_sao_application_json` (subTest 400, 403, 404, 405, 500)
-  - Cobre: FR-012 a FR-016, FR-019, SC-003, SC-004.
+  - Cobre: FR-012 a FR-016, FR-017 (cabeçalho no 400 de host), FR-019, SC-003, SC-004.
   - Commit: `test(core): erros 400, 403, 404, 405 e 500 no envelope com request_id`
 
 **Checkpoint**: US3 completa e testável sozinha (sem rota de domínio, usando rota inexistente e a
@@ -210,7 +215,7 @@ em no máximo 4 s.
   - `test_health_version_vale_dev_sem_app_version`
   - `test_health_version_reflete_app_version` (`override_settings(APP_VERSION="4f1c2ab")`)
   - `test_health_environment_reflete_staging` (`override_settings(APP_ENV="staging")`)
-  - `test_health_metodos_diferentes_de_get_retornam_405_com_allow_get` (subTest POST, PUT, PATCH, DELETE, HEAD, OPTIONS; envelope `method_not_allowed` exceto no HEAD, que não tem corpo; cabeçalho `Allow: GET` em todos)
+  - `test_health_metodos_diferentes_de_get_retornam_405_com_allow_get` (subTest POST, PUT, PATCH, DELETE, HEAD, OPTIONS; `assertEnvelope(response, 405, "method_not_allowed")` de `apps/core/tests/utils.py` (T015) em todos exceto no HEAD, que não tem corpo; cabeçalho `Allow: GET` e `X-Request-ID` em todos)
   - `test_health_sem_barra_final_retorna_404_sem_redirecionamento`
   - `test_health_traz_x_request_id_e_content_type_json`
   - `test_health_responde_em_menos_de_1_segundo_com_banco_disponivel` (`time.perf_counter`)
@@ -230,7 +235,7 @@ espera o banco (1 s entre tentativas, até 60 s), aplica migrations e serve com 
 **Independent Test**: a partir de um clone limpo, copiar o `.env.example`, rodar o comando e
 receber 200 em `GET /api/v1/health/` em menos de 5 minutos, sem nenhum outro passo manual.
 
-- [ ] T019 [US1] Implementar o comando `wait_for_db` (R11) em `apps/core/management/__init__.py` (vazio), `apps/core/management/commands/__init__.py` (vazio) e `apps/core/management/commands/wait_for_db.py`: opções `--interval` (padrão 1 s) e `--timeout` (padrão `settings.DB_WAIT_TIMEOUT`, 60 s; inteiro positivo); tenta `connection.ensure_connection()`; a cada falha fecha a conexão e registra no logger `api.startup` uma linha curta sem host nem senha; ao esgotar o prazo levanta `CommandError(f"O banco de dados não respondeu em {timeout} s.")`, e o Django sai com código 1. Testes em `apps/core/tests/test_wait_for_db.py` (`APITestCase`, com `time.sleep` e o relógio simulados, cada teste em menos de 1 s):
+- [ ] T019 [US1] Implementar o comando `wait_for_db` (R11) em `apps/core/management/__init__.py` (vazio), `apps/core/management/commands/__init__.py` (vazio) e `apps/core/management/commands/wait_for_db.py`: opções `--interval` (padrão 1 s) e `--timeout` (padrão `settings.DB_WAIT_TIMEOUT`, 60 s; inteiro positivo); tenta `connection.ensure_connection()`; a cada falha fecha a conexão e registra no logger `api.startup` uma linha curta sem host nem senha; ao esgotar o prazo levanta `CommandError(f"O banco de dados não respondeu em {timeout} s.")`, e o Django sai com código 1. O prazo é medido com `time.monotonic()` (prazo final = início + `timeout`), **não** por contagem de tentativas: uma tentativa pode durar até 3 s por causa do `connect_timeout`, então contar tentativas de 1 s estouraria o prazo. Testes em `apps/core/tests/test_wait_for_db.py` (`APITestCase`, com `time.sleep` e `time.monotonic` simulados, cada teste em menos de 1 s):
   - `test_wait_for_db_com_banco_disponivel_termina_sem_esperar`
   - `test_wait_for_db_tenta_de_novo_a_cada_intervalo_ate_o_banco_responder`
   - `test_wait_for_db_esgota_o_prazo_e_levanta_command_error_com_a_mensagem_esperada`
@@ -239,10 +244,10 @@ receber 200 em `GET /api/v1/health/` em menos de 5 minutos, sem nenhum outro pas
   - `test_wait_for_db_log_de_falha_nao_expoe_host_nem_senha`
   - Cobre: FR-004.
   - Commit: `feat(core): comando wait_for_db com nova tentativa a cada 1 s e prazo configurável`
-- [ ] T020 [US1] [compartilhado] Criar `docker/entrypoint.sh` em POSIX `sh` com `set -eu`: `python manage.py wait_for_db`, depois `python manage.py migrate --noinput`, depois `exec "$@"`. **Armadilha (Windows)**: o arquivo precisa ter fim de linha LF; conferir com `git ls-files --eol docker/entrypoint.sh` depois do `git add`. Se o Git converter para CRLF, parar e pedir confirmação antes de criar `.gitattributes`, que não está na tabela do plan.md.
+- [ ] T020 [US1] [compartilhado] Criar `docker/entrypoint.sh` em POSIX `sh` com `set -eu`: `python manage.py wait_for_db`, depois `python manage.py migrate --noinput`, depois `exec "$@"`. **Armadilha (Windows)**: o arquivo precisa ter fim de linha LF; conferir com `git ls-files --eol docker/entrypoint.sh` depois do `git add`. Se o Git converter para CRLF, parar e pedir confirmação antes de criar `.gitattributes`, que não está na tabela do plan.md. **Armadilha (bit de execução)**: este repositório tem `core.filemode=false` (Windows), então o Git não guarda o bit de execução do arquivo de forma confiável e o clone pode chegar sem ele. Não confiar no bit: o `Dockerfile` chama o script via `sh` (T021), sem `chmod` nem `git update-index --chmod`.
   - Cobre: FR-004, FR-001.
   - Commit: `build(docker): entrypoint com espera pelo banco e migrations`
-- [ ] T021 [US1] [compartilhado] Criar `Dockerfile` e `.dockerignore` (R12). `Dockerfile` em dois estágios a partir de `python:3.13-slim`: build instala Poetry 2.0.1 fixo e roda `poetry install --only main --no-root` num `.venv`; o estágio final copia só o `.venv` e o código, cria o usuário `app` (UID 1000) e roda com ele, define `PYTHONDONTWRITEBYTECODE=1`, `PYTHONUNBUFFERED=1`, `ARG APP_VERSION=dev` + `ENV APP_VERSION=$APP_VERSION`, `EXPOSE 8000`, `ENTRYPOINT ["docker/entrypoint.sh"]` e `CMD` com `gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers ${WEB_CONCURRENCY:-2} --timeout 30`, sem log de acesso (`WEB_CONCURRENCY` expandido via `sh -c` ou forma equivalente). `.dockerignore` exclui `.env`, `.git`, `specs/`, `docs/`, `.venv`, caches (`__pycache__`, `.ruff_cache`), `.coverage` e `htmlcov/`. Depende de T020.
+- [ ] T021 [US1] [compartilhado] Criar `Dockerfile` e `.dockerignore` (R12). `Dockerfile` em dois estágios a partir de `python:3.13-slim`: build instala Poetry 2.0.1 fixo e roda `poetry install --only main --no-root` num `.venv`; o estágio final copia só o `.venv` e o código, cria o usuário `app` (UID 1000) e roda com ele, define `PYTHONDONTWRITEBYTECODE=1`, `PYTHONUNBUFFERED=1`, `ARG APP_VERSION=dev` + `ENV APP_VERSION=$APP_VERSION`, `ENV WEB_CONCURRENCY=2` (padrão do contrato; o gunicorn lê a variável sozinho e, sem ela, usaria 1 worker), `EXPOSE 8000`, `ENTRYPOINT ["sh", "docker/entrypoint.sh"]` (não depende do bit de execução; ver T020) e `CMD` em forma exec, sem `--workers` e sem `sh -c`: `["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000", "--timeout", "30"]`, sem log de acesso. `.dockerignore` exclui `.env`, `.git`, `specs/`, `docs/`, `.venv`, caches (`__pycache__`, `.ruff_cache`), `.coverage` e `htmlcov/`. Depende de T020.
   - Cobre: FR-001, FR-003 (`.env` fora da imagem), FR-010 (`APP_VERSION` no build), SC-005. Verificação: `docker build --build-arg APP_VERSION=teste -t lacrei-consultas-api:local .` termina com sucesso.
   - Commit: `build(docker): imagem em dois estágios com gunicorn e usuário sem privilégios`
 - [ ] T022 [US1] [compartilhado] Editar `docker-compose.yml`, acrescentando o serviço `web`: `build: .`; `env_file: .env`; `environment` sobrescrevendo `DJANGO_SETTINGS_MODULE=config.settings.development` e `POSTGRES_HOST=db`; `depends_on: db: condition: service_healthy`; porta `127.0.0.1:${WEB_HOST_PORT:-8000}:8000`. Depende de T021.
@@ -282,7 +287,7 @@ correspondente; corrigido, fica verde.
 - [ ] T025 Conferir a cobertura: `poetry run coverage run manage.py test && poetry run coverage report`. Exigido ≥ 70% (reprova abaixo); meta 85%. Se estiver abaixo de 85%, usar o `show_missing` para acrescentar testes de comportamento que faltam em `apps/core/tests/` (nunca baixar `fail_under`, nunca excluir código do relatório para subir o número). Anotar o percentual final para o PR.
   - Cobre: FR-021, SC-007.
   - Commit (só se houver testes novos): `test(core): amplia cobertura da fundação para NN%`
-- [ ] T026 [P] Criar `README.md` (FR-007), em português, para quem nunca viu o projeto: o que é o serviço e o que esta versão entrega; pré-requisitos (Git e Docker com `docker compose` v2; Python 3.13 e Poetry 2 só para rodar testes fora do contêiner; portas 8000 e 5432 livres ou alteradas no `.env`); subida com um passo e um comando (`cp .env.example .env` e `docker compose up --build`), tempo esperado (menos de 5 min, sem contar a instalação dos pré-requisitos); tabela de variáveis (nome, para quê, padrão, obrigatória em produção), apontando para o `.env.example`; como conferir a saúde (`curl` do 200 e do 503 com `docker compose stop db`, com o corpo esperado); exemplos de erro no envelope e uso do `X-Request-ID`; comandos de teste e cobertura (`docker compose up -d db`, `poetry install`, `poetry run coverage run manage.py test && poetry run coverage report`) e de lint e formatação (`poetry run ruff check .`, `poetry run ruff format --check .`); o que a CI verifica; links para `docs/ROADMAP.md`, `docs/DECISOES_E_ERROS.md` e `docs/adr/`.
+- [ ] T026 Criar `README.md` (FR-007), em português, para quem nunca viu o projeto: o que é o serviço e o que esta versão entrega; pré-requisitos (Git e Docker com `docker compose` v2; Python 3.13 e Poetry 2 só para rodar testes fora do contêiner; portas 8000 e 5432 livres ou alteradas no `.env`); subida com um passo e um comando (`cp .env.example .env` e `docker compose up --build`), tempo esperado (menos de 5 min, sem contar a instalação dos pré-requisitos); tabela de variáveis (nome, para quê, padrão, obrigatória em produção), apontando para o `.env.example`; como conferir a saúde (`curl` do 200 e do 503 com `docker compose stop db`, com o corpo esperado); exemplos de erro no envelope e uso do `X-Request-ID`; comandos de teste e cobertura (`docker compose up -d db`, `poetry install`, `poetry run coverage run manage.py test && poetry run coverage report`) e de lint e formatação (`poetry run ruff check .`, `poetry run ruff format --check .`); o que a CI verifica; links para `docs/ROADMAP.md`, `docs/DECISOES_E_ERROS.md` e `docs/adr/`.
   - Cobre: FR-007, FR-001, SC-001.
   - Commit: `docs(fundacao): README com subida, variáveis, saúde, testes e lint`
 - [ ] T027 Escrever os ADRs de configuração seguindo `docs/adr/0000-modelo.md` (Status "aceita", Data, Spec `001-fundacao`; Contexto, Opções consideradas, Decisão, Do que abrimos mão preenchida com custos concretos e mitigação, Quando revisitar; no máximo uma página cada) e acrescentar as três linhas no índice de `docs/DECISOES_E_ERROS.md`:
@@ -294,12 +299,12 @@ correspondente; corrigido, fica verde.
 - [ ] T028 Escrever os ADRs de respostas da API, no mesmo modelo, e as três linhas no índice de `docs/DECISOES_E_ERROS.md`:
   - `docs/adr/0004-envelope-de-erro-unico.md` (R8, incluindo `APPEND_SLASH = False`)
   - `docs/adr/0005-identificador-da-requisicao-uuid4.md` (R9)
-  - `docs/adr/0006-health-sem-sql-proprio-e-503-com-corpo-de-saude.md` (R7, citando a emenda de P4 e, em "Do que abrimos mão", o risco aceito de servidor que aceita conexão mas não responde, não coberto pelo `connect_timeout` de 3 s)
+  - `docs/adr/0006-health-sem-sql-proprio-e-503-com-corpo-de-saude.md` (R7, citando a emenda 1.1.0 de P4 e, em "Do que abrimos mão": o risco aceito de servidor que aceita conexão mas não responde, não coberto pelo `connect_timeout` de 3 s; e o fato de a libpq aplicar o `connect_timeout` **por endereço**, então um host de banco que resolve para vários IPs pode fazer o 503 passar de 4 s)
   - Cobre: P7.
   - Commit: `docs(adr): ADRs 0004 a 0006 de respostas da API`
 - [ ] T029 Escrever os ADRs de infraestrutura, no mesmo modelo, e as três linhas no índice de `docs/DECISOES_E_ERROS.md`:
   - `docs/adr/0007-espera-pelo-banco-e-migrations-no-entrypoint.md` (R11; revisitar na 005 com mais de uma instância)
-  - `docs/adr/0008-gunicorn-e-imagem-em-dois-estagios.md` (R12)
+  - `docs/adr/0008-gunicorn-e-imagem-em-dois-estagios.md` (R12, incluindo a decisão de chamar o entrypoint com `ENTRYPOINT ["sh", "docker/entrypoint.sh"]` porque `core.filemode=false` neste repositório torna o bit de execução não confiável (T020), e o `CMD` em forma exec sem `--workers`, com `WEB_CONCURRENCY` lido pelo gunicorn)
   - `docs/adr/0009-postgresql-17-em-todos-os-ambientes.md` (R1, R13)
   - Cobre: P7.
   - Commit: `docs(adr): ADRs 0007 a 0009 de infraestrutura`
@@ -307,8 +312,9 @@ correspondente; corrigido, fica verde.
   - Seção "Dependências adicionadas": as 6 linhas da tabela do plan.md (`django ~5.2.20`, `djangorestframework ~3.18.3`, `psycopg[binary] ~3.3.10`, `gunicorn ~27.0.1`, `ruff 0.17.6`, `coverage ~7.18.0`), com a justificativa de cada uma e a spec 001.
   - Seção "Melhorias propostas", seguindo a numeração existente (M-003 em diante): risco aceito do health (R7), com `statement_timeout` por conexão como opção; schema OpenAPI cobrindo o health e as respostas de erro desta spec (pendência da 005, P7); tirar as migrations do entrypoint do contêiner quando houver deploy com mais de uma instância (pendência da 005, R11).
   - Seção "Erros encontrados": uma entrada E-NNN para cada erro relevante encontrado durante a implementação desta spec (se houver), no modelo do arquivo.
+  - Cobre: P7 (erros e melhorias registrados no mesmo PR), P8 (toda dependência nova justificada).
   - Commit: `docs(fundacao): dependências, melhorias e erros da spec 001 em DECISOES_E_ERROS`
-- [ ] T031 Validar ponta a ponta pelo [quickstart.md](quickstart.md), passos 1 a 6, a partir de um clone limpo da branch em outra pasta (`git clone -b 001-fundacao <origem> <pasta-temporária>`): (1) subida com um comando em menos de 5 min; (2) health 200 em menos de 1 s, e 503 em no máximo 4 s com `docker compose stop db` (nunca `down -v`); (3) 404, 405, `X-Request-ID` válido e inválido; (4) lint, testes e cobertura locais; (5) já coberto por T023/T024, então só conferir que a última execução da CI na branch está verde; (6) `git ls-files` sem `.env`, settings de produção sem variáveis falhando só com os nomes, `DB_WAIT_TIMEOUT=3` com o banco parado saindo com código diferente de zero. Anotar tempos e resultados para o PR. Qualquer divergência vira correção numa tarefa nova, com commit próprio, antes de seguir.
+- [ ] T031 Validar ponta a ponta pelo [quickstart.md](quickstart.md), passos 1 a 6, a partir de um clone limpo da branch em outra pasta (`git clone -b 001-fundacao <origem> <pasta-temporária>`): (1) subida com um comando em menos de 5 min; (2) health 200 em menos de 1 s, e 503 em no máximo 4 s com `docker compose stop db` (nunca `down -v`); depois, para exercitar o `connect_timeout` de 3 s, `docker compose pause db`, `curl -i -w "\ntempo: %{time_total}s\n" http://localhost:8000/api/v1/health/` e `docker compose unpause db` (esperado: 503 em cerca de 3 s e no máximo 4 s); (3) 404, 405, `X-Request-ID` válido e inválido; (4) lint, testes e cobertura locais; (5) já coberto por T023/T024, então só conferir que a última execução da CI na branch está verde; (6) `git ls-files` sem `.env`, settings de produção sem variáveis falhando só com os nomes, `DB_WAIT_TIMEOUT=3` com o banco parado saindo com código diferente de zero. Anotar tempos e resultados para o PR. Qualquer divergência vira correção numa tarefa nova, com commit próprio, antes de seguir.
   - Cobre: SC-001, SC-002, SC-005, FR-001 a FR-005, FR-008 a FR-019 (conferência manual). Sem commit, salvo correções.
 - [ ] T032 Rodar `/speckit-converge` para conferir o código contra spec.md, plan.md e tasks.md. Se ele acrescentar tarefas a este arquivo, implementá-las (uma por commit, com lint e testes) antes de seguir.
   - Commit: só o que o converge gerar.
@@ -352,9 +358,10 @@ correspondente; corrigido, fica verde.
 
 Como só um agente implementa por vez, [P] aqui significa apenas "ordem livre":
 
-- T002 (`docs/ROADMAP.md`) e T005 (`.env.example`): independentes de T003/T004.
-- T026 (`README.md`): independente dos ADRs (T027–T029) e de T030. Os ADRs e T030 editam o mesmo
-  `docs/DECISOES_E_ERROS.md`, então não são [P] entre si.
+- T002 (`docs/ROADMAP.md`) e T005 (`.env.example`): independentes de T003/T004. São as únicas
+  tarefas [P].
+- Phase 7 não tem [P]: T026 depende de T025 (cobertura conferida) e os ADRs (T027–T029) e T030
+  editam o mesmo `docs/DECISOES_E_ERROS.md`. A ordem T026 → T030 é a recomendada.
 
 ---
 
@@ -366,11 +373,15 @@ Task: "T002 Atualizar docs/ROADMAP.md para em implementação"
 Task: "T005 Criar .env.example com todas as variáveis documentadas"
 ```
 
-## Parallel Example: Documentação
+## Documentação (sequencial)
 
 ```text
-# Depois de T025, em qualquer ordem em relação aos ADRs:
+# Depois de T025, uma por vez, nesta ordem:
 Task: "T026 Criar README.md"
+Task: "T027 ADRs 0001 a 0003"
+Task: "T028 ADRs 0004 a 0006"
+Task: "T029 ADRs 0007 a 0009"
+Task: "T030 Dependências, melhorias e erros em DECISOES_E_ERROS.md"
 ```
 
 ---
@@ -414,7 +425,7 @@ Task: "T026 Criar README.md"
 | FR-014 404, 405 e 500 no formato padrão | T013, T014, T015, T018 |
 | FR-015 Sem stack trace, SQL ou caminhos | T013, T015, T018 |
 | FR-016 Falha registrada com request id, sem dados pessoais | T011, T013, T015 |
-| FR-017 Identificador em cabeçalho em toda resposta | T010, T011, T012 |
+| FR-017 Identificador em cabeçalho em toda resposta | T010, T011, T012, T015 |
 | FR-018 Reaproveita válido, gera UUID4 se ausente/inválido | T010, T012 |
 | FR-019 Identificador nos logs | T010, T011, T015 |
 | FR-020 CI em push e PR (estilo, formato, testes, build) | T023, T024 |
@@ -433,7 +444,9 @@ Task: "T026 Criar README.md"
 | SC-006 CI em todos os pushes/PRs e reprova as quebras | T023, T024 |
 | SC-007 Cobertura ≥ 70% (meta 85%) | T003, T025 |
 
-Nenhum requisito ou critério ficou sem tarefa.
+Nenhum requisito ou critério ficou sem tarefa. T018 aparece em FR-015 e SC-004 porque o 405 do
+health é conferido com o `assertEnvelope` de T015, que verifica a ausência de stack trace, SQL e
+caminhos.
 
 ### Documentação obrigatória
 
