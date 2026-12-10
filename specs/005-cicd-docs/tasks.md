@@ -151,7 +151,7 @@ roadmap.
   4. Sem incompatibilidade: apagar a pasta temporária, registrar no `handoff` (T045) a lista de pacotes transitivos que entraram no `poetry.lock` (para a tabela de dependências da T042) e o número de avisos do ponto de partida. Suíte inteira verde (o pacote instalado não muda nada sem `INSTALLED_APPS`).
   - Cobre: plan.md (Dependências, risco do DRF 3.18), P8.
   - Commit: `build(deps): adiciona drf-spectacular 0.30`
-- [ ] T002 Atualizar `docs/ROADMAP.md`: linha `005-cicd-docs` com status "em implementação" (coluna "Branch / PR" continua `` `005-cicd-docs` ``). Antes, confirmar que o `/speckit-analyze` rodou sem achados CRITICAL; se não, PARAR e avisar.
+- [X] T002 Atualizar `docs/ROADMAP.md`: linha `005-cicd-docs` com status "em implementação" (coluna "Branch / PR" continua `` `005-cicd-docs` ``). Antes, confirmar que o `/speckit-analyze` rodou sem achados CRITICAL; se não, PARAR e avisar.
   - Cobre: regra do `docs/ROADMAP.md` ("em implementação" ao começar o `/speckit-implement`).
   - Commit: `docs(roadmap): spec 005 em implementação`
 
