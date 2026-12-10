@@ -325,7 +325,7 @@ HTTPS (health responde 200); HSTS só por HTTPS; em desenvolvimento, nada disso.
   - Commit: nenhum, salvo correções.
 - [X] T034 Rodar `/speckit-converge` para conferir o código contra spec, plan e contratos; implementar as tarefas que ele acrescentar antes de seguir.
   - Cobre: fluxo do CLAUDE.md (converge antes do PR).
-- [ ] T035 Atualizar `docs/ROADMAP.md` (002 "em revisão", coluna "Branch / PR" com o link do PR), fazer rebase na `main`, push da branch e abrir o PR para `main` com: o que mudou, como testar (curl do quickstart), checklist da Definição de Pronto e a mudança de 403 para 401. CI verde, inclusive o passo de checagem de produção.
+- [X] T035 Atualizar `docs/ROADMAP.md` (002 "em revisão", coluna "Branch / PR" com o link do PR), fazer rebase na `main`, push da branch e abrir o PR para `main` com: o que mudou, como testar (curl do quickstart), checklist da Definição de Pronto e a mudança de 403 para 401. CI verde, inclusive o passo de checagem de produção.
   - Cobre: P6, regra do ROADMAP ("em revisão" ao abrir o PR), CLAUDE.md ("Ao terminar uma spec").
   - Commit: `docs(roadmap): spec 002 em revisão`
 
