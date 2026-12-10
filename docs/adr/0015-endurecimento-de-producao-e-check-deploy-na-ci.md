@@ -50,3 +50,5 @@ e uma `DJANGO_SECRET_KEY` aleatória gerada no passo. Prova de reprovação feit
 ## Quando revisitar
 Na spec 005, ao conhecer o proxy da plataforma (retirar a exceção do health, confirmar o
 `X-Forwarded-Proto`) ou se alguma versão nova do Django trouxer alertas novos.
+
+**Nota de encerramento (2026-12-10, spec 005):** a exceção do health no redirecionamento HTTPS foi mantida, porque a verificação de saúde do Render conta 3xx como saudável. Ver ADR 0029.

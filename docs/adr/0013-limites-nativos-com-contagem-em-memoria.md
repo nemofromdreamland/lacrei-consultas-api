@@ -48,3 +48,5 @@ anônima se acumularia entre os 183 testes e passaria de 60/hora) e só `test_li
 ## Quando revisitar
 Quando houver mais de uma instância ou um proxy na frente (spec 005): cache compartilhado
 (Redis ou o cache do banco) e `THROTTLE_NUM_PROXIES` da plataforma.
+
+**Nota de encerramento (2026-12-10, spec 005):** em produção, a contagem passou para o cache em banco (`DatabaseCache`, tabela `cache_limites`), compartilhada entre processos e preservada no deploy, e `THROTTLE_NUM_PROXIES` é medido no Render (valor a medir no primeiro deploy pela main). Ver ADR 0028.

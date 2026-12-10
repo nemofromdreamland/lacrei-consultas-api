@@ -44,3 +44,5 @@ pelo paginador do DRF e nunca usados como texto; parâmetros desconhecidos são 
 ## Quando revisitar
 Se o número de cadastros passar de dezenas de milhares (paginação por cursor, sem `COUNT`) ou se a
 busca precisar ignorar acentos.
+
+**Nota de encerramento (2026-12-10, spec 005):** a collation `pt-BR-x-icu` foi conferida no Neon na criação do banco (PostgreSQL 17.12, presente) e é conferida a cada deploy pelo comando `conferir_banco`, antes do gancho do Render. Ver ADR 0026.
