@@ -46,6 +46,11 @@ jobs:
           chave="$(python -c 'import secrets; print(secrets.token_urlsafe(50))')"
           echo "::add-mask::${chave}"
           echo "DJANGO_SECRET_KEY=${chave}" >> "$GITHUB_ENV"
+      # Schema OpenAPI gerado do código (spec 005, FR-015): reprova qualquer aviso do gerador ou
+      # schema inválido para o OpenAPI 3.0. Usa as settings de desenvolvimento e não conecta ao
+      # banco; o arquivo fica no executor e não é versionado.
+      - name: Schema OpenAPI sem avisos
+        run: poetry run python manage.py spectacular --validate --fail-on-warn --format openapi-json --file schema.json
       # --fail-level WARNING é obrigatório: sem ele o comando sai com 0 mesmo com alertas e o
       # passo nunca reprovaria (ADR 0015).
       - name: Checagem de segurança de produção
