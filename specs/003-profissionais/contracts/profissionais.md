@@ -126,6 +126,9 @@ federação (ex.: SP)."
 | `ordering` | lista separada por vírgula de `nome_social`, `criado_em`, `atualizado_em`, cada um com `-` opcional | ordem | 400, `details.ordering` |
 
 - Parâmetro vazio (`?uf=`) é ignorado. Parâmetros desconhecidos são ignorados.
+- Atualizado na spec 004 (revisão do PR #5, ADR 0025): parâmetro só com espaços também é
+  ignorado, e filtro ou `ordering` repetido (`?uf=SP&uf=RJ`) responde 400 com
+  `{"uf": ["Informe este parâmetro uma única vez."]}` em `details`.
 - Filtros são combinados com "e". Filtros são validados antes da página: com os dois inválidos,
   vale o 400.
 

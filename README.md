@@ -6,9 +6,9 @@ Desafio técnico da Lacrei Saúde.
 ## O que esta versão entrega
 
 Esta versão reúne a **fundação** (spec `001-fundacao`), a camada de **segurança, autenticação e
-logs** (spec `002-seguranca-auth-logs`) e o **cadastro de profissionais** (spec
-`003-profissionais`). As consultas chegam na próxima spec (ver [docs/ROADMAP.md](docs/ROADMAP.md)).
-Hoje o serviço já tem:
+logs** (spec `002-seguranca-auth-logs`), o **cadastro de profissionais** (spec
+`003-profissionais`) e o **agendamento de consultas** (spec `004-consultas`). Próximos passos em
+[docs/ROADMAP.md](docs/ROADMAP.md). Hoje o serviço já tem:
 
 - subida completa (banco PostgreSQL 17 + API) com **um comando**;
 - `GET /api/v1/health/`, público, que informa se a API e o banco estão respondendo;
@@ -24,6 +24,10 @@ Hoje o serviço já tem:
 - **cadastro de profissionais de saúde** em `/api/v1/profissionais/`: criar, buscar, listar
   (paginada, ordenada e com filtros), atualizar e excluir, com nome social como identificação
   principal, sem nome civil, unicidade de registro e e-mail (409) e exclusão lógica;
+- **consultas** em `/api/v1/consultas/`: agendar, buscar, listar a agenda de uma pessoa
+  profissional (por período e situação), remarcar e cancelar, com duração de 15 a 240 minutos,
+  bloqueio de horário sobreposto (409), só o nome social da pessoa atendida e cancelamento lógico;
+  a exclusão de uma pessoa profissional com consulta agendada passa a responder 409;
 - **produção endurecida**: HTTPS obrigatório, HSTS e cookies seguros, conferidos pela checagem de
   segurança do Django na CI;
 - verificação automática (GitHub Actions) de lint, formatação, checagem de produção, testes com
@@ -155,6 +159,16 @@ Código que a spec 003 fez aparecer:
 | --- | --- | --- |
 | `conflict` | 409 | o dado conflita com um cadastro existente (registro profissional ou e-mail de outro profissional ativo); `details` traz os campos em conflito |
 
+Motivos do 409 que a spec 004 acrescentou (mesmo código `conflict` e mesma mensagem geral; o
+motivo vai em `details`, sem dados de outra consulta):
+
+| Rota | Motivo | `details` |
+| --- | --- | --- |
+| `POST`, `PUT`, `PATCH /consultas/` | horário cruza outra consulta agendada da mesma pessoa profissional | `{"inicio": ["Esta pessoa profissional já tem consulta agendada neste horário."]}` |
+| `PUT`, `PATCH`, `DELETE /consultas/<id>/` | consulta já começou | `{"non_field_errors": ["Esta consulta já começou e não pode ser alterada nem cancelada."]}` |
+| `PUT`, `PATCH`, `DELETE /consultas/<id>/` | consulta cancelada | `{"non_field_errors": ["Esta consulta está cancelada e não pode ser alterada nem cancelada."]}` |
+| `DELETE /profissionais/<id>/` | consulta agendada que ainda não terminou | `{"non_field_errors": ["Há consulta agendada com esta pessoa profissional que ainda não terminou. Cancele ou remarque as futuras e aguarde o término das que estão em andamento antes de excluir o cadastro."]}` |
+
 Toda resposta 401 traz `WWW-Authenticate: Bearer realm="api"`. A mensagem é sempre a da tabela
 do projeto, em português, sem o motivo técnico da biblioteca de JWT.
 
@@ -196,7 +210,7 @@ Também não há logout nem revogação de token nesta versão (melhoria M-001).
 curl -i -H "Authorization: Bearer <access>" http://localhost:8000/api/v1/<rota>/
 ```
 
-As rotas de profissionais (seção abaixo) são as primeiras rotas protegidas de domínio. Sem o
+As rotas de profissionais e de consultas (seções abaixo) são as rotas protegidas de domínio. Sem o
 cabeçalho, qualquer rota protegida responde 401 `not_authenticated`. O health ignora o
 cabeçalho: um token inválido enviado a ele continua recebendo 200.
 
@@ -212,7 +226,7 @@ Cadastro das pessoas profissionais de saúde que atendem pela Lacrei Saúde (spe
 | `GET` | `/api/v1/profissionais/<id>/` | 200 cadastro | 401, 404, 429 |
 | `PUT` | `/api/v1/profissionais/<id>/` | 200 cadastro | 400, 401, 404, 409, 429 |
 | `PATCH` | `/api/v1/profissionais/<id>/` | 200 cadastro | 400, 401, 404, 409, 429 |
-| `DELETE` | `/api/v1/profissionais/<id>/` | 204 sem corpo | 401, 404, 429 |
+| `DELETE` | `/api/v1/profissionais/<id>/` | 204 sem corpo | 401, 404, 409, 429 |
 
 Outros métodos respondem 405. `<id>` é um UUID gerado pela API; um `<id>` que não é UUID, que não
 existe ou de cadastro excluído responde 404.
@@ -243,8 +257,13 @@ existe ou de cadastro excluído responde 404.
   `details` só os campos em conflito, sem dados do outro cadastro. Dois pedidos simultâneos com o
   mesmo dado resultam em 1 cadastro e 1 resposta 409 (garantido por índice único no banco).
 - **Exclusão lógica**: `DELETE` marca o cadastro como inativo e responde 204. Ele some da lista e
-  responde 404 em todas as rotas, mas os dados ficam guardados para o histórico de consultas (spec
-  004). O mesmo registro e e-mail podem ser usados num cadastro novo. Não há reativação.
+  responde 404 em todas as rotas, mas os dados ficam guardados para o histórico de consultas. O
+  mesmo registro e e-mail podem ser usados num cadastro novo. Não há reativação.
+- **Exclusão com consulta agendada (spec 004)**: enquanto houver consulta `agendada` do cadastro
+  que ainda não terminou (futura ou em andamento), o `DELETE` responde 409 `conflict` e o
+  cadastro continua ativo. Cancele ou remarque as futuras; as que estão em andamento, aguarde o
+  término (não podem mais ser canceladas). Consultas passadas ou
+  canceladas não impedem a exclusão e continuam disponíveis depois dela.
 
 **Lista**: `GET /api/v1/profissionais/` aceita, combináveis entre si:
 
@@ -261,7 +280,9 @@ existe ou de cadastro excluído responde 404.
 A ordem padrão é por nome social em ordem alfabética do português (`Álvaro`, `ana`, `Ana`,
 `Bruno`), usando a collation ICU `pt-BR-x-icu` do PostgreSQL; toda ordem termina pelo `id`, para a
 paginação não repetir nem pular cadastros. A resposta traz `count`, `next`, `previous` e
-`results`. E-mail, telefone e registro não são filtros, para não levar dado de contato à URL.
+`results`. E-mail, telefone e registro não são filtros, para não levar dado de contato à URL. Parâmetro
+vazio ou só com espaços e desconhecido são ignorados; filtro ou `ordering` repetido
+(`?uf=SP&uf=RJ`) responde 400 com o parâmetro em `details` (ADR 0025).
 
 **Exemplos** (shell POSIX, como o Git Bash; o token vem da seção Autenticação). No Windows, o
 `curl` do Git Bash não envia em UTF-8 os acentos de um `-d` (a API responde 400 `parse_error`):
@@ -293,6 +314,96 @@ curl -i -X DELETE http://localhost:8000/api/v1/profissionais/<id>/ -H "$AUTH"
 
 Roteiro completo de validação em
 [specs/003-profissionais/quickstart.md](specs/003-profissionais/quickstart.md).
+
+## Consultas
+
+Horários marcados com uma pessoa profissional do cadastro acima (spec `004-consultas`). Todas as
+rotas exigem `Authorization: Bearer <access>`; sem ele, 401.
+
+| Método | Rota | Sucesso | Erros possíveis |
+| --- | --- | --- | --- |
+| `GET` | `/api/v1/consultas/` | 200 lista paginada | 400, 401, 404 (página), 429 |
+| `POST` | `/api/v1/consultas/` | 201 consulta | 400, 401, 409, 429 |
+| `GET` | `/api/v1/consultas/<id>/` | 200 consulta | 401, 404, 429 |
+| `PUT` | `/api/v1/consultas/<id>/` | 200 consulta | 400, 401, 404, 409, 429 |
+| `PATCH` | `/api/v1/consultas/<id>/` | 200 consulta | 400, 401, 404, 409, 429 |
+| `DELETE` | `/api/v1/consultas/<id>/` | 204 sem corpo (cancela) | 401, 404, 409, 429 |
+
+Outros métodos respondem 405. Um `<id>` que não é UUID ou que não existe responde 404; consulta
+cancelada **não** é 404: a busca responde 200 com `situacao: "cancelada"`.
+
+**Campos** (contrato completo em
+[specs/004-consultas/contracts/consultas.md](specs/004-consultas/contracts/consultas.md)):
+
+| Campo | Obrigatório | Regra |
+| --- | --- | --- |
+| `profissional` | sim | UUID de um cadastro de profissional **ativo**; inexistente, fora do formato ou inativo dão o mesmo 400 |
+| `inicio` | sim | data e hora ISO 8601 (`2027-01-10T10:00`); sem fuso = horário de Brasília; de 1 minuto a 365 dias à frente |
+| `duracao_minutos` | não | inteiro de 15 a 240; padrão 50 ao agendar; num `PUT` sem ele, a duração atual é mantida |
+| `nome_social_pessoa_atendida` | sim | até 120 caracteres, regra de texto da spec 002 |
+
+- A resposta traz também `id`, `profissional_nome_social` (nome social atual do cadastro, mesmo
+  inativo), `fim` (início + duração), `situacao` (`agendada` ou `cancelada`), `criado_em` e
+  `atualizado_em`, todos só de leitura. Datas saem com o fuso explícito (`-03:00`).
+- **Dados mínimos**: da pessoa atendida, só o nome social. Não há nome civil, documento, contato
+  nem observações; enviados, são ignorados e não gravados.
+- **Sobreposição (409)**: duas consultas `agendada` da mesma pessoa profissional não podem ter
+  intervalos `[inicio, fim)` que se cruzem. Encostadas (uma termina às 10h50, a outra começa às
+  10h50) são aceitas; canceladas não contam; na remarcação, a própria consulta não conta. Dois
+  pedidos simultâneos resultam em 1 consulta e 1 resposta 409 (trava na linha da pessoa
+  profissional, ADR 0021).
+- **Alterável só antes do início**: `PUT`, `PATCH` e `DELETE` em consulta que já começou ou que
+  está cancelada respondem 409. Na atualização, a janela de 1 minuto a 365 dias só é conferida
+  quando o início ou a pessoa profissional muda (um `PUT` que reenvia os dois sem mudança não a
+  confere).
+- **Cancelamento lógico**: `DELETE` responde 204 e muda a situação para `cancelada`; a consulta
+  continua na busca e na lista, deixa de ocupar a agenda e deixa de impedir a exclusão da pessoa
+  profissional. Não há como desfazer: agenda-se uma consulta nova.
+
+**Lista e busca por profissional**: `GET /api/v1/consultas/` aceita, combináveis entre si:
+
+| Parâmetro | Efeito | Inválido |
+| --- | --- | --- |
+| `page`, `page_size` | como na lista de profissionais (20 por página, máximo 100) | página inexistente: 404 |
+| `profissional` | consultas desse cadastro, ativo ou inativo (histórico de quem saiu); identificador inexistente: lista vazia | 400 |
+| `inicio_de`, `inicio_ate` | datas `AAAA-MM-DD` no horário de Brasília, as duas incluídas | 400; `inicio_de` depois de `inicio_ate` também |
+| `situacao` | `agendada` ou `cancelada` | 400 |
+| `ordering` | `inicio`, `criado_em`, `atualizado_em`, com `-` para decrescente | 400 |
+
+A ordem padrão é por início crescente (a mais próxima primeiro), sempre terminando pelo `id`.
+Parâmetro vazio ou só com espaços (`?situacao=`) e desconhecido são ignorados; filtro ou
+`ordering` repetido responde 400 (ADR 0025). O nome da pessoa atendida não é
+filtro, para não levar dado de saúde à URL. Os parâmetros da lista são ignorados nas rotas
+`/consultas/<id>/`.
+
+**Exemplos** (shell POSIX, como o Git Bash; `PROF` é o `id` de um cadastro de profissional e
+`CONSULTA` o `id` devolvido pelo agendamento):
+
+```bash
+AUTH="Authorization: Bearer <access>"
+AMANHA=$(date -d tomorrow +%F)   # no macOS: date -v+1d +%F
+
+# Agendar (201; sem duracao_minutos, 50 minutos)
+curl -s -X POST http://localhost:8000/api/v1/consultas/ -H "$AUTH" \
+  -H "Content-Type: application/json" -d '{
+    "profissional": "'"$PROF"'", "inicio": "'"$AMANHA"'T10:00",
+    "nome_social_pessoa_atendida": "Bruno Lima"
+  }'
+# 201 {"id": "<uuid>", "inicio": "...T10:00:00-03:00", "duracao_minutos": 50, "fim": "...T10:50:00-03:00", "situacao": "agendada", ...}
+
+# Buscar a agenda da pessoa profissional num período
+curl -s "http://localhost:8000/api/v1/consultas/?profissional=$PROF&inicio_de=$AMANHA&inicio_ate=$AMANHA&situacao=agendada" -H "$AUTH"
+
+# Remarcar (só os campos enviados mudam; o fim é recalculado)
+curl -s -X PATCH http://localhost:8000/api/v1/consultas/$CONSULTA/ -H "$AUTH" \
+  -H "Content-Type: application/json" -d '{"inicio": "'"$AMANHA"'T14:00", "duracao_minutos": 60}'
+
+# Cancelar (204 sem corpo; a consulta continua visível como cancelada)
+curl -i -X DELETE http://localhost:8000/api/v1/consultas/$CONSULTA/ -H "$AUTH"
+```
+
+Roteiro completo de validação em
+[specs/004-consultas/quickstart.md](specs/004-consultas/quickstart.md).
 
 ## Limites de requisição
 
@@ -370,7 +481,7 @@ poetry run ruff format --check .
 
 Os testes rodam sempre contra PostgreSQL (nunca SQLite). O `manage.py` usa as settings de teste
 automaticamente no subcomando `test`. A cobertura mínima é 70% (o relatório reprova abaixo
-disso); ao fim da spec 002, a cobertura total está em 99%.
+disso); ao fim da spec 004, são 425 testes e a cobertura total está em 99%.
 
 ## O que a CI verifica
 
@@ -390,6 +501,6 @@ com três jobs independentes que precisam passar:
   melhorias e dependências.
 - [docs/adr/](docs/adr/): uma decisão técnica por arquivo, com o que abrimos mão.
 - [specs/001-fundacao/](specs/001-fundacao/),
-  [specs/002-seguranca-auth-logs/](specs/002-seguranca-auth-logs/) e
-  [specs/003-profissionais/](specs/003-profissionais/): especificação, plano e contratos desta
-  versão.
+  [specs/002-seguranca-auth-logs/](specs/002-seguranca-auth-logs/),
+  [specs/003-profissionais/](specs/003-profissionais/) e
+  [specs/004-consultas/](specs/004-consultas/): especificação, plano e contratos desta versão.

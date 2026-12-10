@@ -14,6 +14,7 @@ from rest_framework.filters import BaseFilterBackend
 from rest_framework.request import Request
 
 from apps.core.fields import SanitizedCharField
+from apps.core.parametros import validar_parametros_da_lista
 from apps.profissionais.models import Profissao
 from apps.profissionais.serializers import CampoUF
 
@@ -38,9 +39,10 @@ class FiltrosProfissionaisSerializer(serializers.Serializer):
     ordering = SanitizedCharField(max_length=100, required=False, allow_blank=True)
 
     def validate_ordering(self, valor: str) -> list[str]:
-        """Termos `campo` ou `-campo`, separados por vírgula, só com campos permitidos."""
-        if not valor:
-            return []
+        """Termos `campo` ou `-campo`, separados por vírgula, só com campos permitidos.
+
+        Valor vazio não chega aqui: `validar_parametros_da_lista` o descarta antes (ADR 0025).
+        """
         termos = [termo.strip() for termo in valor.split(",")]
         for termo in termos:
             if termo.removeprefix("-") not in CAMPOS_DE_ORDEM:
@@ -55,7 +57,9 @@ def _expressao_de_ordem(termo: str) -> Any:
 
 
 class FiltroProfissionais(BaseFilterBackend):
-    """Valida a query string e aplica filtros e ordem; parâmetro vazio é ignorado.
+    """Valida a query string e aplica filtros e ordem.
+
+    Parâmetro vazio ou só com espaços é ignorado; parâmetro repetido dá 400 (ADR 0025).
 
     Só vale na lista: o `get_object` do DRF também passa pelos filtros, e na busca, atualização
     e exclusão os parâmetros da lista são ignorados, como qualquer parâmetro desconhecido.
@@ -64,9 +68,7 @@ class FiltroProfissionais(BaseFilterBackend):
     def filter_queryset(self, request: Request, queryset: QuerySet, view: Any) -> QuerySet:
         if getattr(view, "action", None) != "list":
             return queryset
-        filtros = FiltrosProfissionaisSerializer(data=request.query_params)
-        filtros.is_valid(raise_exception=True)
-        dados = filtros.validated_data
+        dados = validar_parametros_da_lista(FiltrosProfissionaisSerializer, request.query_params)
 
         if dados.get("profissao"):
             queryset = queryset.filter(profissao=dados["profissao"])

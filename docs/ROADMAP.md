@@ -7,7 +7,7 @@ Ordem de execução das specs. Atualize o status conforme as regras abaixo.
 | 001-fundacao | Projeto, Docker, health, erros JSON, CI mínima (lint, testes e build) | concluída | `001-fundacao` · [PR #2](https://github.com/nemofromdreamland/lacrei-consultas-api/pull/2) |
 | 002-seguranca-auth-logs | JWT, CORS, sanitização, throttling, logs | concluída | `002-seguranca-auth-logs` · [PR #3](https://github.com/nemofromdreamland/lacrei-consultas-api/pull/3) |
 | 003-profissionais | CRUD de profissionais | concluída | `003-profissionais` · [PR #4](https://github.com/nemofromdreamland/lacrei-consultas-api/pull/4) |
-| 004-consultas | CRUD de consultas e busca por profissional | a fazer | |
+| 004-consultas | CRUD de consultas e busca por profissional | concluída | `004-consultas` · [PR #5](https://github.com/nemofromdreamland/lacrei-consultas-api/pull/5) |
 | 005-cicd-docs | Build, deploy Render + Neon, Swagger, rollback, README | a fazer | |
 | 006-asaas-mock | Cobrança com split: mock e sandbox | a fazer | |
 | 007-demo-estatica (opcional) | Página estática que prova o CORS | a fazer | |

@@ -27,6 +27,12 @@ Cada decisão tem um arquivo próprio em `docs/adr/`. Esta tabela é o índice.
 | [0017](adr/0017-unicidade-de-registro-e-email-com-restricao-parcial-e-409.md) | Unicidade de registro e e-mail com restrição parcial no banco e 409 `conflict` | Só o espaço U+0020 é ignorado; registro não validado no conselho; o 409 revela que o dado existe | 003 | aceita |
 | [0018](adr/0018-exclusao-logica-e-recusa-por-consultas-futuras.md) | Exclusão lógica de profissionais e recusa por consultas futuras (regra para a 004) | Dados de quem saiu guardados sem prazo (M-012); recadastro gera outro `id` | 003 | aceita |
 | [0019](adr/0019-lista-paginada-ordenada-com-icu-e-filtrada-sem-dependencias.md) | Lista paginada, ordenada com collation ICU `pt-BR-x-icu` e filtrada sem dependências | `COUNT(*)` por página; acentos contam em `cidade` e `q`; depende de ICU em produção (M-010) | 003 | aceita |
+| [0020](adr/0020-consulta-com-nome-social-da-pessoa-atendida-duracao-e-fim-guardado.md) | Consulta com só o nome social da pessoa atendida, duração de 15 a 240 min (padrão 50) e `fim` gravado pelo serviço | Sem contato da pessoa atendida; `fim` pode divergir se gravado fora do serviço; sem duração por tipo de atendimento | 004 | aceita |
+| [0021](adr/0021-sobreposicao-e-exclusao-serializadas-por-trava-na-pessoa-profissional.md) | Sobreposição de consultas e exclusão de profissional serializadas por `select_for_update` na linha da pessoa profissional | O banco não garante a sobreposição sozinho (M-014); agendamentos da mesma pessoa profissional esperam um pelo outro; `profissionais` depende de `consultas.services` | 004 | aceita |
+| [0022](adr/0022-cancelamento-logico-e-consulta-imutavel-depois-do-inicio.md) | Cancelamento lógico pelo `DELETE` (204) e consulta alterável só antes do início (409), com início de 1 min a 365 dias à frente | Consulta passada sem correção pela API; `DELETE` que não apaga; sem desfazer cancelamento | 004 | aceita |
+| [0023](adr/0023-busca-por-profissional-como-filtro-da-lista.md) | Busca por profissional como filtro `?profissional=<id>` da lista, com período, situação e histórico de cadastros inativos | Sem rota aninhada; identificador inexistente dá lista vazia, não 404; `COUNT(*)` por página | 004 | aceita |
+| [0024](adr/0024-janela-do-inicio-conferida-so-quando-o-inicio-muda.md) | Janela do início conferida na atualização só quando o início ou a pessoa profissional muda (`PUT` e `PATCH` iguais) | Consulta a menos de 1 min do início pode mudar de nome ou de duração sem conferir a janela | 004 | aceita |
+| [0025](adr/0025-parametro-de-lista-repetido-recusado-e-so-com-espacos-ignorado.md) | Parâmetro de lista repetido recusado (400) e só com espaços ignorado, nas listas de profissionais e de consultas | Sem busca "A ou B" pela repetição; `page` e `page_size` repetidos usam o último valor | 004 | aceita |
 
 <!-- uma linha por ADR, na ordem de criação; ex.:
 | [0001](adr/0001-autenticacao-jwt.md) | Autenticação com JWT (simplejwt) | Sem revogação de token nesta versão | 002 | aceita |
@@ -238,6 +244,110 @@ exata do Python.
   antigo. Na spec 004, atualização de consulta segue o mesmo padrão (trava + `update_fields`).
 - **Origem:** Claude Code (código da 003), encontrado pelo Claude Code na revisão do PR
 
+### E-015 — Nome de índice previsto no plano passava do limite do Django
+- **Data / spec:** 2026-12-10 · 004
+- **Sintoma:** na T004, `manage.py check` falhou com `models.E034: The index name
+  'consulta_profissional_inicio_idx' cannot be longer than 30 characters.`
+- **Causa raiz:** o data-model e o `tasks.md` fixaram um nome de índice com 32 caracteres; o
+  Django limita nomes de índice a 30, e nenhuma etapa do Spec Kit roda o `check`.
+- **Correção:** índice `(profissional_id, inicio)` com o nome `consulta_prof_inicio_idx` (24
+  caracteres), no modelo, na migration e no `data-model.md` (commit
+  `feat(consultas): modelo Consulta com duração, fim e situação`).
+- **Como evitar:** ao escrever nomes de índice e restrição no plano, contar os caracteres (máximo
+  30 para índice); o `check` da T004 pega antes de qualquer migration.
+- **Origem:** Claude Code (plano da 004)
+
+### E-016 — Migration gerada no Windows saiu com CRLF
+- **Data / spec:** 2026-12-10 · 004
+- **Sintoma:** depois do `makemigrations consultas`, a conferência de fim de linha encontrou 76
+  `\r` em `apps/consultas/migrations/0001_initial.py`; os demais arquivos estavam em LF. O Ruff
+  não reclama, então passaria despercebido.
+- **Causa raiz:** o Django grava a migration em modo texto, e o Python no Windows traduz `\n` em
+  `\r\n`. O repositório usa `core.autocrlf=input`, que normaliza no índice, mas o arquivo da
+  pasta ficaria diferente do versionado.
+- **Correção:** conversão para LF antes do commit (`sed -i 's/\r$//'`).
+- **Como evitar:** depois de todo `makemigrations` no Windows, conferir com
+  `grep -cU $'\r' <arquivo>` (esperado 0), como o AGENTS.md já pede para todo arquivo.
+- **Origem:** ambiente (Windows)
+
+### E-017 — `inicio_ate=9999-12-31` na lista de consultas respondia 500
+- **Data / spec:** 2026-12-10 · 004
+- **Sintoma:** na revisão do PR #5 (`/code-review high`): `GET /api/v1/consultas/?inicio_ate=9999-12-31`
+  respondia 500 `internal_error`, contra o FR-014 ("nenhum parâmetro de lista pode resultar em
+  500"). As outras pontas (`inicio_de` em `0001-01-01` ou `9999-12-31`, `inicio_ate` em
+  `0001-01-01`) já respondiam 200. Os 425 testes passavam porque nenhum usava a maior data.
+- **Causa raiz:** o filtro limita o início a "antes da meia-noite do dia seguinte" e somava um
+  dia à data final; `date(9999, 12, 31) + timedelta(days=1)` passa da maior data do Python e
+  levanta `OverflowError`. O `DateField` do DRF aceita essa data como válida.
+- **Correção:** com `inicio_ate` igual a `date.max`, o filtro não aplica limite superior (ele não
+  filtraria nada: toda consulta começa antes do fim de 31/12/9999); resposta 200 (commit
+  `fix(consultas): inicio_ate na maior data não responde 500`).
+- **Como evitar:** o teste `test_datas_nas_pontas_do_calendario_retornam_200` cobre as duas
+  pontas do calendário nos dois parâmetros; o caso de `inicio_ate` falha no código antigo. Ao
+  somar ou subtrair tempo de uma entrada validada, testar a menor e a maior data aceitas.
+- **Origem:** Claude Code (código da 004), encontrado pelo Claude Code na revisão do PR
+
+### E-018 — Consulta podia ser cancelada ou remarcada depois de começar, se o pedido esperasse uma trava
+- **Data / spec:** 2026-12-10 · 004
+- **Sintoma:** na revisão do PR #5 (`/code-review high`): um `DELETE` que chega às 09:59:59,9
+  para uma consulta das 10:00, enquanto outro pedido segura a trava da consulta até 10:00:01,
+  cancelava a consulta já iniciada, contra o FR-009 (esperado: 409). O mesmo valia para
+  `PUT`/`PATCH` (espera na trava da consulta ou da pessoa profissional) e, no agendamento, a
+  janela de 1 minuto era conferida com o relógio de antes da espera. Os testes passavam porque
+  as corridas com threads não envolvem a hora de início.
+- **Causa raiz:** `agendar_consulta`, `remarcar_consulta` e `cancelar_consulta` liam
+  `timezone.now()` na entrada, antes de `select_for_update()` esperar a trava, e comparavam a
+  linha travada com esse momento antigo.
+- **Correção:** sem `agora` injetado, o relógio é lido depois de todas as travas do pedido. Para
+  manter a ordem dos erros do contrato (404, 409 de estado, 400 da pessoa profissional), o helper
+  `_travar_profissional_ativo` virou `_travar_profissional` (trava e devolve `None` se
+  inexistente ou inativa) mais `_exigir_profissional` (400); o remarcar trava a consulta e a
+  pessoa profissional de destino, lê o relógio e só então confere estado e pessoa profissional
+  (commit `fix(consultas): relógio lido depois das travas`). A ordem das travas (consulta antes
+  da pessoa profissional, ADR 0021) não mudou. O `tasks.md` (T007) cita o nome antigo do helper.
+- **Como evitar:** `RelogioDepoisDasTravasTests` em `apps/consultas/tests/test_services.py` troca
+  o relógio do serviço por um falso que avança 2 s enquanto a trava "espera"; os casos de
+  cancelar e de remarcar com espera na trava da consulta falham no código antigo (os de espera na
+  trava da pessoa profissional usam o helper novo). Regra: ler o relógio depois de obter as
+  travas, nunca antes.
+- **Origem:** Claude Code (código da 004), encontrado pelo Claude Code na revisão do PR
+
+### E-019 — Consulta podia trocar de pessoa profissional a menos de 1 minuto do início
+- **Data / spec:** 2026-12-10 · 004
+- **Sintoma:** na segunda revisão do PR #5 (`/code-review high`, depois da M-018): uma consulta
+  que começa em 30 s podia ser passada para outra pessoa profissional, por `PATCH` só com
+  `profissional` (desde a implementação) ou por `PUT` que reenvia o mesmo `inicio` (depois da
+  M-018). A pessoa profissional de destino ganhava uma consulta a 30 s, que o `POST` recusaria
+  com 400 (FR-006).
+- **Causa raiz:** a janela do início era conferida só quando `inicio` era enviado (e, depois da
+  M-018, quando mudava); a troca de pessoa profissional não entrava na condição, embora seja um
+  horário novo na agenda de destino.
+- **Correção:** `remarcar_consulta` confere a janela com o início final quando o início ou a
+  pessoa profissional muda; ADR 0024 ajustado antes do merge (commit
+  `fix(consultas): trocar de profissional perto do início confere a janela`).
+- **Como evitar:** `test_trocar_de_profissional_perto_do_inicio_confere_a_janela` (serviço)
+  cobre `PATCH` e `PUT` e falha no código antigo. Ao relaxar uma regra para um caso ("só o nome
+  mudou"), listar os campos que, mudando, criam o mesmo risco que a regra combate.
+- **Origem:** Claude Code (código da 004 e M-018), encontrado pelo Claude Code na revisão do PR
+
+### E-020 — Mensagem do 409 na exclusão mandava cancelar consulta já iniciada
+- **Data / spec:** 2026-12-10 · 004
+- **Sintoma:** na segunda revisão do PR #5: com uma consulta em andamento (10:00–10:50), o
+  `DELETE /api/v1/profissionais/<id>/` às 10:20 respondia 409 "Cancele ou remarque antes de
+  excluir o cadastro."; seguindo a instrução, o `DELETE` da consulta respondia 409 "Esta consulta
+  já começou e não pode ser alterada nem cancelada.". As duas mensagens se contradiziam.
+- **Causa raiz:** a regra da exclusão conta consultas em andamento (FR-015), mas a mensagem foi
+  escrita pensando só nas futuras.
+- **Correção:** "Há consulta agendada com esta pessoa profissional que ainda não terminou.
+  Cancele ou remarque as futuras e aguarde o término das que estão em andamento antes de excluir
+  o cadastro." O começo da mensagem não mudou (quickstart, passo 10); contrato `erros.md` e
+  README atualizados (commit `fix(consultas): mensagem do 409 na exclusão cobre consulta em
+  andamento`).
+- **Como evitar:** `test_excluir_profissional_com_consulta_em_andamento_retorna_409` confere a
+  instrução de esperar o término e falha no código antigo. Toda mensagem que manda a pessoa
+  fazer algo precisa valer em cada caso que a dispara.
+- **Origem:** Claude Code (código da 004), encontrado pelo Claude Code na revisão do PR
+
 ### Desvios do `tasks.md` na spec 002
 1. **Contrato `texto.md`:** citava "Este campo não pode ser em branco." como a mensagem do DRF
    para campo vazio, mas a tradução pt-BR do DRF 3.18 é "Este campo pode não estar em branco."
@@ -274,12 +384,37 @@ exata do Python.
    settings e não chegaria ao logger `django`.
 6. **T019:** o `AGENTS.md` passou a citar `services.py` e `filtros.py` de `apps/profissionais/`.
 
+### Desvios do `tasks.md` na spec 004
+1. **T004:** índice `consulta_prof_inicio_idx` em vez de `consulta_profissional_inicio_idx`,
+   que passa do limite de 30 caracteres do Django (E-015). O `data-model.md` foi corrigido.
+2. **T004:** em `apps/consultas/tests/utils.py`, `dados_validos` recebe a pessoa profissional como
+   parâmetro só posicional (`dados_validos(profissional, /, **sobrescritos)`), senão
+   `dados_validos(p, profissional="abc")` colide com a chave `profissional` do corpo; e um helper
+   extra, `amanha_as(hora, minuto=0, dias=1)`, monta horários no fuso de Brasília.
+3. **T009:** o teste de início no passado usa o nome do AGENTS.md
+   (`test_cria_consulta_no_passado_retorna_400`). O nome
+   `test_agendar_para_profissional_inexistente_inativo_ou_fora_do_formato_retorna_400_com_a_mesma_mensagem`
+   passa de 100 caracteres na linha; leva `# noqa: E501` com a justificativa no comentário.
+4. **T013:** a releitura travada da consulta virou o helper `_travar_consulta`, usado também pelo
+   `cancelar_consulta` da T015.
+5. **Testes extras**: T006 (nome só com espaços, `profissional` vazio), T009 (corpo JSON que não é
+   objeto; token inválido com `token_not_valid`), T012 (`page=abc` e `page=0`; `ordering` com um
+   termo inválido entre válidos; `inicio_ate=` e `ordering=` vazios), T013
+   (`test_remarcar_para_outra_profissional_grava_a_troca`,
+   `test_remarcar_para_o_passado_levanta_validation_error`), T015
+   (`test_cancelar_inexistente_levanta_not_found`) e T016
+   (`test_cancelar_a_consulta_destrava_a_exclusao`, o teste independente da US6).
+6. **T024:** o contrato `consultas.md` citava "Certifique-se de que este valor seja maior ou igual
+   a 15." para duração fora da faixa, mas a tradução pt-BR do DRF 3.18.3 escreve "Certifque-se"
+   (visto na resposta da API no quickstart). Os testes conferem o campo em `details`, não o texto;
+   a citação foi corrigida no contrato.
+
 ## Melhorias propostas
 
 | ID | Melhoria | Motivo | Esforço (P/M/G) | Prioridade |
 | --- | --- | --- | --- | --- |
 | M-001 | Revogação de refresh token (blacklist) | Logout real e resposta a vazamento | P | Alta |
-| M-002 | Duração de consulta com bloqueio de sobreposição | Hoje só o mesmo horário exato é bloqueado | M | Média |
+| M-002 | Duração de consulta com bloqueio de sobreposição | Hoje só o mesmo horário exato é bloqueado | M | **Resolvida na 004**: duração de 15 a 240 min (padrão 50), intervalos `[inicio, fim)` da mesma pessoa profissional não se cruzam (409), garantido por trava na linha da pessoa profissional (ADRs 0020 e 0021) |
 | M-003 | `statement_timeout` por conexão no health | Um banco que aceita a conexão mas não responde não é limitado pelo `connect_timeout` de 3 s e pode prender o health até o `--timeout 30` do gunicorn (risco aceito no ADR 0006) | P | Média |
 | M-004 | Schema OpenAPI cobrindo o health e as respostas de erro da 001 | Pendência da spec 005 (constituição P7, seção Vigência); até lá o contrato vive em `specs/001-fundacao/contracts/` | P | Alta (na 005) |
 | M-005 | Tirar as migrations do entrypoint do contêiner | Com mais de uma instância subindo junto, duas podem migrar ao mesmo tempo; pendência da 005 (ADR 0007) | P | Alta (na 005) |
@@ -291,6 +426,14 @@ exata do Python.
 | M-011 | Schema OpenAPI das rotas de profissionais e do 409 `conflict` | Constituição P7, seção Vigência: vale a partir da 005, junto de M-004 e M-009; até lá o contrato vive em `specs/003-profissionais/contracts/` | P | Alta (na 005) |
 | M-012 | Política de retenção dos cadastros inativos de profissionais | A exclusão lógica guarda nome social, endereço e contato de quem saiu sem prazo (P5, LGPD); por exemplo, anonimizar contato e endereço depois de N anos sem consulta (ADR 0018) | M | Média |
 | M-013 | Busca e filtro de cidade sem diferença de acentos | Hoje `Sao Paulo` não encontra `São Paulo`; exigiria a extensão `unaccent` ou uma collation não determinística (ADR 0019); só se for pedido | P | Baixa |
+| M-014 | Restrição de exclusão no banco contra sobreposição de consultas | Segunda garantia, além da trava do serviço: `ExclusionConstraint` com `tstzrange(inicio, fim)` e a extensão `btree_gist`, só para consultas agendadas; pegaria uma gravação feita fora do serviço (shell, migration de dados). Exige `django.contrib.postgres` e habilitar a extensão por migration (ADR 0021) | M | Média |
+| M-015 | Política de retenção dos dados de consultas antigas | A consulta guarda o nome social da pessoa atendida sem prazo (P5, LGPD); por exemplo, anonimizar o nome depois de N anos, junto da M-012 (ADR 0020) | M | Média |
+| M-016 | Schema OpenAPI das rotas de consultas e dos motivos do 409 | Constituição P7, seção Vigência: vale a partir da 005, junto de M-004, M-009 e M-011; até lá o contrato vive em `specs/004-consultas/contracts/` | P | Alta (na 005) |
+| M-017 | Mensagem geral do 409 `conflict` mais genérica | "Os dados informados conflitam com um cadastro existente." soa estranha num `DELETE` de consulta cancelada ou de profissional com consulta, que não envia dados; o motivo certo já vai em `details`. Ex.: "A operação conflita com o estado atual do registro." (achado T1 do `/speckit-analyze` da 004) | P | Baixa |
+| M-018 | `PUT` com o mesmo `inicio` não conferir a janela | O `PUT` sempre envia `inicio`, então corrigir só o nome de uma consulta a menos de 1 min do início dá 400 pela janela; o `PATCH` só com o nome passa. Não corrigido na revisão do PR #5 porque o contrato (`contracts/consultas.md`) diz que a janela é conferida "quando `inicio` é enviado"; mudar para "quando `inicio` muda" altera o contrato | P | **Resolvida na 004** (revisão do PR #5): a janela só é conferida quando o início ou a pessoa profissional muda (ADR 0024, E-019) |
+| M-019 | Recusar parâmetro de lista repetido | `?situacao=agendada&situacao=cancelada` usa só o último valor e responde 200, sem aviso; vale para consultas e profissionais. Recusar com 400 seria comportamento novo, fora da spec e dos contratos; não corrigido na revisão do PR #5 | P | **Resolvida na 004** (revisão do PR #5): repetido responde 400 nas duas listas, pela função `validar_parametros_da_lista` de `apps/core/parametros.py` (ADR 0025) |
+| M-020 | Ignorar parâmetro de lista só com espaços | `?ordering=%20` (ou `situacao`, `profissional`) responde 400, enquanto `?ordering=` é ignorado; o contrato fala de parâmetro vazio, e espaço não é vazio. Harmonizar com a lista de profissionais na mesma mudança; não corrigido na revisão do PR #5 | P | **Resolvida na 004** (revisão do PR #5): vazio ou só com espaços é ignorado nas duas listas (ADR 0025) |
+| M-021 | Alinhar o AGENTS.md com os testes de serviço de momento fixo | O AGENTS.md pede datas relativas a `timezone.now()`, mas os testes de serviço da 004 usam `AGORA` fixo (10/03/2030), como decidido no `research.md` R3. Todas as chamadas recebem `AGORA`, então não há bomba-relógio. Não corrigido na revisão do PR #5: é decisão do plano; basta citar a exceção no AGENTS.md ou derivar `AGORA` de `timezone.now()` | P | **Resolvida na 004** (revisão do PR #5): `AGORA` passou a ser `timezone.now()` arredondado ao minuto, fixo durante a execução; o R3 continua valendo (o serviço recebe `agora`) |
 
 ## Dependências adicionadas
 
@@ -308,6 +451,10 @@ exata do Python.
 A spec 003 não acrescentou dependência: filtros, ordem e paginação usam só Django e DRF.
 `django-filter` foi considerada e descartada (dependência nova para 4 filtros simples, e a ordem
 inválida ainda precisaria de 400 próprio; R7 da spec 003 e ADR 0019).
+
+A spec 004 também não acrescentou dependência nem extensão do PostgreSQL: a sobreposição de
+consultas é garantida por `select_for_update` do ORM (ADR 0021); `django.contrib.postgres` com
+`btree_gist` ficou como melhoria (M-014).
 
 ## Emendas da constituição
 

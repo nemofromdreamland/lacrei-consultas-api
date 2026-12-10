@@ -10,9 +10,12 @@ from typing import Any
 from django.db import IntegrityError, transaction
 from django.db.models import F, Value
 from django.db.models.functions import Lower, Replace
-from django.utils import timezone
 from rest_framework.exceptions import NotFound
 
+from apps.consultas.services import (
+    MENSAGEM_EXCLUSAO_COM_CONSULTA,
+    tem_consulta_que_impede_exclusao,
+)
 from apps.core.exceptions import ConflictError
 from apps.profissionais.models import RESTRICAO_EMAIL, RESTRICAO_REGISTRO, Profissional
 
@@ -131,11 +134,19 @@ def atualizar_profissional(profissional: Profissional, dados: dict[str, Any]) ->
 def excluir_profissional(profissional_id: uuid.UUID) -> None:
     """Exclusão lógica: marca o cadastro como inativo; inexistente ou já inativo → NotFound.
 
-    Ponto único da regra de exclusão. A spec 004 acrescenta aqui, antes da atualização, a recusa
-    com ConflictError (409) quando houver consulta futura ligada ao cadastro (FR-013, ADR 0018).
+    Ponto único da regra de exclusão. Recusada com ConflictError (409) enquanto houver consulta
+    agendada do cadastro que ainda não terminou (FR-015 da spec 004, FR-013 da 003, ADR 0018).
+    A linha é travada (`select_for_update`) antes de olhar as consultas: um agendamento
+    simultâneo espera a trava e, se a exclusão vencer, relê o cadastro já inativo e recebe 400
+    (FR-016 da 004, ADR 0021).
     """
-    afetados = Profissional.objects.filter(pk=profissional_id, ativo=True).update(
-        ativo=False, atualizado_em=timezone.now()
-    )
-    if afetados == 0:
-        raise NotFound()
+    with transaction.atomic():
+        profissional = (
+            Profissional.objects.select_for_update().filter(pk=profissional_id, ativo=True).first()
+        )
+        if profissional is None:
+            raise NotFound()
+        if tem_consulta_que_impede_exclusao(profissional.pk):
+            raise ConflictError({"non_field_errors": [MENSAGEM_EXCLUSAO_COM_CONSULTA]})
+        profissional.ativo = False
+        profissional.save(update_fields=["ativo", "atualizado_em"])
