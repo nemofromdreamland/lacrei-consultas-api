@@ -150,7 +150,7 @@ com a exclusão de profissionais na fase da US6.
 - [X] T007 Criar `apps/consultas/views.py` com `ConsultaViewSet(mixins.CreateModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet)`: `serializer_class = ConsultaSerializer`; `get_queryset()` devolve `Consulta.objects.select_related("profissional")` (todas as situações; cancelada não é 404); `perform_create(serializer)` faz `serializer.instance = agendar_consulta(serializer.validated_data)`. Sem `permission_classes` nem `authentication_classes` (padrão global: `IsAuthenticated` + JWT). Criar `apps/consultas/urls.py` com `SimpleRouter()`, `router.register("consultas", ConsultaViewSet, basename="consulta")` e `urlpatterns = router.urls`. **T007 só fica pronta junto com T008** (a rota precisa estar ligada para os testes HTTP da fase 3); a verificação desta tarefa é `manage.py check` e a suíte verde.
   - Cobre: FR-001 (criar e buscar), FR-002, FR-019.
   - Commit: `feat(consultas): viewset e rotas de agendar e buscar`
-- [ ] T008 [compartilhado] Em `config/urls.py`, acrescentar `path("api/v1/", include("apps.consultas.urls"))` depois do include de `apps.profissionais.urls`. Nada mais.
+- [X] T008 [compartilhado] Em `config/urls.py`, acrescentar `path("api/v1/", include("apps.consultas.urls"))` depois do include de `apps.profissionais.urls`. Nada mais.
   - Cobre: FR-001, plan.md (Arquivos compartilhados).
   - Commit: `build(config): rotas de consultas em /api/v1/`
 
