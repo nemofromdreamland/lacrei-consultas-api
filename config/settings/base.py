@@ -6,7 +6,14 @@ from pathlib import Path
 from corsheaders.defaults import default_headers
 from django.core.exceptions import ImproperlyConfigured
 
-from config.env import env_int, env_origins, env_positive_int, env_rate, env_str
+from config.env import (
+    env_database_url,
+    env_int,
+    env_origins,
+    env_positive_int,
+    env_rate,
+    env_str,
+)
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
@@ -17,7 +24,10 @@ if APP_ENV not in APP_ENV_CHOICES:
         "APP_ENV inválido. Valores aceitos: " + ", ".join(APP_ENV_CHOICES) + "."
     )
 
-APP_VERSION = env_str("APP_VERSION", "") or "dev"
+# Commit exibido no health (research.md R8 da spec 005): a CI define APP_VERSION no build da
+# imagem; o Render constrói a imagem sem ela (ARG vazio) e informa o commit em RENDER_GIT_COMMIT.
+# Vazio conta como ausente; sem nenhuma das duas, "dev".
+APP_VERSION = env_str("APP_VERSION", "") or env_str("RENDER_GIT_COMMIT", "") or "dev"
 
 DB_WAIT_TIMEOUT = env_int("DB_WAIT_TIMEOUT", 60)
 if DB_WAIT_TIMEOUT <= 0:
@@ -36,6 +46,7 @@ INSTALLED_APPS = [
     "apps.core",
     "apps.profissionais",
     "apps.consultas",
+    "drf_spectacular",
 ]
 
 MIDDLEWARE = [
@@ -50,6 +61,17 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 CSRF_FAILURE_VIEW = "apps.core.exceptions.csrf_failure"
+
+# Só a página da Swagger UI (/api/v1/docs/) usa template (research.md R11 da spec 005); o resto
+# da API responde JSON.
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [],
+        "APP_DIRS": True,
+        "OPTIONS": {},
+    }
+]
 
 ROOT_URLCONF = "config.urls"
 WSGI_APPLICATION = "config.wsgi.application"
@@ -67,9 +89,16 @@ DATABASES = {
         "OPTIONS": {"connect_timeout": 3},
     }
 }
+# DATABASE_URL, se definida, prevalece sobre as POSTGRES_* (research.md R5 da spec 005): é a forma
+# do Neon em produção e serve para apontar um terminal local para outro banco. ENGINE e
+# CONN_MAX_AGE = 0 continuam; o connect_timeout de 3 s vem do próprio leitor.
+_BANCO_DA_URL = env_database_url()
+if _BANCO_DA_URL is not None:
+    DATABASES["default"].update(_BANCO_DA_URL)
 
-# Contagem dos limites de requisição em memória, por processo (ADR 0013). Com 2 workers o limite
-# efetivo pode chegar ao dobro, e reiniciar zera a contagem; cache compartilhado fica para a 005.
+# Contagem dos limites de requisição em memória, por processo (ADR 0013), em desenvolvimento. Com
+# 2 workers o limite efetivo pode chegar ao dobro, e reiniciar zera a contagem; produção usa cache
+# em banco (production.py). Os testes desligam o cache (test.py).
 CACHES = {
     "default": {
         "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
@@ -85,6 +114,7 @@ REST_FRAMEWORK = {
         "rest_framework_simplejwt.authentication.JWTAuthentication",
     ],
     "EXCEPTION_HANDLER": "apps.core.exceptions.api_exception_handler",
+    "DEFAULT_SCHEMA_CLASS": "apps.core.schema.AutoSchemaLacrei",
     # Limites (ADR 0013): anônimo por IP, autenticado por conta; o pedido de token usa o escopo
     # auth_token na própria view. Taxas validadas aqui, senão o DRF só falharia com 500.
     "DEFAULT_THROTTLE_CLASSES": [
@@ -120,6 +150,46 @@ CORS_ALLOWED_ORIGINS = env_origins()
 CORS_ALLOW_CREDENTIALS = False
 CORS_ALLOW_HEADERS = (*default_headers, "x-request-id")
 CORS_EXPOSE_HEADERS = ["X-Request-ID"]
+
+# Schema OpenAPI e Swagger UI (research.md R10 e R11 da spec 005). As duas rotas são públicas
+# (exceção "documentação da API" da P3) e ignoram o token do cabeçalho, como o health.
+SPECTACULAR_SETTINGS = {
+    "TITLE": "API de Consultas · Lacrei Saúde",
+    "DESCRIPTION": (
+        "API para gerenciar pessoas profissionais de saúde e as consultas marcadas com elas.\n\n"
+        "**Autenticação**: obtenha um token em `POST /api/v1/auth/token/` e envie o token de "
+        "acesso no cabeçalho `Authorization: Bearer <token de acesso>`. O token de acesso vale "
+        "15 min; renove em `POST /api/v1/auth/token/refresh/`. Só o health, as rotas de token e "
+        "esta documentação dispensam token.\n\n"
+        "**Erros**: toda resposta de erro usa o envelope "
+        '`{"error": {"code", "message", "details", "request_id"}}`. O `request_id` também volta '
+        "no cabeçalho `X-Request-ID` e liga a resposta ao log. A única exceção é o 503 do health, "
+        "que responde com o próprio corpo de saúde.\n\n"
+        "**Métodos não aceitos**: um método que a rota não aceita (por exemplo, `DELETE` numa "
+        "lista) responde 405 `method_not_allowed` no mesmo envelope. Esse 405 não é repetido em "
+        "cada operação.\n\n"
+        "**Limites de requisição**: 5 pedidos de token por minuto por IP, 60 pedidos por hora "
+        "por IP sem token e 1000 pedidos por hora por conta. Acima do limite, a resposta é 429 "
+        "`throttled` no envelope, com o cabeçalho `Retry-After`.\n\n"
+        "**Paginação**: as listas devolvem `count`, `next`, `previous` e `results`, com 20 itens "
+        "por página; `page_size` escolhe até 100. Página inexistente responde 404."
+    ),
+    # Versão das rotas, não do código; o commit publicado aparece no `version` do health.
+    "VERSION": "v1",
+    "SERVE_INCLUDE_SCHEMA": False,
+    "SERVE_PERMISSIONS": ["rest_framework.permissions.AllowAny"],
+    "SERVE_AUTHENTICATION": [],
+    "COMPONENT_SPLIT_REQUEST": True,
+    # `status` e `database` do health têm os mesmos valores; um nome só para o enum.
+    "ENUM_NAME_OVERRIDES": {"EstadoDaSaudeEnum": ["ok", "unavailable"]},
+    # Swagger UI do CDN com versão fixa (R11); o sidecar exigiria servir estáticos (M-022).
+    "SWAGGER_UI_DIST": "https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.33.1",
+    "SWAGGER_UI_FAVICON_HREF": (
+        "https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.33.1/favicon-32x32.png"
+    ),
+    # O token colado na página não fica no localStorage do navegador.
+    "SWAGGER_UI_SETTINGS": {"persistAuthorization": False},
+}
 
 LANGUAGE_CODE = "pt-br"
 TIME_ZONE = "America/Sao_Paulo"

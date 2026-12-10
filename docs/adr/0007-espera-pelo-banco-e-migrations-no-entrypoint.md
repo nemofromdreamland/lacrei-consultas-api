@@ -38,3 +38,5 @@ porque cada tentativa pode levar até 3 s (`connect_timeout`). `docker/entrypoin
 ## Quando revisitar
 Na spec 005, ao configurar o deploy: mover `migrate` para um passo de release único se houver
 mais de uma instância.
+
+**Nota de encerramento (2026-12-10, spec 005):** o `migrate` saiu da subida da imagem de produção; o entrypoint só migra com `RUN_MIGRATIONS_ON_START=true` (o compose liga), e em produção as migrations rodam uma vez por deploy no job `deploy` da CI, antes do gancho do Render. Ver ADR 0026.

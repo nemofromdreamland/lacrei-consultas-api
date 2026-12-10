@@ -10,6 +10,7 @@ IP (escopo auth_token, ADR 0013); a renovação fica com o limite anônimo globa
 from typing import Any
 
 from django.core.exceptions import ObjectDoesNotExist
+from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework.exceptions import AuthenticationFailed
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework_simplejwt.serializers import (
@@ -20,6 +21,12 @@ from rest_framework_simplejwt.serializers import (
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from apps.core.fields import SanitizedCharField
+from apps.core.schema import (
+    TokenObtidoSerializer,
+    TokenRenovadoSerializer,
+    exemplo_de_erro,
+    resposta_de_erro,
+)
 
 TAMANHO_MAXIMO_DO_USUARIO = 150
 TAMANHO_MAXIMO_DA_SENHA = 128
@@ -48,6 +55,34 @@ class RenovarTokenSerializer(TokenRefreshSerializer):
             raise AuthenticationFailed() from None
 
 
+LIMITE_EXCEDIDO = resposta_de_erro(
+    "Limite de requisições excedido (`throttled`); ver o cabeçalho Retry-After.",
+    [exemplo_de_erro("Limite excedido", "throttled", None, 429)],
+)
+
+
+# O suporte do drf-spectacular ao simplejwt só reconhece as classes do próprio simplejwt, não as
+# herdadas daqui; por isso o pedido e a resposta 200 são declarados.
+@extend_schema_view(
+    post=extend_schema(
+        summary="Obter token",
+        description=(
+            "Troca usuário e senha por um token de acesso (15 min) e um de renovação (1 dia). "
+            "Limite de 5 pedidos por minuto por IP, contando também as senhas erradas."
+        ),
+        auth=[],
+        request=ObterTokenSerializer,
+        responses={
+            200: TokenObtidoSerializer,
+            401: resposta_de_erro(
+                "Usuário inexistente, senha errada ou conta inativa, com a mesma mensagem "
+                "nos três casos (`authentication_failed`).",
+                [exemplo_de_erro("Credenciais recusadas", "authentication_failed", None, 401)],
+            ),
+            429: LIMITE_EXCEDIDO,
+        },
+    )
+)
 class ObterTokenView(TokenObtainPairView):
     """POST /api/v1/auth/token/: troca usuário e senha por um par de tokens.
 
@@ -60,6 +95,26 @@ class ObterTokenView(TokenObtainPairView):
     throttle_scope = "auth_token"
 
 
+@extend_schema_view(
+    post=extend_schema(
+        summary="Renovar token de acesso",
+        description="Troca o token de renovação por um novo token de acesso.",
+        auth=[],
+        request=RenovarTokenSerializer,
+        responses={
+            200: TokenRenovadoSerializer,
+            401: resposta_de_erro(
+                "Token de renovação expirado, adulterado ou de acesso (`token_not_valid`); "
+                "conta inativa ou apagada depois da emissão (`authentication_failed`).",
+                [
+                    exemplo_de_erro("Token inválido", "token_not_valid", None, 401),
+                    exemplo_de_erro("Conta inativa", "authentication_failed", None, 401),
+                ],
+            ),
+            429: LIMITE_EXCEDIDO,
+        },
+    )
+)
 class RenovarTokenView(TokenRefreshView):
     """POST /api/v1/auth/token/refresh/: troca o token de renovação por um novo de acesso."""
 

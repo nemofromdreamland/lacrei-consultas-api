@@ -33,6 +33,13 @@ Cada decisão tem um arquivo próprio em `docs/adr/`. Esta tabela é o índice.
 | [0023](adr/0023-busca-por-profissional-como-filtro-da-lista.md) | Busca por profissional como filtro `?profissional=<id>` da lista, com período, situação e histórico de cadastros inativos | Sem rota aninhada; identificador inexistente dá lista vazia, não 404; `COUNT(*)` por página | 004 | aceita |
 | [0024](adr/0024-janela-do-inicio-conferida-so-quando-o-inicio-muda.md) | Janela do início conferida na atualização só quando o início ou a pessoa profissional muda (`PUT` e `PATCH` iguais) | Consulta a menos de 1 min do início pode mudar de nome ou de duração sem conferir a janela | 004 | aceita |
 | [0025](adr/0025-parametro-de-lista-repetido-recusado-e-so-com-espacos-ignorado.md) | Parâmetro de lista repetido recusado (400) e só com espaços ignorado, nas listas de profissionais e de consultas | Sem busca "A ou B" pela repetição; `page` e `page_size` repetidos usam o último valor | 004 | aceita |
+| [0026](adr/0026-deploy-pela-ci-com-gancho-do-render-no-commit-exato.md) | Deploy pela CI só na `main`: migrations, tabela de cache e conferência da collation antes do gancho do Render com `ref=<sha>`, e espera pelo health por até 12 min | Falha de build só aparece como tempo esgotado; conexão do banco também no GitHub; migrations compatíveis com a versão anterior | 005 | aceita |
+| [0027](adr/0027-conexao-por-database-url-com-leitor-proprio-e-tls-obrigatorio.md) | Conexão por `DATABASE_URL` com leitor próprio, `sslmode` mínimo `require` em produção e conexão direta, sem pooler | Cerca de 25 linhas próprias em vez do `dj-database-url`; `require` não confere o certificado; sem pooler (M-024) | 005 | aceita |
+| [0028](adr/0028-limites-com-cache-em-banco-e-num-proxies-medido.md) | Limites de requisição contados em cache no banco (`DatabaseCache`, 10 000 entradas) e `THROTTLE_NUM_PROXIES` medido | Pedidos simultâneos do mesmo cliente podem passar alguns a mais (M-023); um `COUNT` por gravação; IP guardado na tabela | 005 | aceita |
+| [0029](adr/0029-health-isento-do-https-no-render-e-503-medido.md) | Exceção do health no redirecionamento HTTPS mantida (o Render conta 3xx como saudável) e 503 medido com o Neon | Health por HTTP interno; com o banco fora por mais de 15 s o cliente vê a página do Render (M-025) | 005 | aceita |
+| [0030](adr/0030-versao-do-health-pelo-render-git-commit.md) | `version` do health lida na execução: `APP_VERSION`, senão `RENDER_GIT_COMMIT`, senão `dev` | Imagem construída fora da CI e do Render mostra `dev`; depende de variável da plataforma | 005 | aceita |
+| [0031](adr/0031-schema-openapi-com-drf-spectacular-e-autoschema-propria.md) | Schema OpenAPI com drf-spectacular, envelope de erro por `AutoSchemaLacrei` e teste de cobertura de rotas | Dependência nova com DRF 3.18 fora da lista oficial; exemplos à mão podem envelhecer; 405 só na descrição geral | 005 | aceita |
+| [0032](adr/0032-swagger-ui-publica-de-cdn-com-versao-fixa.md) | Swagger UI pública, do jsDelivr com versão fixa (5.33.1), e só o 200 da página em HTML (interpretação da P4) | Script de terceiro na nossa origem (M-022); token colado de novo a cada recarga | 005 | aceita |
 
 <!-- uma linha por ADR, na ordem de criação; ex.:
 | [0001](adr/0001-autenticacao-jwt.md) | Autenticação com JWT (simplejwt) | Sem revogação de token nesta versão | 002 | aceita |
@@ -348,6 +355,75 @@ exata do Python.
   fazer algo precisa valer em cada caso que a dispara.
 - **Origem:** Claude Code (código da 004), encontrado pelo Claude Code na revisão do PR
 
+### E-021 — Teste de guarda das rotas públicas ficou vermelho ao publicar a documentação
+- **Data / spec:** 2026-12-10 · 005
+- **Sintoma:** depois do commit da T005 (rotas `api/v1/schema/` e `api/v1/docs/` em
+  `config/urls.py`), a suíte inteira tinha 1 falha: o teste da 002 que lista as rotas públicas
+  (`apps/core/tests/test_autenticacao.py`) não conhecia as duas rotas novas.
+- **Causa raiz:** o `tasks.md` não previu esse teste de guarda; a conferência da tarefa rodou a
+  suíte com a saída filtrada por `| grep` encadeado com `&&`, o que escondeu o código de saída.
+- **Correção:** `schema` e `docs` entraram em `ROTAS_PUBLICAS`, e o teste foi renomeado para
+  `test_so_as_rotas_previstas_na_p3_sao_publicas`, no mesmo commit de `config/urls.py` (amend
+  autorizado antes de publicar a branch: `7f5c93b`).
+- **Como evitar:** conferir a suíte pelo código de saída do próprio comando de teste, sem
+  encadear com `| grep` (registrado no handoff da 005). Ao abrir uma rota pública, procurar os
+  testes de guarda da P3.
+- **Origem:** Claude Code (tarefa da 005), encontrado pelo Claude Code
+
+### E-022 — `?version=` refletido no schema e 500 com quebra de linha
+- **Data / spec:** 2026-12-10 · 005
+- **Sintoma:** `GET /api/v1/schema/?version=<texto>` devolvia o texto no `info.version` do schema
+  e no cabeçalho `Content-Disposition`; com quebra de linha no valor (`%0D%0A`), a rota respondia
+  **500**. A página `/api/v1/docs/` também lia `?lang=` e `?version=`.
+- **Causa raiz:** as views do drf-spectacular leem `lang` e `version` direto da query string, sem
+  serializer (contra a P3), e o valor ia para um cabeçalho HTTP.
+- **Correção:** `SemParametrosLangEVersionMixin` (`apps/core/views.py`) descarta os dois
+  parâmetros nas duas rotas antes de o drf-spectacular lê-los (`26beb13`). Previsto como risco
+  no plan (achado C1 do analyze) e confirmado na T006.
+- **Como evitar:** testes em `apps/core/tests/test_documentacao.py` com `<script>` e CRLF nos dois
+  parâmetros. Toda view de pacote externo exposta na API passa por teste de parâmetros forjados.
+- **Origem:** dependência (drf-spectacular), encontrado pelo Claude Code
+
+### E-023 — `conferir_banco` acusava collation ausente quando a falha era de conexão
+- **Data / spec:** 2026-12-10 · 005
+- **Sintoma:** no quickstart A6, com a senha errada na `DATABASE_URL`, o comando dizia "A
+  collation pt-BR-x-icu não existe no banco", o que mandaria quem lê o log do job `deploy`
+  investigar a collation em vez da credencial.
+- **Causa raiz:** o comando capturava qualquer `DatabaseError`, como o texto da T025 descrevia;
+  a falha de autenticação (`OperationalError`) também é `DatabaseError`.
+- **Correção:** só `ProgrammingError` (collation inexistente) vira essa mensagem;
+  `OperationalError` sai com o próprio erro e código 1, sem a senha (`f3bba02`).
+- **Como evitar:** `test_falha_de_conexao_nao_e_acusada_como_collation_ausente`. Capturar a
+  exceção mais estreita que corresponde à causa que a mensagem afirma.
+- **Origem:** Claude Code (texto da T025 e implementação), encontrado pelo Claude Code no quickstart
+
+### E-024 — `conferir_banco` acusava collation ausente para qualquer erro de programação
+- **Data / spec:** 2026-12-10 · 005
+- **Sintoma:** depois do E-023, o comando ainda transformava todo `ProgrammingError` em "A
+  collation pt-BR-x-icu não existe no banco". Permissão negada na tabela de profissionais
+  (SQLSTATE `42501`) ou tabela ausente (`42P01`) também chegam como `ProgrammingError`, e o log do
+  job `deploy` mandaria investigar a ICU em vez da permissão ou da migration.
+- **Causa raiz:** a correção do E-023 estreitou a exceção pela classe, mas a classe ainda reúne
+  causas diferentes; a única que corresponde à mensagem é o objeto inexistente (`42704`).
+- **Correção:** só `ProgrammingError` com `__cause__.sqlstate == "42704"` vira a mensagem da
+  collation; os demais sobem como vieram. Achado na revisão do PR #6.
+- **Como evitar:** `test_outro_erro_de_programacao_nao_e_acusado_como_collation_ausente`. Quando
+  a mensagem afirma uma causa, conferir o código do erro, não só a classe.
+- **Origem:** Claude Code (correção do E-023), encontrado pelo `/code-review` na revisão do PR #6
+
+### E-025 — AGENTS.md apontava para um `deploy.yml` que não existe
+- **Data / spec:** 2026-12-10 · 005
+- **Sintoma:** a seção Estrutura do `AGENTS.md` listava `.github/workflows/` com `ci.yml` e
+  `deploy.yml`; a spec 005 pôs o deploy como job `deploy` dentro do `ci.yml`, e nenhum
+  `deploy.yml` foi criado. O próximo agente procuraria o deploy num arquivo inexistente.
+- **Causa raiz:** a linha vinha da estrutura-alvo escrita antes da spec 005; a T043 conferiu
+  apps, comandos e `docs/`, mas não a linha dos workflows.
+- **Correção:** a linha passou a descrever o `ci.yml` com os quatro jobs. Achado na revisão do
+  PR #6. Só documentação, sem teste.
+- **Como evitar:** ao conferir o `AGENTS.md` no fim de uma spec, comparar cada arquivo citado na
+  Estrutura com a árvore (`git ls-files`).
+- **Origem:** Claude Code (T043), encontrado pelo `/code-review` na revisão do PR #6
+
 ### Desvios do `tasks.md` na spec 002
 1. **Contrato `texto.md`:** citava "Este campo não pode ser em branco." como a mensagem do DRF
    para campo vazio, mas a tradução pt-BR do DRF 3.18 é "Este campo pode não estar em branco."
@@ -409,6 +485,53 @@ exata do Python.
    (visto na resposta da API no quickstart). Os testes conferem o campo em `details`, não o texto;
    a citação foi corrigida no contrato.
 
+### Desvios do `tasks.md` na spec 005
+1. **Fase 6, opção (b)**: a pessoa responsável escolheu fazer o primeiro deploy **depois do
+   merge**, pelo job `deploy` da `main`. T033 (Neon: PostgreSQL 17.12, `pt-BR-x-icu` presente,
+   região `aws-us-east-1`) e T034 (Render com Auto-Deploy Off e Health Check Path
+   `/api/v1/health/`; ambiente `producao` no GitHub) foram feitas antes do PR. T035 a T037
+   (primeiro deploy, medições e valores nos documentos) ficam para depois do merge, e os valores
+   que só existem em produção estão marcados "a medir no primeiro deploy pela main" no README, no
+   `docs/ROLLBACK.md` e nos ADRs 0026 a 0029.
+2. **Deploy automático do Render ao criar o serviço**: mesmo com Auto-Deploy Off, o Render fez um
+   primeiro deploy sozinho, com a `main` de então (código da 004). Ele falhou como esperado: o
+   `production.py` da 004 exige as `POSTGRES_*`, que não existem no Render, e parou antes do
+   `wait_for_db` e do `migrate` do entrypoint antigo; nenhuma conexão com o Neon, nenhuma tabela
+   criada. O serviço fica "Deploy failed" até o primeiro deploy pela `main`. Não acrescentar
+   `POSTGRES_*` no Render nem usar "Manual Deploy" antes do merge (o entrypoint da 004 migraria
+   a partir da imagem, contra o FR-006).
+3. **T025 corrigida depois (E-023)**: `conferir_banco` captura só `ProgrammingError`, não
+   `DatabaseError` como a tarefa descrevia; a falha de conexão sai com o próprio erro.
+4. **T005**: o teste de guarda da 002 (`ROTAS_PUBLICAS` em `test_autenticacao.py`) ganhou `schema`
+   e `docs` e foi renomeado para `test_so_as_rotas_previstas_na_p3_sao_publicas`, no mesmo commit
+   de `config/urls.py` (E-021; segunda exceção autorizada à separação de arquivos compartilhados,
+   além da T015).
+5. **T006**: `SemParametrosLangEVersionMixin` nas duas views de documentação (E-022). O plan
+   previa o lugar para isso se o teste mostrasse reflexo; o teste mostrou.
+6. **T007**: `details` do `ErroEnvelope` é `DictField(allow_null=True)` (o contrato diz "objeto ou
+   null"), não o `JSONField` da tarefa. O suporte ao simplejwt do drf-spectacular não reconhece
+   subclasses, então as rotas de token declaram pedido e 200 com `TokenObtidoSerializer` e
+   `TokenRenovadoSerializer` (`apps/core/schema.py`).
+7. **Antes da T011** (`cf4e698`): `ENUM_NAME_OVERRIDES = {"EstadoDaSaudeEnum": ["ok",
+   "unavailable"]}`, porque `status` e `database` do health geravam aviso de nome duplicado.
+   Respostas de erro escritas à mão (409, 400 de filtro) declaram também a de sucesso, porque
+   `responses` em dicionário substitui todas as respostas da ação.
+8. **T013**: `env_database_url` também decodifica o nome do banco e aceita usuário ausente;
+   porta não numérica ou fora da faixa vira a mensagem do contrato com `from None`, para a
+   mensagem original (que pode ter partes da URL) não ir junto.
+9. **T028**: passo "Host de produção" que deriva `DJANGO_ALLOWED_HOSTS` de `vars.PRODUCAO_URL` e
+   falha sem ela; a `DATABASE_URL` entra só nos três passos de Django, não no job inteiro; a
+   fumaça exige HTTP 200 além de `version` e `environment` (o 503 do health tem o mesmo corpo);
+   cache do Poetry com chave própria (`poetry-main-...`), porque o job instala só as dependências
+   de execução.
+10. **T029**: os nomes das telas do Render e do Neon no `docs/ROLLBACK.md` ("Events", "Settings →
+    Deploy Hook", "Restore") vêm da documentação pública; a research R12 fala em "página
+    Deploys". Conferir no ensaio (T036) e corrigir o texto se a tela tiver outro nome.
+
+Achados do analyze que entraram no plan e na spec antes do implement (não são desvio): as views
+próprias de documentação com erros no envelope (armadilha 6, I1) e o ajuste dos testes da lista de
+variáveis de produção na T015 (I2, FR-034).
+
 ## Melhorias propostas
 
 | ID | Melhoria | Motivo | Esforço (P/M/G) | Prioridade |
@@ -416,24 +539,32 @@ exata do Python.
 | M-001 | Revogação de refresh token (blacklist) | Logout real e resposta a vazamento | P | Alta |
 | M-002 | Duração de consulta com bloqueio de sobreposição | Hoje só o mesmo horário exato é bloqueado | M | **Resolvida na 004**: duração de 15 a 240 min (padrão 50), intervalos `[inicio, fim)` da mesma pessoa profissional não se cruzam (409), garantido por trava na linha da pessoa profissional (ADRs 0020 e 0021) |
 | M-003 | `statement_timeout` por conexão no health | Um banco que aceita a conexão mas não responde não é limitado pelo `connect_timeout` de 3 s e pode prender o health até o `--timeout 30` do gunicorn (risco aceito no ADR 0006) | P | Média |
-| M-004 | Schema OpenAPI cobrindo o health e as respostas de erro da 001 | Pendência da spec 005 (constituição P7, seção Vigência); até lá o contrato vive em `specs/001-fundacao/contracts/` | P | Alta (na 005) |
-| M-005 | Tirar as migrations do entrypoint do contêiner | Com mais de uma instância subindo junto, duas podem migrar ao mesmo tempo; pendência da 005 (ADR 0007) | P | Alta (na 005) |
+| M-004 | Schema OpenAPI cobrindo o health e as respostas de erro da 001 | Pendência da spec 005 (constituição P7, seção Vigência); até lá o contrato vive em `specs/001-fundacao/contracts/` | P | **Resolvida na 005**: schema gerado pelo drf-spectacular com o health (200 e 503 com o corpo de saúde) e o envelope de erro em cada operação pela `AutoSchemaLacrei` (ADR 0031) |
+| M-005 | Tirar as migrations do entrypoint do contêiner | Com mais de uma instância subindo junto, duas podem migrar ao mesmo tempo; pendência da 005 (ADR 0007) | P | **Resolvida na 005**: o entrypoint só migra com `RUN_MIGRATIONS_ON_START=true` (o compose liga); em produção, o job `deploy` da CI migra uma vez por deploy, antes do gancho do Render (ADR 0026) |
 | M-006 | Log de erro inesperado sem a mensagem da exceção | O traceback em `api.errors` (e em `django.request`) inclui a mensagem da exceção, que pode trazer valores de linhas do banco (ex.: `IntegrityError` com e-mail). Na 001 não há dado pessoal, mas a regra de logs sem dados pessoais precisa cobrir isso; pendência da 002 (logs) | P | **Resolvida na 002**: `JsonFormatter` (T005) registra só tipo, pilha e causas, sem a mensagem (ADR 0014) |
-| M-007 | Cache compartilhado para os limites de requisição e `THROTTLE_NUM_PROXIES` da plataforma | Com contagem em memória, o limite efetivo é multiplicado pelo número de workers e instâncias e zera ao reiniciar; atrás do proxy, `0` contaria todos como o IP do proxy (ADR 0013) | P | Alta (na 005) |
-| M-008 | Retirar a exceção do health no redirecionamento para HTTPS | O health responde por HTTP puro em produção só porque ainda não se conhece a plataforma; confirmar as verificações internas e retirar (ADR 0015) | P | Média (na 005) |
-| M-009 | Schema OpenAPI das rotas de token e das respostas 401 e 429 | Constituição P7, seção Vigência: vale a partir da 005; até lá o contrato vive em `specs/002-seguranca-auth-logs/contracts/` | P | Alta (na 005) |
-| M-010 | Confirmar a collation ICU `pt-BR-x-icu` no PostgreSQL de produção (Neon) | A lista de profissionais ordena com `Collate(..., "pt-BR-x-icu")`; sem ICU a consulta falha (ADR 0019) | P | Alta (na 005) |
-| M-011 | Schema OpenAPI das rotas de profissionais e do 409 `conflict` | Constituição P7, seção Vigência: vale a partir da 005, junto de M-004 e M-009; até lá o contrato vive em `specs/003-profissionais/contracts/` | P | Alta (na 005) |
+| M-007 | Cache compartilhado para os limites de requisição e `THROTTLE_NUM_PROXIES` da plataforma | Com contagem em memória, o limite efetivo é multiplicado pelo número de workers e instâncias e zera ao reiniciar; atrás do proxy, `0` contaria todos como o IP do proxy (ADR 0013) | P | **Resolvida na 005**: contagem em cache no banco (`DatabaseCache`, tabela `cache_limites`) em produção e `THROTTLE_NUM_PROXIES` medido no Render, a medir no primeiro deploy pela main (ADR 0028) |
+| M-008 | Retirar a exceção do health no redirecionamento para HTTPS | O health responde por HTTP puro em produção só porque ainda não se conhece a plataforma; confirmar as verificações internas e retirar (ADR 0015) | P | **Resolvida na 005**, decidido **manter** a exceção: a verificação de saúde do Render conta 3xx como saudável, e sem a exceção uma versão sem banco entraria no tráfego (ADR 0029) |
+| M-009 | Schema OpenAPI das rotas de token e das respostas 401 e 429 | Constituição P7, seção Vigência: vale a partir da 005; até lá o contrato vive em `specs/002-seguranca-auth-logs/contracts/` | P | **Resolvida na 005**: rotas de token sem segurança, com 400, 401, 415 e 429 no envelope (ADR 0031) |
+| M-010 | Confirmar a collation ICU `pt-BR-x-icu` no PostgreSQL de produção (Neon) | A lista de profissionais ordena com `Collate(..., "pt-BR-x-icu")`; sem ICU a consulta falha (ADR 0019) | P | **Resolvida na 005**: `pt-BR-x-icu` presente no Neon (PostgreSQL 17.12), conferida também a cada deploy pelo comando `conferir_banco` (ADR 0026) |
+| M-011 | Schema OpenAPI das rotas de profissionais e do 409 `conflict` | Constituição P7, seção Vigência: vale a partir da 005, junto de M-004 e M-009; até lá o contrato vive em `specs/003-profissionais/contracts/` | P | **Resolvida na 005**: rotas de profissionais com filtros, 400 de parâmetro repetido e os motivos do 409 (ADR 0031) |
 | M-012 | Política de retenção dos cadastros inativos de profissionais | A exclusão lógica guarda nome social, endereço e contato de quem saiu sem prazo (P5, LGPD); por exemplo, anonimizar contato e endereço depois de N anos sem consulta (ADR 0018) | M | Média |
 | M-013 | Busca e filtro de cidade sem diferença de acentos | Hoje `Sao Paulo` não encontra `São Paulo`; exigiria a extensão `unaccent` ou uma collation não determinística (ADR 0019); só se for pedido | P | Baixa |
 | M-014 | Restrição de exclusão no banco contra sobreposição de consultas | Segunda garantia, além da trava do serviço: `ExclusionConstraint` com `tstzrange(inicio, fim)` e a extensão `btree_gist`, só para consultas agendadas; pegaria uma gravação feita fora do serviço (shell, migration de dados). Exige `django.contrib.postgres` e habilitar a extensão por migration (ADR 0021) | M | Média |
 | M-015 | Política de retenção dos dados de consultas antigas | A consulta guarda o nome social da pessoa atendida sem prazo (P5, LGPD); por exemplo, anonimizar o nome depois de N anos, junto da M-012 (ADR 0020) | M | Média |
-| M-016 | Schema OpenAPI das rotas de consultas e dos motivos do 409 | Constituição P7, seção Vigência: vale a partir da 005, junto de M-004, M-009 e M-011; até lá o contrato vive em `specs/004-consultas/contracts/` | P | Alta (na 005) |
+| M-016 | Schema OpenAPI das rotas de consultas e dos motivos do 409 | Constituição P7, seção Vigência: vale a partir da 005, junto de M-004, M-009 e M-011; até lá o contrato vive em `specs/004-consultas/contracts/` | P | **Resolvida na 005**: rotas de consultas com filtros, 400 de parâmetro repetido e os motivos do 409 por operação (ADR 0031) |
 | M-017 | Mensagem geral do 409 `conflict` mais genérica | "Os dados informados conflitam com um cadastro existente." soa estranha num `DELETE` de consulta cancelada ou de profissional com consulta, que não envia dados; o motivo certo já vai em `details`. Ex.: "A operação conflita com o estado atual do registro." (achado T1 do `/speckit-analyze` da 004) | P | Baixa |
 | M-018 | `PUT` com o mesmo `inicio` não conferir a janela | O `PUT` sempre envia `inicio`, então corrigir só o nome de uma consulta a menos de 1 min do início dá 400 pela janela; o `PATCH` só com o nome passa. Não corrigido na revisão do PR #5 porque o contrato (`contracts/consultas.md`) diz que a janela é conferida "quando `inicio` é enviado"; mudar para "quando `inicio` muda" altera o contrato | P | **Resolvida na 004** (revisão do PR #5): a janela só é conferida quando o início ou a pessoa profissional muda (ADR 0024, E-019) |
 | M-019 | Recusar parâmetro de lista repetido | `?situacao=agendada&situacao=cancelada` usa só o último valor e responde 200, sem aviso; vale para consultas e profissionais. Recusar com 400 seria comportamento novo, fora da spec e dos contratos; não corrigido na revisão do PR #5 | P | **Resolvida na 004** (revisão do PR #5): repetido responde 400 nas duas listas, pela função `validar_parametros_da_lista` de `apps/core/parametros.py` (ADR 0025) |
 | M-020 | Ignorar parâmetro de lista só com espaços | `?ordering=%20` (ou `situacao`, `profissional`) responde 400, enquanto `?ordering=` é ignorado; o contrato fala de parâmetro vazio, e espaço não é vazio. Harmonizar com a lista de profissionais na mesma mudança; não corrigido na revisão do PR #5 | P | **Resolvida na 004** (revisão do PR #5): vazio ou só com espaços é ignorado nas duas listas (ADR 0025) |
 | M-021 | Alinhar o AGENTS.md com os testes de serviço de momento fixo | O AGENTS.md pede datas relativas a `timezone.now()`, mas os testes de serviço da 004 usam `AGORA` fixo (10/03/2030), como decidido no `research.md` R3. Todas as chamadas recebem `AGORA`, então não há bomba-relógio. Não corrigido na revisão do PR #5: é decisão do plano; basta citar a exceção no AGENTS.md ou derivar `AGORA` de `timezone.now()` | P | **Resolvida na 004** (revisão do PR #5): `AGORA` passou a ser `timezone.now()` arredondado ao minuto, fixo durante a execução; o R3 continua valendo (o serviço recebe `agora`) |
+| M-022 | Swagger UI servida pela própria API, sem script de terceiro | Hoje a página carrega a Swagger UI do jsDelivr (versão fixa 5.33.1); um CDN ou pacote comprometido poderia ler o token colado na página. Servir pelo `drf-spectacular-sidecar` exige `staticfiles`, `collectstatic` na imagem e um servidor de estáticos (`whitenoise`) (ADR 0032) | M | Média |
+| M-023 | Limitador de requisições com contagem atômica | Os limites nativos do DRF leem, acrescentam e gravam sem trava: pedidos simultâneos do mesmo cliente podem passar alguns a mais. Um limitador próprio com `UPDATE ... SET n = n + 1` pelo ORM (`F()`) numa tabela própria tornaria a contagem exata também nesse caso (FR-007, ADR 0028) | M | Baixa |
+| M-024 | Pooler do Neon e `CONN_MAX_AGE` com mais instâncias ou workers | Hoje a conexão é direta e cada pedido abre uma (`CONN_MAX_AGE = 0`); com 1 instância e 2 workers são no máximo 2 conexões, contra 112 da menor compute do Neon. Com mais instâncias, o pooler exige `DISABLE_SERVER_SIDE_CURSORS` e uma URL direta separada para o `migrate` (ADR 0027) | M | Baixa |
+| M-025 | Separar "viva" de "pronta" no health | Com o banco fora por mais de 15 s, o Render tira a instância do tráfego, e depois de 60 s a reinicia, embora o processo esteja bem; o cliente vê a página de erro do Render, não o 503 da API. Uma rota de vida sem banco para a plataforma e o health atual para pessoas e monitores evitaria o reinício (ADR 0029) | M | Média |
+| M-026 | Conferências de entrada no início do job `deploy` | O job só confere `PRODUCAO_URL` antes de migrar. (1) Uma `PRODUCAO_URL` com barra no fim viraria `//api/v1/health/`, 404 com `APPEND_SLASH = False`, e a fumaça falharia por tempo esgotado com a produção saudável; (2) sem o segredo `RENDER_DEPLOY_HOOK_URL`, as migrations rodariam no Neon e só o gancho falharia. Tirar a barra final, exigir `https://` e conferir os dois segredos antes de qualquer escrita no banco. Não aplicado na revisão do PR #6: os valores reais foram conferidos na T034, a migration aplicada sem deploy é compatível com o código no ar (FR-006), e mexer no job antes do primeiro deploy real aumentaria o risco (ADR 0026) | P | Baixa |
+| M-027 | `DATABASE_URL` exportada no terminal não alcançar testes e migrations por engano | O procedimento da primeira conta (README, `docs/ROLLBACK.md`) exporta a conexão de produção no terminal; quem esquecer o `unset` e rodar `manage.py test` ou `migrate` de outra branch atinge o Neon de produção, porque `base.py` dá precedência à URL em todos os ambientes. Ex.: `test.py` recusar `DATABASE_URL`, ou exigir uma variável explícita para usá-la fora de produção. Não aplicado na revisão do PR #6: muda `config/settings/test.py`, que o plan da 005 não prevê, e o procedimento depende da URL valer em desenvolvimento (ADR 0027) | P | Média |
+| M-028 | Limites da descrição do schema lidos das settings | A descrição geral do schema (`SPECTACULAR_SETTINGS`) e o resumo da rota de token escrevem 5/min, 60/hora e 1000/hora fixos, mas as taxas vêm de `THROTTLE_RATE_*`; trocar a taxa no ambiente deixaria a documentação errada. Montar o texto a partir de `DEFAULT_THROTTLE_RATES`. Não aplicado na revisão do PR #6: as taxas de produção são as padrão (ADR 0031) | P | Baixa |
+| M-029 | `test_entrypoint.py` sem depender do PyYAML transitivo | O teste importa `yaml`, que só está instalado porque o `drf-spectacular` depende do PyYAML; se essa dependência mudar, o módulo de testes quebra. Conferir o compose por texto ou declarar o PyYAML no grupo de desenvolvimento (com confirmação). Não aplicado na revisão do PR #6 | P | Baixa |
 
 ## Dependências adicionadas
 
@@ -447,6 +578,7 @@ exata do Python.
 | `coverage` (dev) | `~7.18.0` | Cobertura com `fail_under = 70` (P2) | 001 |
 | `djangorestframework-simplejwt` | `~5.5.1` | Autenticação JWT pedida na spec: obter e renovar token, tokens sem estado com expiração, sem tabela nova (ADR 0010). Traz `pyjwt` como dependência transitiva | 002 |
 | `django-cors-headers` | `~4.9.0` | CORS com preflight, `Vary: Origin` e cabeçalhos de resposta testados, só para as origens listadas (ADR 0012) | 002 |
+| `drf-spectacular` | `~0.30.0` | Gera o schema OpenAPI 3 a partir do código (P7, seção Vigência), serve o schema e a Swagger UI, valida na CI com `--validate --fail-on-warn` e tem suporte próprio ao simplejwt (ADRs 0031 e 0032). Transitivas instaladas: `attrs` 26.1.0, `inflection` 0.6.1, `jsonschema` 4.26.0, `jsonschema-specifications` 2025.9.1, `pyyaml` 6.0.4, `referencing` 0.37.0, `rpds-py` 2026.9.1, `uritemplate` 4.2.0. A lista oficial do 0.30.0 vai até o DRF 3.17; com o 3.18.3, o schema saiu válido antes de qualquer ajuste, com as 7 rotas, 0 avisos e um único erro do gerador (serializer do health, resolvido no `@extend_schema` da `HealthView`) | 005 |
 
 A spec 003 não acrescentou dependência: filtros, ordem e paginação usam só Django e DRF.
 `django-filter` foi considerada e descartada (dependência nova para 4 filtros simples, e a ordem
@@ -455,6 +587,11 @@ inválida ainda precisaria de 400 próprio; R7 da spec 003 e ADR 0019).
 A spec 004 também não acrescentou dependência nem extensão do PostgreSQL: a sobreposição de
 consultas é garantida por `select_for_update` do ORM (ADR 0021); `django.contrib.postgres` com
 `btree_gist` ficou como melhoria (M-014).
+
+A spec 005 acrescentou só o `drf-spectacular`. Ficaram de fora, de propósito: o
+`drf-spectacular-sidecar` e o `whitenoise` (a Swagger UI vem do CDN com versão fixa, M-022), o
+`dj-database-url` (leitor próprio de `DATABASE_URL`, ADR 0027) e o Redis (contagem dos limites em
+cache no banco, ADR 0028).
 
 ## Emendas da constituição
 

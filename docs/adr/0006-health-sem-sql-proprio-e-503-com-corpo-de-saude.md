@@ -47,3 +47,5 @@ só `GET` e responde as quatro chaves `status`, `database`, `environment` e `ver
 ## Quando revisitar
 Na spec 005, ao ligar o banco gerenciado: medir o 503 com o host real e decidir sobre
 `statement_timeout`.
+
+**Nota de encerramento (2026-12-10, spec 005):** a medição do 503 com o Neon (5 chamadas com a senha trocada) e o número de endereços do host do Neon ficaram definidos no ADR 0029; valores a medir no primeiro deploy pela main. Se o host resolver para mais de um endereço, o pior caso calculado entra aqui. Ver ADR 0029.

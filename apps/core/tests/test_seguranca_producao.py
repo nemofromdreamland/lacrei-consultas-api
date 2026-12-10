@@ -11,10 +11,7 @@ PRODUCAO_COMPLETA = {
     "DJANGO_SECRET_KEY": "chave-de-teste",
     "DJANGO_ALLOWED_HOSTS": "api.exemplo",
     "APP_ENV": "production",
-    "POSTGRES_DB": "banco",
-    "POSTGRES_USER": "usuario",
-    "POSTGRES_PASSWORD": "senha-secreta-de-teste",
-    "POSTGRES_HOST": "host-do-banco",
+    "DATABASE_URL": "postgres://usuario:senha-secreta-de-teste@host-do-banco/banco?sslmode=require",
 }
 OPCOES_DE_HTTPS = (
     "SECURE_SSL_REDIRECT",

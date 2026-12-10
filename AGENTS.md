@@ -5,7 +5,10 @@ API RESTful (Django 5.2 + DRF) para gerenciar profissionais de saúde e consulta
 ## Stack e versões
 Definidas no `plan.md` da spec 001: Python 3.13 · Django 5.2 LTS · DRF 3.18 · psycopg 3 · gunicorn · PostgreSQL 17 (`postgres:17-alpine`) · imagem `python:3.13-slim` · Poetry 2.0 · Ruff (versão fixa) · coverage 7. A spec 002 (`plan.md`) acrescenta djangorestframework-simplejwt 5.5 (JWT) e django-cors-headers 4.9 (CORS). A spec 003 não acrescenta dependência (filtros e paginação nativos do DRF, sem django-filter) e ordena nomes com a collation ICU `pt-BR-x-icu` do PostgreSQL. A spec 004 também não acrescenta
 dependência nem extensão do PostgreSQL: a sobreposição de consultas é garantida por trava
-(`select_for_update`) na linha da pessoa profissional. O `manage.py` lê o `.env` local e usa `config.settings.test` automaticamente no subcomando `test`.
+(`select_for_update`) na linha da pessoa profissional. A spec 005 (`plan.md`) acrescenta
+drf-spectacular 0.30 (schema OpenAPI e Swagger UI de CDN com versão fixa), deploy no Render Free
+(imagem do `Dockerfile`, gancho chamado pela CI) com PostgreSQL 17 no Neon Free, `DATABASE_URL`
+lida por `config/env.py` e cache em banco (`createcachetable`) para os limites em produção. O `manage.py` lê o `.env` local e usa `config.settings.test` automaticamente no subcomando `test`.
 
 ## Fontes de verdade (nesta ordem)
 1. `.specify/memory/constitution.md` — princípios inegociáveis.
@@ -17,14 +20,15 @@ Se algo conflitar, pare e pergunte. Não resolva conflito por conta própria.
 - Instalar dependências: `poetry install`
 - Subir tudo com Docker: `cp .env.example .env && docker compose up --build`
 - Só o banco (para rodar local): `docker compose up -d db`
-- Migrations: `poetry run python manage.py makemigrations <app>` e `poetry run python manage.py migrate`
+- Migrations: `poetry run python manage.py makemigrations <app>` e `poetry run python manage.py migrate`. O `docker/entrypoint.sh` só migra na subida com `RUN_MIGRATIONS_ON_START=true` (o `docker-compose.yml` define; o Render não). Em produção, quem migra é o job `deploy` da CI, uma vez por deploy, antes do gancho do Render (ADR 0026).
+- Conferir o banco (collation `pt-BR-x-icu` da lista por nome; o job `deploy` roda antes do gancho): `poetry run python manage.py conferir_banco`
 - Servidor local: `poetry run python manage.py runserver`
 - Testes + cobertura: `poetry run coverage run manage.py test && poetry run coverage report`
 - Testes de uma app: `poetry run python manage.py test apps.consultas`
 - Lint: `poetry run ruff check .` · Formatação: `poetry run ruff format .`
 - Schema OpenAPI: `poetry run python manage.py spectacular --validate --fail-on-warn --file schema.yml`
-- Checagem de produção: `poetry run python manage.py check --deploy --fail-level WARNING` com as variáveis de produção definidas no ambiente (comando completo em `specs/002-seguranca-auth-logs/contracts/configuracao.md`; o `.env` local tem `APP_ENV=development`, que as settings de produção recusam). Sem `--fail-level WARNING`, alertas não mudam o código de saída.
-- Criar usuário da API: `docker compose exec web python manage.py createsuperuser`
+- Checagem de produção: `poetry run python manage.py check --deploy --fail-level WARNING` com as variáveis de produção definidas no ambiente (comando completo no README, seção "Checagem de produção", e no job `lint` do `ci.yml`: desde a spec 005, produção exige `DATABASE_URL` com `sslmode` no lugar das `POSTGRES_*`, e uma URL fictícia basta, porque a checagem não conecta ao banco; o `.env` local tem `APP_ENV=development`, que as settings de produção recusam). Sem `--fail-level WARNING`, alertas não mudam o código de saída.
+- Criar usuário da API: `docker compose exec web python manage.py createsuperuser` (local). Em produção, do computador da pessoa responsável, com a `DATABASE_URL` lida sem eco: README, seção "Primeira conta da API em produção".
 - Logs: `docker compose logs -f web`
 
 Antes de dizer que uma tarefa terminou, rode SEMPRE: ruff check, ruff format --check e os testes da app alterada.
@@ -33,13 +37,13 @@ Antes de dizer que uma tarefa terminou, rode SEMPRE: ruff check, ruff format --c
 Estrutura-alvo: as pastas abaixo são criadas ao longo das specs (ver `docs/ROADMAP.md`); a ausência de uma delas antes da spec correspondente não é erro.
 
 - `config/` — settings (`base`, `development`, `test`, `production`), urls, wsgi/asgi
-- `apps/core/` — health, exceptions (envelope de erro, `ConflictError` para 409), paginação (`paginacao.py`), parâmetros das listas (`parametros.py`: repetido → 400, vazio ignorado), middleware (request id, access log), autenticação JWT (`autenticacao.py`: views e serializers de token), sanitizers, fields, logging (formatter JSON), constants, schema helpers
+- `apps/core/` — health, exceptions (envelope de erro, `ConflictError` para 409), paginação (`paginacao.py`), parâmetros das listas (`parametros.py`: repetido → 400, vazio ignorado), middleware (request id, access log), autenticação JWT (`autenticacao.py`: views e serializers de token), sanitizers, fields, logging (formatter JSON), constants, schema OpenAPI (`schema.py`: `AutoSchemaLacrei`, envelope de erro, corpo de saúde e serializers só de documentação), views (`views.py`: health e as views de documentação `SchemaView` e `DocumentacaoView`, com erros no envelope JSON), comandos `wait_for_db` e `conferir_banco` (`management/commands/`)
 - `apps/profissionais/` — modelo, serializers, regras (`services.py`: unicidade e exclusão lógica, recusada com 409 se houver consulta agendada), viewset, filtros (`filtros.py`), testes
 - `apps/consultas/` — modelo (`Consulta`, situação `agendada`/`cancelada`), regras (`services.py`: janela de horário, sobreposição, remarcação, cancelamento lógico e a consulta que impede a exclusão de profissional, chamada por `apps/profissionais/services.py`), serializer, viewset, filtros e busca por profissional (`filtros.py`), testes
 - `apps/pagamentos/` — gateway Asaas (porta + mock + real), webhook, testes
 - `docker/`, `Dockerfile`, `docker-compose*.yml`, `.env.example`
-- `.github/workflows/` — `ci.yml`, `deploy.yml`
-- `docs/` — `adr/` (uma decisão por arquivo), `DECISOES_E_ERROS.md` (índice dos ADRs, erros e melhorias), `ROADMAP.md`, `ROLLBACK.md`, `ASAAS.md`, `ARQUITETURA.md`
+- `.github/workflows/` — `ci.yml`: jobs `lint`, `test` e `build` em todo push e PR, e o job `deploy` só em push na `main` (spec 005, ADR 0026; não há `deploy.yml`)
+- `docs/` — `adr/` (uma decisão por arquivo), `DECISOES_E_ERROS.md` (índice dos ADRs, erros e melhorias), `ROADMAP.md`, `ROLLBACK.md` (rollback de código, migration e banco; spec 005), `ASAAS.md`, `ARQUITETURA.md`
 - `specs/` e `.specify/` — artefatos do Spec Kit
 
 ## Convenções

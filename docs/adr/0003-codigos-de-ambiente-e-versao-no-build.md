@@ -32,3 +32,5 @@ fora da lista, a inicialização falha com a lista de valores aceitos. `producti
 ## Quando revisitar
 Se surgir um ambiente de preview por pull request, avaliar um quarto valor (`preview`) ou um
 `APP_ENV` livre com prefixo.
+
+**Nota de encerramento (2026-12-10, spec 005):** em produção, o Render constrói a imagem sem `APP_VERSION`; a versão passa a ser lida na execução, com `RENDER_GIT_COMMIT` quando a imagem não traz `APP_VERSION`. Ver ADR 0030.

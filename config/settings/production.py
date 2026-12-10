@@ -2,7 +2,7 @@
 
 from django.core.exceptions import ImproperlyConfigured
 
-from config.env import env_list, env_positive_int, env_str, require_env
+from config.env import env_database_url, env_list, env_positive_int, env_str, require_env
 
 from .base import *
 
@@ -11,10 +11,7 @@ require_env(
     "DJANGO_SECRET_KEY",
     "DJANGO_ALLOWED_HOSTS",
     "APP_ENV",
-    "POSTGRES_DB",
-    "POSTGRES_USER",
-    "POSTGRES_PASSWORD",
-    "POSTGRES_HOST",
+    "DATABASE_URL",
 )
 
 if APP_ENV not in ("staging", "production"):
@@ -26,10 +23,29 @@ DEBUG = False
 SECRET_KEY = env_str("DJANGO_SECRET_KEY")
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS")
 
+# Banco só pela DATABASE_URL, com TLS obrigatório (FR-004, research.md R5 da spec 005): sem
+# sslmode require, verify-ca ou verify-full, a inicialização falha sem repetir a URL.
+DATABASES["default"].update(env_database_url(exigir_tls=True))
+
+# Limites de requisição contados no PostgreSQL (FR-007, M-007, research.md R6 da spec 005): a
+# contagem vale para todos os processos e sobrevive ao deploy. A tabela é criada pelo
+# `createcachetable` do job de deploy, não por migration. Os limites do DRF não são atômicos:
+# pedidos simultâneos do mesmo cliente podem passar alguns a mais (M-023). MAX_ENTRIES acima do
+# padrão de 300, que apagaria contagens em andamento com mais de 300 IPs e contas numa janela.
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.db.DatabaseCache",
+        "LOCATION": "cache_limites",
+        "OPTIONS": {"MAX_ENTRIES": 10000, "CULL_FREQUENCY": 3},
+    }
+}
+
 # Endurecimento (ADR 0015); `check --deploy --fail-level WARNING` sem alertas e nada silenciado.
 
-# HTTPS obrigatório: HTTP recebe 301 para https:// no mesmo caminho, exceto o health, que o
-# monitoramento da plataforma pode chamar por HTTP interno.
+# HTTPS obrigatório: HTTP recebe 301 para https:// no mesmo caminho, exceto o health (M-008,
+# research.md R7 da spec 005). A verificação de saúde do Render conta 3xx como saudável: sem a
+# exceção, uma versão sem banco responderia 301 em vez de 503 e entraria no tráfego. O público não
+# alcança HTTP puro, porque a borda do Render já redireciona HTTP para HTTPS. Não retirar.
 SECURE_SSL_REDIRECT = True
 SECURE_REDIRECT_EXEMPT = [r"^api/v1/health/$"]
 

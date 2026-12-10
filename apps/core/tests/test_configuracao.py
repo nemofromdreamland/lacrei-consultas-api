@@ -1,16 +1,23 @@
 """Leitura de ambiente, variáveis obrigatórias e settings por ambiente (FR-005, FR-006, FR-010)."""
 
 import os
+import sys
 import tempfile
 from pathlib import Path
 from unittest import mock
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.core.cache import caches
+from django.core.cache.backends.db import DatabaseCache
 from django.core.exceptions import ImproperlyConfigured
+from django.core.management import call_command
 from django.db import connection
+from django.test import override_settings
 from rest_framework.test import APITestCase
+from rest_framework.throttling import SimpleRateThrottle
 
-from apps.core.tests.utils import importar_settings
+from apps.core.tests.utils import EnvelopeAssertionsMixin, importar_settings
 from config.env import (
     env_bool,
     env_int,
@@ -27,10 +34,7 @@ PRODUCAO_COMPLETA = {
     "DJANGO_SECRET_KEY": "chave-de-teste",
     "DJANGO_ALLOWED_HOSTS": "api.exemplo",
     "APP_ENV": "production",
-    "POSTGRES_DB": "banco",
-    "POSTGRES_USER": "usuario",
-    "POSTGRES_PASSWORD": "senha-secreta-de-teste",
-    "POSTGRES_HOST": "host-do-banco",
+    "DATABASE_URL": "postgres://usuario:senha-secreta-de-teste@host-do-banco/banco?sslmode=require",
 }
 
 
@@ -226,8 +230,8 @@ class SettingsPorAmbienteTests(APITestCase):
             self._importar("config.settings.production", {})
         self.assertEqual(
             str(ctx.exception),
-            "Variáveis de ambiente obrigatórias ausentes: APP_ENV, DJANGO_ALLOWED_HOSTS, "
-            "DJANGO_SECRET_KEY, POSTGRES_DB, POSTGRES_HOST, POSTGRES_PASSWORD, POSTGRES_USER",
+            "Variáveis de ambiente obrigatórias ausentes: APP_ENV, DATABASE_URL, "
+            "DJANGO_ALLOWED_HOSTS, DJANGO_SECRET_KEY",
         )
 
     def test_settings_de_producao_validam_variaveis_antes_de_app_env(self):
@@ -267,3 +271,108 @@ class BancoETestesTests(APITestCase):
 
     def test_testes_rodam_com_settings_de_teste(self):
         self.assertEqual(settings.SETTINGS_MODULE, "config.settings.test")
+
+
+class VersaoTests(APITestCase):
+    """Ordem do `version` do health (spec 005, R8): APP_VERSION, RENDER_GIT_COMMIT, dev."""
+
+    def _versao(self, ambiente: dict[str, str]) -> str:
+        return importar_settings(self, "config.settings.base", ambiente).APP_VERSION
+
+    def test_versao_usa_app_version_quando_definida(self):
+        versao = self._versao({"APP_VERSION": "sha-da-ci", "RENDER_GIT_COMMIT": "sha-do-render"})
+        self.assertEqual(versao, "sha-da-ci")
+
+    def test_versao_usa_render_git_commit_sem_app_version(self):
+        casos = {"ausente": {}, "vazia": {"APP_VERSION": ""}}
+        for nome, ambiente in casos.items():
+            with self.subTest(nome):
+                versao = self._versao({**ambiente, "RENDER_GIT_COMMIT": "sha-do-render"})
+                self.assertEqual(versao, "sha-do-render")
+
+    def test_versao_e_dev_sem_app_version_nem_render_git_commit(self):
+        self.assertEqual(self._versao({}), "dev")
+        self.assertEqual(self._versao({"APP_VERSION": "", "RENDER_GIT_COMMIT": ""}), "dev")
+
+    def test_dockerfile_nao_fixa_versao_dev(self):
+        dockerfile = Path(settings.BASE_DIR) / "Dockerfile"
+        linhas = [linha.strip() for linha in dockerfile.read_text(encoding="utf-8").splitlines()]
+        self.assertIn("ARG APP_VERSION=", linhas)
+        self.assertNotIn("ARG APP_VERSION=dev", linhas)
+
+
+TABELA_DE_CACHE_DO_TESTE = "cache_limites_teste"
+SENHA_CERTA = "senha-certa-1234"
+CHAVE_DO_LIMITE_DE_ACESSO = "throttle_auth_token_127.0.0.1"
+
+
+class CacheDeProducaoTests(EnvelopeAssertionsMixin, APITestCase):
+    """Limites contados no PostgreSQL em produção (spec 005: FR-007, M-007, R6)."""
+
+    def test_producao_usa_cache_em_banco_com_10000_entradas(self):
+        modulo = importar_settings(self, "config.settings.production", PRODUCAO_COMPLETA)
+        self.assertEqual(
+            modulo.CACHES,
+            {
+                "default": {
+                    "BACKEND": "django.core.cache.backends.db.DatabaseCache",
+                    "LOCATION": "cache_limites",
+                    "OPTIONS": {"MAX_ENTRIES": 10000, "CULL_FREQUENCY": 3},
+                }
+            },
+        )
+
+    def test_desenvolvimento_continua_com_cache_em_memoria(self):
+        # importar_settings só recarrega base e production; development sai do cache de módulos
+        # aqui para ser executado de novo com o ambiente do teste.
+        original = sys.modules.pop("config.settings.development", None)
+        self.addCleanup(sys.modules.pop, "config.settings.development", None)
+        if original is not None:
+            self.addCleanup(sys.modules.__setitem__, "config.settings.development", original)
+        modulo = importar_settings(self, "config.settings.development", {})
+        self.assertEqual(
+            modulo.CACHES["default"]["BACKEND"], "django.core.cache.backends.locmem.LocMemCache"
+        )
+
+
+@override_settings(
+    CACHES={
+        "default": {
+            "BACKEND": "django.core.cache.backends.db.DatabaseCache",
+            "LOCATION": TABELA_DE_CACHE_DO_TESTE,
+        }
+    }
+)
+class LimitesNoCacheEmBancoTests(EnvelopeAssertionsMixin, APITestCase):
+    """O banco de teste não tem a tabela de cache: cada teste a cria (armadilha 10 da 005)."""
+
+    def setUp(self):
+        super().setUp()
+        call_command("createcachetable", verbosity=0)
+        taxas = mock.patch.object(
+            SimpleRateThrottle,
+            "THROTTLE_RATES",
+            {"anon": "100/min", "user": "100/min", "auth_token": "5/min"},
+        )
+        taxas.start()
+        self.addCleanup(taxas.stop)
+        get_user_model().objects.create_user(username="equipe-lacrei", password=SENHA_CERTA)
+
+    def pedir_token_com_senha_errada(self):
+        return self.client.post(
+            "/api/v1/auth/token/",
+            {"username": "equipe-lacrei", "password": "senha-errada-1234"},
+            format="json",
+        )
+
+    def test_limite_de_token_conta_no_cache_em_banco(self):
+        self.assertIsInstance(caches["default"], DatabaseCache)
+        for _ in range(5):
+            self.assertEqual(self.pedir_token_com_senha_errada().status_code, 401)
+        self.assertEnvelope(self.pedir_token_com_senha_errada(), 429, "throttled")
+
+    def test_contagem_fica_no_banco_e_vale_para_outra_instancia_do_cache(self):
+        for _ in range(3):
+            self.pedir_token_com_senha_errada()
+        outra_instancia = DatabaseCache(TABELA_DE_CACHE_DO_TESTE, {})
+        self.assertEqual(len(outra_instancia.get(CHAVE_DO_LIMITE_DE_ACESSO)), 3)

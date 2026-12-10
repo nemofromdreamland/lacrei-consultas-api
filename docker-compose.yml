@@ -21,6 +21,8 @@ services:
     environment:
       DJANGO_SETTINGS_MODULE: config.settings.development
       POSTGRES_HOST: db
+      # O entrypoint só migra com esta variável; a imagem em produção não a define (spec 005).
+      RUN_MIGRATIONS_ON_START: "true"
     # Com o db parado, o nome "db" some do DNS do Docker e a resolução levava cerca de 8 s,
     # fora do limite de 4 s do health (SC-002). O connect_timeout de 3 s não cobre o DNS.
     dns_opt:
