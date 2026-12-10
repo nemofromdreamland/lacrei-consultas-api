@@ -13,7 +13,13 @@ from django.urls import URLPattern, URLResolver, get_resolver
 from drf_spectacular.generators import SchemaGenerator
 from rest_framework.test import APITestCase
 
-from apps.consultas.services import MENSAGEM_EXCLUSAO_COM_CONSULTA
+from apps.consultas.filtros import FiltrosConsultasSerializer
+from apps.consultas.services import (
+    MENSAGEM_CONSULTA_CANCELADA,
+    MENSAGEM_CONSULTA_INICIADA,
+    MENSAGEM_EXCLUSAO_COM_CONSULTA,
+    MENSAGEM_HORARIO_OCUPADO,
+)
 from apps.core.exceptions import MENSAGENS
 from apps.core.parametros import MENSAGEM_PARAMETRO_REPETIDO
 from apps.profissionais.filtros import FiltrosProfissionaisSerializer
@@ -233,5 +239,31 @@ class SchemaDeProfissionaisTests(SchemaMixin, APITestCase):
                 (self.ITEM, "put"): unicidade,
                 (self.ITEM, "patch"): unicidade,
                 (self.ITEM, "delete"): [{"non_field_errors": [MENSAGEM_EXCLUSAO_COM_CONSULTA]}],
+            }
+        )
+
+
+class SchemaDeConsultasTests(SchemaMixin, APITestCase):
+    LISTA = "/api/v1/consultas/"
+    ITEM = "/api/v1/consultas/{id}/"
+
+    def test_lista_de_consultas_descreve_filtros_ordem_e_paginacao(self):
+        self.assertListaDescreveFiltrosOrdemEPaginacao(
+            self.LISTA, FiltrosConsultasSerializer, "PaginatedConsultaList"
+        )
+
+    def test_lista_de_consultas_descreve_o_400_de_parametro_repetido(self):
+        self.assertDescreve400DeParametroRepetido(self.LISTA)
+
+    def test_rotas_de_consultas_descrevem_os_motivos_do_409(self):
+        horario = {"inicio": [MENSAGEM_HORARIO_OCUPADO]}
+        iniciada = {"non_field_errors": [MENSAGEM_CONSULTA_INICIADA]}
+        cancelada = {"non_field_errors": [MENSAGEM_CONSULTA_CANCELADA]}
+        self.assertDescreveOs409(
+            {
+                (self.LISTA, "post"): [horario],
+                (self.ITEM, "put"): [horario, iniciada, cancelada],
+                (self.ITEM, "patch"): [horario, iniciada, cancelada],
+                (self.ITEM, "delete"): [iniciada, cancelada],
             }
         )

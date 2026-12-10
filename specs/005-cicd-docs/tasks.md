@@ -237,7 +237,7 @@ token pela própria página, autorizar e criar uma consulta; gerar o schema com
   - Nenhum comportamento muda: `poetry run python manage.py test apps.profissionais --noinput` verde.
   - Cobre: US2-AS5; FR-025, FR-026; M-011.
   - Commit: `feat(profissionais): schema OpenAPI com filtros, 400 repetido e motivos do 409`
-- [ ] T011 [US2] Em `apps/consultas/views.py`, documentar o `ConsultaViewSet` do mesmo jeito ([contrato de erros da 004](../004-consultas/contracts/erros.md)):
+- [X] T011 [US2] Em `apps/consultas/views.py`, documentar o `ConsultaViewSet` do mesmo jeito ([contrato de erros da 004](../004-consultas/contracts/erros.md)):
   - `list`: `parameters=[FiltrosConsultasSerializer]`; `400` com exemplos de período inválido (`MENSAGEM_PERIODO_INVALIDO`), ordem inválida e parâmetro repetido.
   - `create`: `409` horário que cruza outra consulta (`MENSAGEM_HORARIO_OCUPADO`).
   - `update`, `partial_update`: `409` com horário ocupado, consulta já começou (`MENSAGEM_CONSULTA_INICIADA`) e consulta cancelada (`MENSAGEM_CONSULTA_CANCELADA`).
