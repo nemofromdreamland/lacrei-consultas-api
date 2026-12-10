@@ -16,7 +16,7 @@ from typing import Any
 
 from django.db import transaction
 from django.utils import timezone
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import NotFound, ValidationError
 
 from apps.consultas.models import DURACAO_PADRAO, Consulta, SituacaoConsulta
 from apps.core.exceptions import ConflictError
@@ -110,6 +110,58 @@ def agendar_consulta(dados: dict[str, Any], agora: datetime | None = None) -> Co
             fim=fim,
             nome_social_pessoa_atendida=dados["nome_social_pessoa_atendida"],
         )
+
+
+def _verificar_alteravel(consulta: Consulta, agora: datetime) -> None:
+    """Só consulta agendada que ainda não começou pode mudar (FR-009); senão 409 com o motivo."""
+    if consulta.situacao == SituacaoConsulta.CANCELADA:
+        raise ConflictError({"non_field_errors": [MENSAGEM_CONSULTA_CANCELADA]})
+    if consulta.inicio <= agora:
+        raise ConflictError({"non_field_errors": [MENSAGEM_CONSULTA_INICIADA]})
+
+
+def _travar_consulta(consulta_id: uuid.UUID) -> Consulta:
+    """Relê a consulta com trava; inexistente → NotFound (404).
+
+    Sem `select_related`: no PostgreSQL, `FOR UPDATE` sem `OF` travaria também a linha da pessoa
+    profissional e quebraria a ordem das travas (R2).
+    """
+    consulta = Consulta.objects.select_for_update().filter(pk=consulta_id).first()
+    if consulta is None:
+        raise NotFound()
+    return consulta
+
+
+def remarcar_consulta(
+    consulta_id: uuid.UUID, dados: dict[str, Any], agora: datetime | None = None
+) -> Consulta:
+    """Aplica `dados` (completos ou parciais) a uma consulta alterável (FR-006, FR-008, FR-009).
+
+    Ordem: 404, 409 de estado, 400 da pessoa profissional, 400 da janela (só se `inicio` veio:
+    corrigir o nome de uma consulta a 30 s do início não pode falhar pela janela), 409 de
+    horário, sem contar a própria consulta. Só as colunas enviadas (e `fim`) são gravadas.
+    """
+    agora = agora or timezone.now()
+    with transaction.atomic():
+        consulta = _travar_consulta(consulta_id)
+        _verificar_alteravel(consulta, agora)
+        profissional = _travar_profissional_ativo(
+            dados.get("profissional_id", consulta.profissional_id)
+        )
+        if "inicio" in dados:
+            validar_inicio(dados["inicio"], agora)
+        inicio = dados.get("inicio", consulta.inicio)
+        # PUT sem duração mantém a atual (o padrão do modelo só vale no agendamento).
+        duracao = dados.get("duracao_minutos", consulta.duracao_minutos)
+        fim = _calcular_fim(inicio, duracao)
+        _verificar_horario_livre(profissional.pk, inicio, fim, ignorar_id=consulta.pk)
+
+        for campo, valor in dados.items():
+            setattr(consulta, campo, valor)
+        consulta.fim = fim
+        campos = ["profissional" if campo == "profissional_id" else campo for campo in dados]
+        consulta.save(update_fields=[*campos, "fim", "atualizado_em"])
+    return consulta
 
 
 def tem_consulta_que_impede_exclusao(

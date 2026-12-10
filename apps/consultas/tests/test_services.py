@@ -5,15 +5,18 @@ from datetime import datetime, timedelta
 
 from django.test import TestCase
 from django.utils import timezone
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import NotFound, ValidationError
 
 from apps.consultas.models import Consulta
 from apps.consultas.services import (
+    MENSAGEM_CONSULTA_CANCELADA,
+    MENSAGEM_CONSULTA_INICIADA,
     MENSAGEM_HORARIO_OCUPADO,
     MENSAGEM_INICIO_MUITO_DISTANTE,
     MENSAGEM_INICIO_NO_PASSADO,
     MENSAGEM_PROFISSIONAL_INVALIDO,
     agendar_consulta,
+    remarcar_consulta,
     tem_consulta_que_impede_exclusao,
     validar_inicio,
 )
@@ -138,3 +141,87 @@ class ConsultaQueImpedeExclusaoTests(TestCase):
             with self.subTest(caso=nome):
                 consulta_no_banco(profissional=self.profissional, inicio=inicio, situacao=situacao)
                 self.assertFalse(tem_consulta_que_impede_exclusao(self.profissional.pk, AGORA))
+
+
+class RemarcarConsultaTests(TestCase):
+    def setUp(self):
+        self.profissional = criar_no_banco()
+        self.consulta = consulta_no_banco(profissional=self.profissional, inicio=DEZ_HORAS)
+
+    def test_remarcar_muda_inicio_e_recalcula_fim(self):
+        novo_inicio = DEZ_HORAS + timedelta(days=1, hours=4)
+        remarcar_consulta(self.consulta.pk, {"inicio": novo_inicio, "duracao_minutos": 60}, AGORA)
+        self.consulta.refresh_from_db()
+        self.assertEqual(self.consulta.inicio, novo_inicio)
+        self.assertEqual(self.consulta.duracao_minutos, 60)
+        self.assertEqual(self.consulta.fim, novo_inicio + timedelta(minutes=60))
+        self.assertEqual(self.consulta.nome_social_pessoa_atendida, "Bruno Lima")
+
+    def test_remarcar_para_o_mesmo_horario_nao_conflita_consigo(self):
+        remarcar_consulta(self.consulta.pk, {"inicio": DEZ_HORAS + timedelta(minutes=20)}, AGORA)
+        self.consulta.refresh_from_db()
+        self.assertEqual(self.consulta.fim, DEZ_HORAS + timedelta(minutes=70))
+
+    def test_remarcar_sobre_outra_consulta_levanta_conflict_error_e_nao_muda(self):
+        consulta_no_banco(profissional=self.profissional, inicio=DEZ_HORAS + timedelta(hours=2))
+        with self.assertRaises(ConflictError) as contexto:
+            remarcar_consulta(
+                self.consulta.pk, {"inicio": DEZ_HORAS + timedelta(hours=2, minutes=30)}, AGORA
+            )
+        self.assertEqual(contexto.exception.details, {"inicio": [MENSAGEM_HORARIO_OCUPADO]})
+        self.consulta.refresh_from_db()
+        self.assertEqual(self.consulta.inicio, DEZ_HORAS)
+
+    def test_remarcar_consulta_iniciada_ou_cancelada_levanta_conflict_error(self):
+        iniciada = consulta_no_banco(
+            profissional=self.profissional, inicio=AGORA - timedelta(minutes=10)
+        )
+        cancelada = consulta_no_banco(
+            profissional=self.profissional,
+            inicio=DEZ_HORAS + timedelta(hours=3),
+            situacao="cancelada",
+        )
+        casos = {
+            "iniciada": (iniciada, MENSAGEM_CONSULTA_INICIADA),
+            "cancelada": (cancelada, MENSAGEM_CONSULTA_CANCELADA),
+        }
+        for nome, (consulta, mensagem) in casos.items():
+            with self.subTest(caso=nome), self.assertRaises(ConflictError) as contexto:
+                remarcar_consulta(consulta.pk, {"nome_social_pessoa_atendida": "Outra"}, AGORA)
+            self.assertEqual(contexto.exception.details, {"non_field_errors": [mensagem]})
+            consulta.refresh_from_db()
+            self.assertEqual(consulta.nome_social_pessoa_atendida, "Bruno Lima")
+
+    def test_remarcar_para_profissional_inativo_ou_inexistente_levanta_validation_error(self):
+        casos = {"inexistente": uuid.uuid4(), "inativo": criar_no_banco(ativo=False).pk}
+        for nome, profissional_id in casos.items():
+            with self.subTest(caso=nome), self.assertRaises(ValidationError) as contexto:
+                remarcar_consulta(self.consulta.pk, {"profissional_id": profissional_id}, AGORA)
+            self.assertEqual(
+                contexto.exception.detail, {"profissional": [MENSAGEM_PROFISSIONAL_INVALIDO]}
+            )
+        self.consulta.refresh_from_db()
+        self.assertEqual(self.consulta.profissional_id, self.profissional.pk)
+
+    def test_remarcar_para_outra_profissional_grava_a_troca(self):
+        outra = criar_no_banco()
+        remarcar_consulta(self.consulta.pk, {"profissional_id": outra.pk}, AGORA)
+        self.consulta.refresh_from_db()
+        self.assertEqual(self.consulta.profissional_id, outra.pk)
+
+    def test_corrigir_so_o_nome_perto_do_inicio_nao_confere_a_janela(self):
+        perto = consulta_no_banco(
+            profissional=self.profissional, inicio=AGORA + timedelta(seconds=30)
+        )
+        remarcar_consulta(perto.pk, {"nome_social_pessoa_atendida": "Bruna Lima"}, AGORA)
+        perto.refresh_from_db()
+        self.assertEqual(perto.nome_social_pessoa_atendida, "Bruna Lima")
+
+    def test_remarcar_para_o_passado_levanta_validation_error(self):
+        with self.assertRaises(ValidationError) as contexto:
+            remarcar_consulta(self.consulta.pk, {"inicio": AGORA - timedelta(hours=1)}, AGORA)
+        self.assertEqual(contexto.exception.detail, {"inicio": [MENSAGEM_INICIO_NO_PASSADO]})
+
+    def test_remarcar_inexistente_levanta_not_found(self):
+        with self.assertRaises(NotFound):
+            remarcar_consulta(uuid.uuid4(), {"nome_social_pessoa_atendida": "X"}, AGORA)
