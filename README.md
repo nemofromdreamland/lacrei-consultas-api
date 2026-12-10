@@ -167,7 +167,7 @@ motivo vai em `details`, sem dados de outra consulta):
 | `POST`, `PUT`, `PATCH /consultas/` | horário cruza outra consulta agendada da mesma pessoa profissional | `{"inicio": ["Esta pessoa profissional já tem consulta agendada neste horário."]}` |
 | `PUT`, `PATCH`, `DELETE /consultas/<id>/` | consulta já começou | `{"non_field_errors": ["Esta consulta já começou e não pode ser alterada nem cancelada."]}` |
 | `PUT`, `PATCH`, `DELETE /consultas/<id>/` | consulta cancelada | `{"non_field_errors": ["Esta consulta está cancelada e não pode ser alterada nem cancelada."]}` |
-| `DELETE /profissionais/<id>/` | consulta agendada que ainda não terminou | `{"non_field_errors": ["Há consulta agendada com esta pessoa profissional. Cancele ou remarque antes de excluir o cadastro."]}` |
+| `DELETE /profissionais/<id>/` | consulta agendada que ainda não terminou | `{"non_field_errors": ["Há consulta agendada com esta pessoa profissional que ainda não terminou. Cancele ou remarque as futuras e aguarde o término das que estão em andamento antes de excluir o cadastro."]}` |
 
 Toda resposta 401 traz `WWW-Authenticate: Bearer realm="api"`. A mensagem é sempre a da tabela
 do projeto, em português, sem o motivo técnico da biblioteca de JWT.
@@ -261,7 +261,8 @@ existe ou de cadastro excluído responde 404.
   mesmo registro e e-mail podem ser usados num cadastro novo. Não há reativação.
 - **Exclusão com consulta agendada (spec 004)**: enquanto houver consulta `agendada` do cadastro
   que ainda não terminou (futura ou em andamento), o `DELETE` responde 409 `conflict` e o
-  cadastro continua ativo. Cancele ou remarque as consultas antes. Consultas passadas ou
+  cadastro continua ativo. Cancele ou remarque as futuras; as que estão em andamento, aguarde o
+  término (não podem mais ser canceladas). Consultas passadas ou
   canceladas não impedem a exclusão e continuam disponíveis depois dela.
 
 **Lista**: `GET /api/v1/profissionais/` aceita, combináveis entre si:

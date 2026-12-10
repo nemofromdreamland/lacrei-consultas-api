@@ -14,7 +14,7 @@ existente.`
 | `POST`, `PUT`, `PATCH /consultas/` | horário cruza outra consulta agendada da mesma pessoa profissional | `{"inicio": ["Esta pessoa profissional já tem consulta agendada neste horário."]}` |
 | `PUT`, `PATCH`, `DELETE /consultas/<id>/` | consulta já começou (em andamento ou passada) | `{"non_field_errors": ["Esta consulta já começou e não pode ser alterada nem cancelada."]}` |
 | `PUT`, `PATCH`, `DELETE /consultas/<id>/` | consulta cancelada | `{"non_field_errors": ["Esta consulta está cancelada e não pode ser alterada nem cancelada."]}` |
-| `DELETE /profissionais/<id>/` | consulta agendada da pessoa profissional que ainda não terminou | `{"non_field_errors": ["Há consulta agendada com esta pessoa profissional. Cancele ou remarque antes de excluir o cadastro."]}` |
+| `DELETE /profissionais/<id>/` | consulta agendada da pessoa profissional que ainda não terminou | `{"non_field_errors": ["Há consulta agendada com esta pessoa profissional que ainda não terminou. Cancele ou remarque as futuras e aguarde o término das que estão em andamento antes de excluir o cadastro. (E-020)"]}` |
 
 - `details` nunca traz identificador, horário ou nome de outra consulta (FR-017).
 - Quando um pedido tem dado inválido (400) e também cairia num 409 de estado, vale a ordem: 404 da

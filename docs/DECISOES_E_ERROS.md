@@ -330,6 +330,24 @@ exata do Python.
   mudou"), listar os campos que, mudando, criam o mesmo risco que a regra combate.
 - **Origem:** Claude Code (código da 004 e M-018), encontrado pelo Claude Code na revisão do PR
 
+### E-020 — Mensagem do 409 na exclusão mandava cancelar consulta já iniciada
+- **Data / spec:** 2026-12-10 · 004
+- **Sintoma:** na segunda revisão do PR #5: com uma consulta em andamento (10:00–10:50), o
+  `DELETE /api/v1/profissionais/<id>/` às 10:20 respondia 409 "Cancele ou remarque antes de
+  excluir o cadastro."; seguindo a instrução, o `DELETE` da consulta respondia 409 "Esta consulta
+  já começou e não pode ser alterada nem cancelada.". As duas mensagens se contradiziam.
+- **Causa raiz:** a regra da exclusão conta consultas em andamento (FR-015), mas a mensagem foi
+  escrita pensando só nas futuras.
+- **Correção:** "Há consulta agendada com esta pessoa profissional que ainda não terminou.
+  Cancele ou remarque as futuras e aguarde o término das que estão em andamento antes de excluir
+  o cadastro." O começo da mensagem não mudou (quickstart, passo 10); contrato `erros.md` e
+  README atualizados (commit `fix(consultas): mensagem do 409 na exclusão cobre consulta em
+  andamento`).
+- **Como evitar:** `test_excluir_profissional_com_consulta_em_andamento_retorna_409` confere a
+  instrução de esperar o término e falha no código antigo. Toda mensagem que manda a pessoa
+  fazer algo precisa valer em cada caso que a dispara.
+- **Origem:** Claude Code (código da 004), encontrado pelo Claude Code na revisão do PR
+
 ### Desvios do `tasks.md` na spec 002
 1. **Contrato `texto.md`:** citava "Este campo não pode ser em branco." como a mensagem do DRF
    para campo vazio, mas a tradução pt-BR do DRF 3.18 é "Este campo pode não estar em branco."

@@ -46,7 +46,9 @@ class ExclusaoProfissionalComConsultasTests(
         consulta_no_banco(
             profissional=self.profissional, inicio=timezone.now() - timedelta(minutes=10)
         )
-        self.assertEnvelope(self.excluir(), 409, "conflict")
+        erro = self.assertEnvelope(self.excluir(), 409, "conflict")
+        # E-020: a mensagem não pode mandar cancelar uma consulta que já começou (daria 409).
+        self.assertIn("aguarde o término", erro["details"]["non_field_errors"][0])
         self.assertContinuaAtivo()
 
     def test_excluir_profissional_so_com_consultas_passadas_ou_canceladas_retorna_204(self):

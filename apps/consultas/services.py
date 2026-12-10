@@ -28,9 +28,11 @@ MENSAGEM_INICIO_MUITO_DISTANTE = "O início da consulta pode ser no máximo 365 
 MENSAGEM_HORARIO_OCUPADO = "Esta pessoa profissional já tem consulta agendada neste horário."
 MENSAGEM_CONSULTA_INICIADA = "Esta consulta já começou e não pode ser alterada nem cancelada."
 MENSAGEM_CONSULTA_CANCELADA = "Esta consulta está cancelada e não pode ser alterada nem cancelada."
+# Consulta em andamento também impede a exclusão e não pode ser cancelada (E-020).
 MENSAGEM_EXCLUSAO_COM_CONSULTA = (
-    "Há consulta agendada com esta pessoa profissional. "
-    "Cancele ou remarque antes de excluir o cadastro."
+    "Há consulta agendada com esta pessoa profissional que ainda não terminou. "
+    "Cancele ou remarque as futuras e aguarde o término das que estão em andamento "
+    "antes de excluir o cadastro."
 )
 
 ANTECEDENCIA_MINIMA = timedelta(minutes=1)
