@@ -32,7 +32,7 @@ Estrutura-alvo: as pastas abaixo são criadas ao longo das specs (ver `docs/ROAD
 
 - `config/` — settings (`base`, `development`, `test`, `production`), urls, wsgi/asgi
 - `apps/core/` — health, exceptions (envelope de erro, `ConflictError` para 409), paginação (`paginacao.py`), middleware (request id, access log), autenticação JWT (`autenticacao.py`: views e serializers de token), sanitizers, fields, logging (formatter JSON), constants, schema helpers
-- `apps/profissionais/` — modelo, serializers, viewset, filtros, testes
+- `apps/profissionais/` — modelo, serializers, regras (`services.py`: unicidade e exclusão lógica), viewset, filtros (`filtros.py`), testes
 - `apps/consultas/` — modelo, regras (`services.py`), viewset, busca por profissional, testes
 - `apps/pagamentos/` — gateway Asaas (porta + mock + real), webhook, testes
 - `docker/`, `Dockerfile`, `docker-compose*.yml`, `.env.example`
