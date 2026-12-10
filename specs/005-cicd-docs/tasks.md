@@ -307,7 +307,7 @@ quickstart C12 a C15.
   - Verificação: YAML válido e E-016 (como na T012); o mesmo comando local sem alertas.
   - Cobre: FR-002, FR-014; contracts/deploy.md (job `lint`).
   - Commit: `ci(cicd): checagem de produção com DATABASE_URL fictícia`
-- [ ] T018 [US1] [compartilhado] Em `.env.example`, depois de `POSTGRES_PORT`, acrescentar `DATABASE_URL` **comentada**, com o exemplo `# DATABASE_URL=postgres://lacrei:senha-local-de-exemplo@localhost:5432/lacrei_consultas` e a explicação: opcional fora de produção; se definida, prevalece sobre as `POSTGRES_*`; obrigatória em produção, com `sslmode=require` ou mais forte; é segredo (tem a senha). Nada mais.
+- [X] T018 [US1] [compartilhado] Em `.env.example`, depois de `POSTGRES_PORT`, acrescentar `DATABASE_URL` **comentada**, com o exemplo `# DATABASE_URL=postgres://lacrei:senha-local-de-exemplo@localhost:5432/lacrei_consultas` e a explicação: opcional fora de produção; se definida, prevalece sobre as `POSTGRES_*`; obrigatória em produção, com `sslmode=require` ou mais forte; é segredo (tem a senha). Nada mais.
   - Verificação: `cp .env.example` não muda o comportamento local (a linha está comentada); E-016.
   - Cobre: FR-003; contracts/configuracao.md (`.env.example`).
   - Commit: `build(config): DATABASE_URL documentada no .env.example`
