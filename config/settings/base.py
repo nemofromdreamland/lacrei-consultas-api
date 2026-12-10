@@ -5,7 +5,7 @@ from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
 
-from config.env import env_int, env_positive_int, env_str
+from config.env import env_int, env_positive_int, env_rate, env_str
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
@@ -58,6 +58,15 @@ DATABASES = {
     }
 }
 
+# Contagem dos limites de requisição em memória, por processo (ADR 0013). Com 2 workers o limite
+# efetivo pode chegar ao dobro, e reiniciar zera a contagem; cache compartilhado fica para a 005.
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "limites",
+    }
+}
+
 REST_FRAMEWORK = {
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
@@ -66,6 +75,20 @@ REST_FRAMEWORK = {
         "rest_framework_simplejwt.authentication.JWTAuthentication",
     ],
     "EXCEPTION_HANDLER": "apps.core.exceptions.api_exception_handler",
+    # Limites (ADR 0013): anônimo por IP, autenticado por conta; o pedido de token usa o escopo
+    # auth_token na própria view. Taxas validadas aqui, senão o DRF só falharia com 500.
+    "DEFAULT_THROTTLE_CLASSES": [
+        "rest_framework.throttling.AnonRateThrottle",
+        "rest_framework.throttling.UserRateThrottle",
+    ],
+    "DEFAULT_THROTTLE_RATES": {
+        "anon": env_rate("THROTTLE_RATE_ANON", "60/hour"),
+        "user": env_rate("THROTTLE_RATE_USER", "1000/hour"),
+        "auth_token": env_rate("THROTTLE_RATE_TOKEN", "5/min"),
+    },
+    # Proxies confiáveis na frente do serviço. Sem isso o DRF usa o X-Forwarded-For inteiro como
+    # identidade e qualquer cliente burla o limite trocando o cabeçalho; 0 usa o IP da conexão.
+    "NUM_PROXIES": env_positive_int("THROTTLE_NUM_PROXIES", 0, minimo=0),
 }
 
 # JWT (ADR 0010): acesso curto, renovação de um dia, sem rotação nem lista de revogação.

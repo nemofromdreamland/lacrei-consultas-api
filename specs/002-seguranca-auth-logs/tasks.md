@@ -230,7 +230,7 @@ limite.
 **Independent Test**: com taxas baixas no teste, exceder o limite do token e de uma rota protegida
 → 429 `throttled` com `Retry-After`.
 
-- [ ] T017 [compartilhado] Settings de limite ([R8](research.md#r8-limite-de-requisições-adr), [contracts/limites.md](contracts/limites.md)):
+- [X] T017 [compartilhado] Settings de limite ([R8](research.md#r8-limite-de-requisições-adr), [contracts/limites.md](contracts/limites.md)):
   - `config/settings/base.py`: `CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache", "LOCATION": "limites"}}`; em `REST_FRAMEWORK`: `"DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.AnonRateThrottle", "rest_framework.throttling.UserRateThrottle"]`, `"DEFAULT_THROTTLE_RATES": {"anon": env_rate("THROTTLE_RATE_ANON", "60/hour"), "user": env_rate("THROTTLE_RATE_USER", "1000/hour"), "auth_token": env_rate("THROTTLE_RATE_TOKEN", "5/min")}`, `"NUM_PROXIES": env_positive_int("THROTTLE_NUM_PROXIES", 0, minimo=0)` (com comentário: sem isso o DRF usa o `X-Forwarded-For` inteiro e o limite é burlado).
   - `config/settings/test.py`: `CACHES = {"default": {"BACKEND": "django.core.cache.backends.dummy.DummyCache"}}`, com comentário explicando as armadilhas 2 e 3 (o limite nunca dispara fora de `test_limites.py`).
   - Depende de T003. Cobre: FR-008, FR-010. Verificação: suíte verde.
