@@ -228,7 +228,7 @@ token pela própria página, autorizar e criar uma consulta; gerar o schema com
   - Ajustar `schema.py` só se algum teste revelar defeito. Os testes de profissionais e consultas entram na T010 e T011.
   - Cobre: US2-AS2, AS3, AS4, AS6; FR-021 a FR-024, FR-027, FR-028; SC-001.
   - Commit: `test(core): cobertura do schema, envelope, health e token`
-- [ ] T010 [US2] Em `apps/profissionais/views.py`, documentar o `ProfissionalViewSet` com `@extend_schema_view` (contracts/openapi.md, [contrato de erros da 003](../003-profissionais/contracts/erros.md), ADR 0025):
+- [X] T010 [US2] Em `apps/profissionais/views.py`, documentar o `ProfissionalViewSet` com `@extend_schema_view` (contracts/openapi.md, [contrato de erros da 003](../003-profissionais/contracts/erros.md), ADR 0025):
   - `list`: `parameters=[FiltrosProfissionaisSerializer]` (de `apps/profissionais/filtros.py`; se o gerador não aceitar o serializer como parâmetros, usar `OpenApiParameter` um a um), e `400` com exemplos de filtro inválido (`MENSAGEM_ORDEM_INVALIDA`) e de parâmetro repetido (`details` com `MENSAGEM_PARAMETRO_REPETIDO` de `apps/core/parametros.py`).
   - `create`, `update`, `partial_update`: `409` com exemplos "e-mail já cadastrado" (`MENSAGEM_EMAIL_EM_USO`) e "registro já cadastrado" (`MENSAGEM_REGISTRO_EM_USO`), com o `details` igual ao do contrato.
   - `destroy`: `204` e `409` com o exemplo de exclusão com consulta que ainda não terminou (`MENSAGEM_EXCLUSAO_COM_CONSULTA` de `apps/consultas/services.py`).

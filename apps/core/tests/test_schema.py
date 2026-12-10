@@ -13,7 +13,11 @@ from django.urls import URLPattern, URLResolver, get_resolver
 from drf_spectacular.generators import SchemaGenerator
 from rest_framework.test import APITestCase
 
+from apps.consultas.services import MENSAGEM_EXCLUSAO_COM_CONSULTA
 from apps.core.exceptions import MENSAGENS
+from apps.core.parametros import MENSAGEM_PARAMETRO_REPETIDO
+from apps.profissionais.filtros import FiltrosProfissionaisSerializer
+from apps.profissionais.services import MENSAGEM_EMAIL_EM_USO, MENSAGEM_REGISTRO_EM_USO
 
 PREFIXO = "api/v1/"
 ROTAS_FORA_DO_SCHEMA = {"schema", "docs"}
@@ -85,6 +89,35 @@ class SchemaMixin:
 
     def codes_dos_exemplos(self, resposta: dict) -> set[str]:
         return {exemplo["error"]["code"] for exemplo in _exemplos(resposta)}
+
+    def details_dos_exemplos(self, resposta: dict) -> list[dict]:
+        return [exemplo["error"]["details"] for exemplo in _exemplos(resposta)]
+
+    def assertListaDescreveFiltrosOrdemEPaginacao(self, caminho, filtros, componente):
+        operacao = self.operacao(caminho, "get")
+        nomes = {parametro["name"] for parametro in operacao["parameters"]}
+        self.assertEqual(nomes, set(filtros().fields) | {"page", "page_size"})
+        self.assertEqual(_ref(operacao["responses"]["200"]), f"#/components/schemas/{componente}")
+        pagina = self.schema["components"]["schemas"][componente]["properties"]
+        self.assertTrue({"count", "next", "previous", "results"} <= set(pagina))
+
+    def assertDescreve400DeParametroRepetido(self, caminho):
+        resposta = self.operacao(caminho, "get")["responses"]["400"]
+        self.assertEqual(_ref(resposta), REF_ENVELOPE)
+        repetidos = [
+            details
+            for details in self.details_dos_exemplos(resposta)
+            if list(details.values()) == [[MENSAGEM_PARAMETRO_REPETIDO]]
+        ]
+        self.assertEqual(len(repetidos), 1)
+
+    def assertDescreveOs409(self, esperados: dict[tuple[str, str], list[dict]]):
+        for (caminho, metodo), details in esperados.items():
+            with self.subTest(operacao=f"{metodo.upper()} {caminho}"):
+                resposta = self.operacao(caminho, metodo)["responses"]["409"]
+                self.assertEqual(_ref(resposta), REF_ENVELOPE)
+                self.assertEqual(self.codes_dos_exemplos(resposta), {"conflict"})
+                self.assertCountEqual(self.details_dos_exemplos(resposta), details)
 
 
 class SchemaTests(SchemaMixin, APITestCase):
@@ -175,3 +208,30 @@ class SchemaTests(SchemaMixin, APITestCase):
         for email in EMAIL.findall(texto):
             with self.subTest(email=email):
                 self.assertTrue(email.endswith("@exemplo.org"))
+
+
+class SchemaDeProfissionaisTests(SchemaMixin, APITestCase):
+    LISTA = "/api/v1/profissionais/"
+    ITEM = "/api/v1/profissionais/{id}/"
+
+    def test_lista_de_profissionais_descreve_filtros_ordem_e_paginacao(self):
+        self.assertListaDescreveFiltrosOrdemEPaginacao(
+            self.LISTA, FiltrosProfissionaisSerializer, "PaginatedProfissionalList"
+        )
+
+    def test_lista_de_profissionais_descreve_o_400_de_parametro_repetido(self):
+        self.assertDescreve400DeParametroRepetido(self.LISTA)
+
+    def test_rotas_de_profissionais_descrevem_os_motivos_do_409(self):
+        unicidade = [
+            {"email": [MENSAGEM_EMAIL_EM_USO]},
+            {"registro_profissional": [MENSAGEM_REGISTRO_EM_USO]},
+        ]
+        self.assertDescreveOs409(
+            {
+                (self.LISTA, "post"): unicidade,
+                (self.ITEM, "put"): unicidade,
+                (self.ITEM, "patch"): unicidade,
+                (self.ITEM, "delete"): [{"non_field_errors": [MENSAGEM_EXCLUSAO_COM_CONSULTA]}],
+            }
+        )
