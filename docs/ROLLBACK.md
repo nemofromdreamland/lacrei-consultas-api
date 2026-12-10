@@ -132,12 +132,12 @@ Registre o incidente em `docs/DECISOES_E_ERROS.md`, sem o valor do segredo.
 
 ## Ensaio
 
-O procedimento foi ensaiado uma vez em produção (FR-031 da spec 005), com um commit de ensaio sem
-migration (só documentação), pelo caminho 1.
+O procedimento é ensaiado uma vez em produção (FR-031 da spec 005), depois do primeiro deploy pela
+`main`, com um commit de ensaio sem migration (só documentação), pelo caminho 1.
 
 | Item | Resultado |
 | --- | --- |
-| Data | a medir (T037) |
+| Data | a medir no primeiro deploy pela main |
 | Caminho usado | 1 (rollback pelo painel) |
-| Tempo do clique em Rollback até o health mostrar o SHA anterior | a medir (T037) |
+| Tempo do clique em Rollback até o health mostrar o SHA anterior | a medir no primeiro deploy pela main |
 | Meta (SC-003) | até 10 min |
