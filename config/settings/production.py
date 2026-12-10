@@ -27,6 +27,19 @@ ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS")
 # sslmode require, verify-ca ou verify-full, a inicialização falha sem repetir a URL.
 DATABASES["default"].update(env_database_url(exigir_tls=True))
 
+# Limites de requisição contados no PostgreSQL (FR-007, M-007, research.md R6 da spec 005): a
+# contagem vale para todos os processos e sobrevive ao deploy. A tabela é criada pelo
+# `createcachetable` do job de deploy, não por migration. Os limites do DRF não são atômicos:
+# pedidos simultâneos do mesmo cliente podem passar alguns a mais (M-023). MAX_ENTRIES acima do
+# padrão de 300, que apagaria contagens em andamento com mais de 300 IPs e contas numa janela.
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.db.DatabaseCache",
+        "LOCATION": "cache_limites",
+        "OPTIONS": {"MAX_ENTRIES": 10000, "CULL_FREQUENCY": 3},
+    }
+}
+
 # Endurecimento (ADR 0015); `check --deploy --fail-level WARNING` sem alertas e nada silenciado.
 
 # HTTPS obrigatório: HTTP recebe 301 para https:// no mesmo caminho, exceto o health, que o

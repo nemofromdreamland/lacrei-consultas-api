@@ -96,8 +96,9 @@ _BANCO_DA_URL = env_database_url()
 if _BANCO_DA_URL is not None:
     DATABASES["default"].update(_BANCO_DA_URL)
 
-# Contagem dos limites de requisição em memória, por processo (ADR 0013). Com 2 workers o limite
-# efetivo pode chegar ao dobro, e reiniciar zera a contagem; cache compartilhado fica para a 005.
+# Contagem dos limites de requisição em memória, por processo (ADR 0013), em desenvolvimento. Com
+# 2 workers o limite efetivo pode chegar ao dobro, e reiniciar zera a contagem; produção usa cache
+# em banco (production.py). Os testes desligam o cache (test.py).
 CACHES = {
     "default": {
         "BACKEND": "django.core.cache.backends.locmem.LocMemCache",

@@ -326,7 +326,7 @@ quickstart C12 a C15.
   - `test_dockerfile_nao_fixa_versao_dev` (lê o `Dockerfile` da raiz: há `ARG APP_VERSION=` sem valor e nenhuma linha `ARG APP_VERSION=dev`).
   - Cobre: FR-010; R8.
   - Commit: `test(core): ordem de leitura da versão do health`
-- [ ] T022 [US1] [compartilhado] Cache em banco em produção (R6, contracts/configuracao.md):
+- [X] T022 [US1] [compartilhado] Cache em banco em produção (R6, contracts/configuracao.md):
   - `config/settings/production.py`: `CACHES = {"default": {"BACKEND": "django.core.cache.backends.db.DatabaseCache", "LOCATION": "cache_limites", "OPTIONS": {"MAX_ENTRIES": 10000, "CULL_FREQUENCY": 3}}}`, com comentário: contagem dos limites compartilhada entre processos e preservada nos deploys; tabela criada por `createcachetable` no job de deploy; pedidos simultâneos do mesmo cliente podem passar alguns a mais (FR-007, M-023); `MAX_ENTRIES` acima do padrão 300 para não apagar contagens em andamento.
   - `config/settings/base.py`: atualizar o comentário do `CACHES` (hoje diz "cache compartilhado fica para a 005") para "produção usa cache em banco (production.py)".
   - Verificação: suíte verde; `check --deploy` sem alertas.
