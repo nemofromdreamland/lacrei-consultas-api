@@ -25,8 +25,9 @@ com **(ADR)** viram ADR no fim da spec. Fatos medidos em 2026-12-10 no ambiente 
   sempre que `inicio` ou `duracao_minutos` mudam; uma restrição `fim > inicio` no banco pega o
   erro grosseiro.
 - **Chave estrangeira com `on_delete=PROTECT`**: profissionais nunca são apagados de verdade
-  (exclusão lógica, ADR 0018); `PROTECT` faz o banco recusar um apagamento físico acidental (pelo
-  shell ou por uma migration de dados) em vez de levar as consultas junto.
+  (exclusão lógica, ADR 0018). Com `PROTECT`, um apagamento físico acidental (pelo shell ou por
+  uma migration de dados) é recusado pelo ORM com `ProtectedError`, em vez de levar as consultas
+  junto; fora do ORM, a chave estrangeira sem cascata faria o banco recusar também.
 - **Alternativas**: guardar só `inicio` e `duracao_minutos` e calcular `fim` na consulta
   (descartada: a expressão de sobreposição fica com aritmética de intervalo em toda busca e sem
   índice); cadastro separado de pessoas atendidas (descartada no clarify); `null` em vez de padrão

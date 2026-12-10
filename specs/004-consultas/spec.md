@@ -273,7 +273,7 @@ e conferir o 409; cancelar a consulta e conferir que a exclusão passa a respond
   | --- | --- | --- |
   | profissional | sim | identificador de um cadastro de profissional ativo (spec 003) |
   | início | sim | data e hora de início; com ou sem fuso (sem fuso = horário de Brasília) |
-  | duração | não | minutos, inteiro de 15 a 240; padrão 50 quando omitida |
+  | duração | não | minutos, inteiro de 15 a 240; padrão 50 quando omitida no agendamento; na atualização, omitida mantém a atual |
   | nome social da pessoa atendida | sim | texto, até 120 caracteres |
 
   E DEVE devolver, além deles: o identificador; o nome social da pessoa profissional (só
