@@ -1,4 +1,7 @@
+from typing import Any
+
 from django.conf import settings
+from django.http import HttpRequest
 from drf_spectacular.views import SpectacularJSONAPIView, SpectacularSwaggerView
 from rest_framework.permissions import AllowAny
 from rest_framework.renderers import JSONRenderer
@@ -52,7 +55,27 @@ class ErrosEmJsonMixin(APIView):
         return response
 
 
-class SchemaView(ErrosEmJsonMixin, SpectacularJSONAPIView):
+class SemParametrosLangEVersionMixin(APIView):
+    """Descarta `?lang=` e `?version=` antes de o drf-spectacular lê-los (P3, achado C1).
+
+    As views do drf-spectacular leem os dois direto da query string, sem serializer: o `version`
+    voltava no `info.version` do schema e no cabeçalho `Content-Disposition` (com quebra de
+    linha no valor, o Django recusa o cabeçalho e a rota respondia 500), e os dois iam para o
+    endereço do schema na página. A API tem uma versão só (`v1`) e textos só em pt-BR.
+    """
+
+    PARAMETROS_DESCARTADOS = ("lang", "version")
+
+    def initialize_request(self, request: HttpRequest, *args: Any, **kwargs: Any) -> Request:
+        if any(nome in request.GET for nome in self.PARAMETROS_DESCARTADOS):
+            consulta = request.GET.copy()
+            for nome in self.PARAMETROS_DESCARTADOS:
+                consulta.pop(nome, None)
+            request.GET = consulta
+        return super().initialize_request(request, *args, **kwargs)
+
+
+class SchemaView(ErrosEmJsonMixin, SemParametrosLangEVersionMixin, SpectacularJSONAPIView):
     """GET /api/v1/schema/: schema OpenAPI 3.0 em JSON, gerado do código a cada chamada.
 
     Público pela exceção "documentação da API" da P3: permissão e autenticação vêm de
@@ -63,7 +86,7 @@ class SchemaView(ErrosEmJsonMixin, SpectacularJSONAPIView):
     http_method_names = ["get"]
 
 
-class DocumentacaoView(ErrosEmJsonMixin, SpectacularSwaggerView):
+class DocumentacaoView(ErrosEmJsonMixin, SemParametrosLangEVersionMixin, SpectacularSwaggerView):
     """GET /api/v1/docs/: página da Swagger UI (HTML) que lê o schema de /api/v1/schema/.
 
     Pública pela exceção "documentação da API" da P3, como a `SchemaView`. Só a resposta 200 é

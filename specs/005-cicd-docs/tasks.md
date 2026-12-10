@@ -186,7 +186,7 @@ token pela própria página, autorizar e criar uma consulta; gerar o schema com
   - Verificação: com `runserver`, `curl -i http://localhost:8000/api/v1/schema/` → 200 em JSON; suíte verde.
   - Cobre: FR-020, plan.md (Arquivos compartilhados).
   - Commit: `build(config): rotas schema/ e docs/ em /api/v1/`
-- [ ] T006 [US2] Testes em `apps/core/tests/test_documentacao.py` (`APITestCase`, `EnvelopeAssertionsMixin` de `apps/core/tests/utils.py`):
+- [X] T006 [US2] Testes em `apps/core/tests/test_documentacao.py` (`APITestCase`, `EnvelopeAssertionsMixin` de `apps/core/tests/utils.py`):
   - `test_schema_responde_200_em_openapi_json_sem_token` (`Content-Type` começa com `application/vnd.oai.openapi+json`; `openapi` começa com `3.0`; `/api/v1/health/` em `paths`);
   - `test_documentacao_responde_200_em_html_sem_token` (`text/html`; o HTML cita `swagger-ui-dist@5.33.1` e `/api/v1/schema/`);
   - `test_token_invalido_no_cabecalho_e_ignorado_nas_rotas_de_documentacao` (subTest nas duas rotas, `Authorization: Bearer invalido` → 200, não 401);
