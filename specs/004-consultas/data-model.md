@@ -35,7 +35,7 @@ nem texto livre sobre o atendimento (constituição P5, clarify).
 | --- | --- | --- | --- |
 | `consulta_duracao_entre_15_e_240` | `CheckConstraint` | `15 <= duracao_minutos <= 240` | última barreira para a faixa de FR-004 |
 | `consulta_fim_depois_do_inicio` | `CheckConstraint` | `fim > inicio` | pega `fim` não recalculado |
-| `consulta_profissional_inicio_idx` | índice | `(profissional_id, inicio)` | sobreposição, exclusão de profissional e lista por profissional |
+| `consulta_prof_inicio_idx` | índice | `(profissional_id, inicio)` | sobreposição, exclusão de profissional e lista por profissional |
 | `consulta_inicio_idx` | índice | `(inicio)` | lista sem filtro, em ordem de início |
 
 A sobreposição **não** é uma restrição do banco nesta spec: é garantida pela trava na linha da

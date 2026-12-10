@@ -122,7 +122,7 @@ com a exclusão de profissionais na fase da US6.
 
 **⚠️ CRITICAL**: nenhuma história começa antes desta fase.
 
-- [ ] T004 Criar `apps/consultas/models.py` conforme [data-model.md](data-model.md#consulta):
+- [X] T004 Criar `apps/consultas/models.py` conforme [data-model.md](data-model.md#consulta):
   - `SituacaoConsulta(models.TextChoices)`: `AGENDADA = "agendada", "Agendada"`, `CANCELADA = "cancelada", "Cancelada"`.
   - Constantes `DURACAO_PADRAO = 50`, `DURACAO_MINIMA = 15`, `DURACAO_MAXIMA = 240`.
   - `Consulta(models.Model)`: `id = UUIDField(primary_key=True, default=uuid.uuid4, editable=False)`; `profissional = ForeignKey("profissionais.Profissional", on_delete=models.PROTECT, related_name="consultas")`; `inicio = DateTimeField()`; `duracao_minutos = PositiveSmallIntegerField(default=DURACAO_PADRAO)`; `fim = DateTimeField()`; `nome_social_pessoa_atendida = CharField(max_length=120)`; `situacao = CharField(max_length=10, choices=SituacaoConsulta.choices, default=SituacaoConsulta.AGENDADA)`; `criado_em = DateTimeField(auto_now_add=True)`; `atualizado_em = DateTimeField(auto_now=True)`. Sem `null=True`, sem `Meta.ordering`, sem nome civil, documento, contato ou observações. `verbose_name = "consulta"`, `verbose_name_plural = "consultas"`.
