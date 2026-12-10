@@ -39,9 +39,10 @@ class FiltrosProfissionaisSerializer(serializers.Serializer):
     ordering = SanitizedCharField(max_length=100, required=False, allow_blank=True)
 
     def validate_ordering(self, valor: str) -> list[str]:
-        """Termos `campo` ou `-campo`, separados por vírgula, só com campos permitidos."""
-        if not valor:
-            return []
+        """Termos `campo` ou `-campo`, separados por vírgula, só com campos permitidos.
+
+        Valor vazio não chega aqui: `validar_parametros_da_lista` o descarta antes (ADR 0025).
+        """
         termos = [termo.strip() for termo in valor.split(",")]
         for termo in termos:
             if termo.removeprefix("-") not in CAMPOS_DE_ORDEM:
