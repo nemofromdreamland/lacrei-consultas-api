@@ -1,12 +1,12 @@
 # Handoff da spec 005-cicd-docs
 
-- **Agente e data/hora:** Claude Code (Opus 5.5), 2026-12-10, 18h30 (terceira sessão do dia, só
-  a T033; a primeira fez T001 a T012 e a segunda, T013 a T032).
-- **Branch e último commit:** `005-cicd-docs`, `chore(handoff): 005 após tarefa T033` (commit
-  deste arquivo; o anterior é `2884987 chore(handoff): 005 após tarefa T032, fase 6 pela opção
-  (b)`). Branch **não publicada** (sem push).
-- **Concluído (IDs de tasks.md):** T001 a T033 (fases 1 a 5 inteiras e a T033 da fase 6). T001 a
-  T012 na primeira sessão; T013 a T032 na segunda; T033 na terceira.
+- **Agente e data/hora:** Claude Code (Opus 5.5), 2026-12-10, noite (terceira sessão do dia,
+  T033 e T034; a primeira fez T001 a T012 e a segunda, T013 a T032).
+- **Branch e último commit:** `005-cicd-docs`, `chore(handoff): 005 após tarefa T034` (commit
+  deste arquivo; o anterior é `303ba7c chore(handoff): 005 após tarefa T033`). Branch **não
+  publicada** (sem push).
+- **Concluído (IDs de tasks.md):** T001 a T034 (fases 1 a 5 inteiras e T033 e T034 da fase 6).
+  T001 a T012 na primeira sessão; T013 a T032 na segunda; T033 e T034 na terceira.
 
   | Tarefa | Commit |
   | --- | --- |
@@ -45,7 +45,8 @@
   | T031 | `8d5f7cf` build(config): RUN_MIGRATIONS_ON_START e versão no .env.example |
   | T032 (correção) | `f3bba02` fix(core): conferir_banco não acusa falha de conexão como collation ausente (E-023) |
   | T032 | marcada em `8608e2a` chore(handoff): 005 após tarefa T032 (a tarefa não tem commit próprio) |
-  | T033 | marcada no commit deste handoff (ação externa no Neon, sem commit próprio) |
+  | T033 | marcada em `303ba7c` chore(handoff): 005 após tarefa T033 (ação externa no Neon) |
+  | T034 | marcada no commit deste handoff (ação externa no Render e no GitHub) |
 
 - **Resultado da T033 (Neon, feito pela pessoa responsável no console em 2026-12-10, conferido
   pelo agente com prints e texto das consultas; nenhum segredo registrado):**
@@ -63,13 +64,38 @@
     o agente não o usa nem o apaga. O contrato `deploy.md` fala em "Free (1 projeto)"; o plano
     Free do Neon aceita mais de um projeto, então isso não muda nada no deploy.
 
+- **Resultado da T034 (Render e GitHub, feitos pela pessoa responsável em 2026-12-10 seguindo a
+  lista do agente; nenhum segredo registrado):**
+  - Render: Web Service `lacrei-consultas-api`, Docker, Free, repositório e branch `main`,
+    endereço **`https://lacrei-consultas-api.onrender.com`** (sem sufixo, então
+    `DJANGO_ALLOWED_HOSTS=lacrei-consultas-api.onrender.com` ficou como foi digitado). Conferidos
+    pela pessoa: **Auto-Deploy Off** e **Health Check Path `/api/v1/health/`**. Região escolhida:
+    Virginia (US East), pela lista; não foi conferida por print;
+  - variáveis do serviço: `APP_ENV=production`, `DJANGO_SECRET_KEY` (gerada no terminal da
+    pessoa, não guardada), `DJANGO_ALLOWED_HOSTS`, `DATABASE_URL` (conexão direta do Neon, sem
+    `-pooler`), `THROTTLE_NUM_PROXIES=1`, `THROTTLE_RATE_TOKEN=5/min`, `THROTTLE_RATE_ANON=60/hour`,
+    `THROTTLE_RATE_USER=1000/hour`, `PORT=8000`, `WEB_CONCURRENCY=2`. Não definidas:
+    `CORS_ALLOWED_ORIGINS` (ausente vale lista vazia, `env_origins`), `DJANGO_SETTINGS_MODULE`,
+    `APP_VERSION`, `RUN_MIGRATIONS_ON_START`, `DJANGO_DEBUG` e **nenhuma `POSTGRES_*`**;
+  - GitHub: ambiente **`producao`** com regra de branch só `main`, segredos de ambiente
+    `RENDER_DEPLOY_HOOK_URL` e `DATABASE_URL` e variável `PRODUCAO_URL =
+    https://lacrei-consultas-api.onrender.com` (conferidos pela pessoa: sim para todos);
+  - **Desvio da opção (b) (para "Desvios" da T042):** ao criar o serviço, o Render faz um
+    primeiro deploy sozinho ("First Deploy"), mesmo com Auto-Deploy Off. Ele usou a `main` de
+    então (`7d0c434`, código da 004) e **falhou como esperado** ("Exited with status 1"): o
+    `production.py` da 004 exige as `POSTGRES_*` (`require_env`, linha 10), que não existem no
+    Render, e parou antes do `wait_for_db` e do `migrate` do entrypoint antigo. Nenhuma conexão
+    com o Neon, nenhuma tabela criada. **Armadilha**: não acrescentar `POSTGRES_*` no Render para
+    "consertar" esse deploy; com elas, o entrypoint da 004 rodaria `migrate` no Neon a partir da
+    imagem (contra o FR-006). O serviço fica "Deploy failed" até o job `deploy` da `main` publicar
+    o merge desta spec. **Não usar "Manual Deploy"** antes do merge.
+
 - **Em andamento (o que ficou pela metade e onde):** nada. Árvore limpa depois deste commit.
-- **Próxima tarefa:** T034 (fase 6, **PARADA**, feita pela pessoa responsável no Render e no
-  GitHub, com a lista preparada pelo agente a partir de `contracts/deploy.md` e
-  `contracts/configuracao.md`): Web Service Docker, Free, região Virginia (US East), Auto-Deploy
-  Off, Health Check Path `/api/v1/health/`, variáveis do serviço; ambiente `producao` no GitHub
-  com regra de branch só `main`, segredos `RENDER_DEPLOY_HOOK_URL` e `DATABASE_URL` e variável
-  `PRODUCAO_URL`. Nenhuma ação externa sem confirmação, uma a uma.
+- **Próxima tarefa:** pela opção (b), T035 a T037 só depois do merge. Antes do PR vêm as tarefas
+  da fase 7 que não dependem de produção: **T038** em diante (ADRs, notas, `DECISOES_E_ERROS.md`,
+  AGENTS.md, ROADMAP, converge), com os valores medidos marcados "a medir no primeiro deploy pela
+  main". Depois, T045 (publicar a branch e abrir o PR), **só com confirmação da pessoa
+  responsável**.
 - **Decisão da fase 6 (tomada pela pessoa responsável em 2026-12-10): opção (b), primeiro deploy
   depois do merge**, pelo job `deploy` da `main`. Consequências para quem continuar:
   - ordem: T033 (Neon) → T034 (Render e GitHub, com Auto-Deploy Off e o ambiente `producao`) →
