@@ -47,9 +47,21 @@
   | T032 | marcada no commit deste handoff (a tarefa não tem commit próprio) |
 
 - **Em andamento (o que ficou pela metade e onde):** nada. Árvore limpa depois deste commit.
-- **Próxima tarefa:** T033 (fase 6, **PARADA**, conduzida pela pessoa responsável). Antes dela,
-  a decisão do topo da fase 6: primeiro deploy **(a) antes do merge**, pelo painel do Render, ou
-  **(b) depois do merge**, pelo job `deploy`. Nenhuma ação externa sem confirmação, uma a uma.
+- **Próxima tarefa:** T033 (fase 6, **PARADA**, conduzida pela pessoa responsável numa sessão
+  nova): criar o projeto no Neon com PostgreSQL 17 e conferir a collation `pt-BR-x-icu` no editor
+  SQL. Nenhuma ação externa sem confirmação, uma a uma.
+- **Decisão da fase 6 (tomada pela pessoa responsável em 2026-12-10): opção (b), primeiro deploy
+  depois do merge**, pelo job `deploy` da `main`. Consequências para quem continuar:
+  - ordem: T033 (Neon) → T034 (Render e GitHub, com Auto-Deploy Off e o ambiente `producao`) →
+    publicar a branch e abrir o PR (T045, só com confirmação) → merge → T035 (primeiro deploy pelo
+    job e primeira conta) → T036 (medições) → T037;
+  - a T033 vem **antes do merge**: se a collation não existir, o plano B da R4 (migration com
+    `CreateCollation`) precisa de decisão e de código nesta branch, antes do PR;
+  - o PR desta spec entra com os valores marcados "a medir (T037)" no README, no
+    `docs/ROLLBACK.md` e nos ADRs; as medições voltam num PR de acompanhamento (T037: escrever
+    "a medir no primeiro deploy pela main" onde faltar valor e registrar a pendência aqui);
+  - o Render aponta para a `main` desde o início, como diz o `contracts/deploy.md`; não há deploy
+    pelo painel antes do merge.
 - **Estado de testes e lint:** suíte inteira verde com **493 testes** (463 ao fim da fase 2;
   +30 nesta sessão: 14 em `test_database_url.py`, 8 em `test_configuracao.py`, 4 em
   `test_conferir_banco.py`, 4 em `test_entrypoint.py`). **Cobertura total 99%**
