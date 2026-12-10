@@ -145,6 +145,24 @@ class AtualizarProfissionalTests(TestCase):
             atualizar_profissional(self.segundo, {"email": "A@exemplo.org"})
         self.assertEqual(contexto.exception.details, {"email": [MENSAGEM_EMAIL_EM_USO]})
 
+    def test_atualizar_cadastro_excluido_depois_da_leitura_levanta_not_found(self):
+        # A view já leu o cadastro quando outra requisição o exclui.
+        lido_pela_view = Profissional.objects.get(pk=self.segundo.pk)
+        excluir_profissional(self.segundo.pk)
+        with self.assertRaises(NotFound):
+            atualizar_profissional(lido_pela_view, {"cidade": "Olinda"})
+        self.segundo.refresh_from_db()
+        self.assertFalse(self.segundo.ativo)
+        self.assertNotEqual(self.segundo.cidade, "Olinda")
+
+    def test_atualizar_parcial_nao_desfaz_campo_gravado_por_outro_pedido(self):
+        lido_pela_view = Profissional.objects.get(pk=self.segundo.pk)
+        Profissional.objects.filter(pk=self.segundo.pk).update(bairro="Boa Vista")
+        atualizar_profissional(lido_pela_view, {"cidade": "Olinda"})
+        self.segundo.refresh_from_db()
+        self.assertEqual(self.segundo.cidade, "Olinda")
+        self.assertEqual(self.segundo.bairro, "Boa Vista")
+
 
 class ExcluirProfissionalTests(TestCase):
     def test_excluir_marca_inativo_e_atualiza_data(self):

@@ -97,23 +97,35 @@ def atualizar_profissional(profissional: Profissional, dados: dict[str, Any]) ->
     """Aplica `dados` (completos ou parciais), com a mesma regra de unicidade da criação.
 
     Manter o próprio registro ou e-mail não é conflito.
+
+    A linha é relida com trava (`select_for_update`) e só se ainda estiver ativa: uma exclusão
+    feita entre a leitura da view e esta gravação vira NotFound, em vez de o `save` regravar
+    `ativo=True`. Só as colunas enviadas são gravadas, para dois pedidos simultâneos em campos
+    diferentes não desfazerem um ao outro.
     """
-    registro = dados.get("registro_profissional", profissional.registro_profissional)
-    email = dados.get("email", profissional.email)
-    conflitos = conflitos_de_unicidade(registro, email, ignorar_id=profissional.pk)
-    if conflitos:
-        raise ConflictError(conflitos)
-    for campo, valor in dados.items():
-        setattr(profissional, campo, valor)
     try:
         with transaction.atomic():
-            profissional.save()
+            atual = (
+                Profissional.objects.select_for_update()
+                .filter(pk=profissional.pk, ativo=True)
+                .first()
+            )
+            if atual is None:
+                raise NotFound()
+            registro = dados.get("registro_profissional", atual.registro_profissional)
+            email = dados.get("email", atual.email)
+            conflitos = conflitos_de_unicidade(registro, email, ignorar_id=atual.pk)
+            if conflitos:
+                raise ConflictError(conflitos)
+            for campo, valor in dados.items():
+                setattr(atual, campo, valor)
+            atual.save(update_fields=[*dados, "atualizado_em"])
     except IntegrityError as exc:
         conflito = _conflito_da_restricao(exc)
         if conflito is None:
             raise
         raise conflito from None
-    return profissional
+    return atual
 
 
 def excluir_profissional(profissional_id: uuid.UUID) -> None:
