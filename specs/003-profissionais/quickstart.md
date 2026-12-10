@@ -12,6 +12,10 @@ requisito que prova. Contratos em [contracts/](contracts/).
 - Uma conta da API (spec 002). Se ainda não existir:
   `docker compose exec web python manage.py createsuperuser --username equipe --email ""`.
 - `curl`. Os exemplos usam sintaxe de shell POSIX (Git Bash no Windows).
+- **Windows**: o `curl` do Git Bash recebe os argumentos na página de código do sistema, não em
+  UTF-8, e um `-d` com acento (`Consolação`) chega à API como JSON inválido (400 `parse_error`,
+  erro E-013). Nos passos com acento no corpo (4 e 8), grave o JSON num arquivo UTF-8 e envie com
+  `--data-binary @corpo.json` no lugar do `-d '...'`. Em Linux e macOS, o `-d` funciona.
 
 ## 1. Testes, lint e cobertura
 

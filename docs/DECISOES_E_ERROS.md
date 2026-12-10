@@ -205,6 +205,21 @@ exata do Python.
 - **Como evitar:** conferir `git diff` de documentação antes do commit, não só testes e lint.
 - **Origem:** Claude Code
 
+### E-013 — Corpo com acento enviado pelo `curl` do Git Bash chegava como JSON inválido
+- **Data / spec:** 2026-12-09 · 003
+- **Sintoma:** na validação do quickstart (T023), o passo 4 (`-d` com `"Consolação"` e
+  `"São Paulo"`) respondeu 400 `parse_error`; o mesmo corpo sem acento respondia 201.
+- **Causa raiz:** o `curl` do Git for Windows (`/mingw64/bin/curl`, 8.7.1) recebe os argumentos
+  convertidos para a página de código ANSI do Windows; o `ç` sai como um byte que não é UTF-8
+  válido, e o parser JSON recusa o corpo. A API está correta: o mesmo corpo lido de um arquivo
+  UTF-8 com `--data-binary @arquivo` respondeu 201.
+- **Correção:** nota no quickstart da 003 (pré-requisitos) e no README (exemplos de
+  profissionais) para usar `--data-binary @corpo.json` no Windows (commit
+  `docs(profissionais): corpo com acento por arquivo UTF-8 no curl do Git Bash`).
+- **Como evitar:** exemplos de `curl` com texto acentuado citam a alternativa por arquivo; a
+  validação do quickstart no Windows usa arquivo.
+- **Origem:** ambiente (Git Bash no Windows), encontrado pelo Claude Code
+
 ### Desvios do `tasks.md` na spec 002
 1. **Contrato `texto.md`:** citava "Este campo não pode ser em branco." como a mensagem do DRF
    para campo vazio, mas a tradução pt-BR do DRF 3.18 é "Este campo pode não estar em branco."

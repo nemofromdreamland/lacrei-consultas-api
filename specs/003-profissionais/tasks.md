@@ -260,7 +260,7 @@ dá 409 com o campo em `details`; atualização para dado de outro dá 409; corr
 - [X] T022 Atualizar `docs/DECISOES_E_ERROS.md`: "Dependências adicionadas" sem linha nova (registrar numa frase que a 003 não acrescentou dependência e que `django-filter` foi descartada, R7); melhorias novas (confirmar ICU `pt-BR-x-icu` no PostgreSQL de produção, na 005; schema OpenAPI das rotas de profissionais e do 409, na 005, junto de M-004 e M-009; política de retenção dos cadastros inativos; busca sem diferença de acentos, se pedida); erros encontrados durante a implementação (se houver), no formato E-NNN; seção "Desvios do `tasks.md` na spec 003" (se houver).
   - Cobre: P7, P8.
   - Commit: `docs(decisoes): melhorias, erros e desvios da spec 003`
-- [ ] T023 Validar pelo [quickstart.md](quickstart.md), passos 1 a 11, com `docker compose up --build` (sem sobrescrever o `.env` local; nunca `docker compose down -v`). Conferir a cobertura total (SC-007 ≥ 70%). Se algum passo falhar, corrigir na tarefa responsável com commit próprio e registrar o erro em `docs/DECISOES_E_ERROS.md`.
+- [X] T023 Validar pelo [quickstart.md](quickstart.md), passos 1 a 11, com `docker compose up --build` (sem sobrescrever o `.env` local; nunca `docker compose down -v`). Conferir a cobertura total (SC-007 ≥ 70%). Se algum passo falhar, corrigir na tarefa responsável com commit próprio e registrar o erro em `docs/DECISOES_E_ERROS.md`.
   - Cobre: SC-001 a SC-007 (validação manual), quickstart.
   - Commit: nenhum, salvo correções.
 - [ ] T024 Rodar `/speckit-converge` para conferir o código contra spec, plan e contratos; implementar as tarefas que ele acrescentar antes de seguir.

@@ -263,7 +263,9 @@ A ordem padrão é por nome social em ordem alfabética do português (`Álvaro`
 paginação não repetir nem pular cadastros. A resposta traz `count`, `next`, `previous` e
 `results`. E-mail, telefone e registro não são filtros, para não levar dado de contato à URL.
 
-**Exemplos** (shell POSIX, como o Git Bash; o token vem da seção Autenticação):
+**Exemplos** (shell POSIX, como o Git Bash; o token vem da seção Autenticação). No Windows, o
+`curl` do Git Bash não envia em UTF-8 os acentos de um `-d` (a API responde 400 `parse_error`):
+grave o corpo num arquivo UTF-8 e use `--data-binary @corpo.json` (erro E-013).
 
 ```bash
 AUTH="Authorization: Bearer <access>"
