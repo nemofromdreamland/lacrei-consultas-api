@@ -3,7 +3,10 @@
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
+from django.test import override_settings
+from django.urls import URLPattern, URLResolver, get_resolver
 from django.utils import timezone
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.test import APITestCase
 from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 
@@ -11,6 +14,9 @@ from apps.core.tests.utils import EnvelopeAssertionsMixin, capturar_logs
 
 URL_OBTER = "/api/v1/auth/token/"
 URL_RENOVAR = "/api/v1/auth/token/refresh/"
+URL_PROTEGIDA = "/api/v1/protegida/"
+WWW_AUTHENTICATE = 'Bearer realm="api"'
+ROTAS_PUBLICAS = {"health", "token_obter", "token_renovar"}
 SENHA = "senha-de-teste-1234"
 
 User = get_user_model()
@@ -210,3 +216,107 @@ class AvisoDeAutenticacaoTests(AutenticacaoMixin, APITestCase):
         captura = capturar_logs(self, "api.auth")
         self.assertEqual(self.obter_tokens().status_code, 200)
         self.assertEqual(captura.linhas, [])
+
+
+def _rotas(padroes, prefixo: str = ""):
+    """Percorre a URLconf inteira: (caminho, padrão) de cada rota final."""
+    for padrao in padroes:
+        caminho = prefixo + str(padrao.pattern)
+        if isinstance(padrao, URLResolver):
+            yield from _rotas(padrao.url_patterns, caminho)
+        elif isinstance(padrao, URLPattern):
+            yield caminho, padrao
+
+
+@override_settings(ROOT_URLCONF="apps.core.tests.urls_protegidas")
+class RotaProtegidaTests(AutenticacaoMixin, APITestCase):
+    def access(self) -> str:
+        return self.obter_tokens().json()["access"]
+
+    def chamar(self, autorizacao: str | None = None, metodo: str = "get"):
+        cabecalhos = {} if autorizacao is None else {"HTTP_AUTHORIZATION": autorizacao}
+        return getattr(self.client, metodo)(URL_PROTEGIDA, **cabecalhos)
+
+    def assertNaoAutorizado(self, response, code: str) -> dict:
+        erro = self.assertEnvelope(response, 401, code)
+        self.assertEqual(response["WWW-Authenticate"], WWW_AUTHENTICATE)
+        self.assertIsNone(erro["details"])
+        return erro
+
+    def test_rota_protegida_com_access_valido_responde_200(self):
+        for metodo in ("get", "post"):
+            with self.subTest(metodo=metodo):
+                response = self.chamar(f"Bearer {self.access()}", metodo)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json(), {"ok": True})
+
+    def test_fluxo_completo_obter_usar_renovar_e_usar_novo_access(self):
+        tokens = self.obter_tokens().json()
+        self.assertEqual(self.chamar(f"Bearer {tokens['access']}").status_code, 200)
+        renovado = self.client.post(URL_RENOVAR, {"refresh": tokens["refresh"]}, format="json")
+        self.assertEqual(renovado.status_code, 200)
+        novo_access = renovado.json()["access"]
+        self.assertNotEqual(novo_access, tokens["access"])
+        self.assertEqual(self.chamar(f"Bearer {novo_access}").status_code, 200)
+
+    def test_rota_protegida_sem_credencial_retorna_401_not_authenticated(self):
+        for metodo in ("get", "post"):
+            with self.subTest(metodo=metodo):
+                self.assertNaoAutorizado(self.chamar(None, metodo), "not_authenticated")
+
+    def test_esquema_basic_retorna_401_not_authenticated(self):
+        response = self.chamar("Basic ZXF1aXBlLWxhY3JlaTpzZW5oYQ==")
+        self.assertNaoAutorizado(response, "not_authenticated")
+
+    def test_bearer_sem_token_ou_com_dois_valores_retorna_401_authentication_failed(self):
+        for autorizacao in ("Bearer", f"Bearer {self.access()} extra"):
+            with self.subTest(autorizacao=autorizacao[:12]):
+                self.assertNaoAutorizado(self.chamar(autorizacao), "authentication_failed")
+
+    def test_access_expirado_adulterado_malformado_ou_refresh_retorna_401_token_not_valid(self):
+        expirado = AccessToken.for_user(self.conta)
+        expirado.set_exp(from_time=timezone.now() - timedelta(hours=1))
+        tokens = self.obter_tokens().json()
+        casos = {
+            "expirado": str(expirado),
+            "adulterado": adulterar(tokens["access"]),
+            "malformado": "nao-e-um-jwt",
+            "de renovação": tokens["refresh"],
+        }
+        for caso, token in casos.items():
+            with self.subTest(caso=caso):
+                self.assertNaoAutorizado(self.chamar(f"Bearer {token}"), "token_not_valid")
+
+    def test_conta_desativada_ou_apagada_apos_emissao_retorna_401(self):
+        for caso in ("desativada", "apagada"):
+            with self.subTest(caso=caso):
+                conta = User.objects.create_user(username=f"conta-{caso}", password=SENHA)
+                access = self.obter_tokens(f"conta-{caso}").json()["access"]
+                if caso == "desativada":
+                    conta.is_active = False
+                    conta.save()
+                else:
+                    conta.delete()
+                self.assertNaoAutorizado(self.chamar(f"Bearer {access}"), "authentication_failed")
+
+    def test_health_com_token_invalido_continua_200(self):
+        response = self.client.get("/api/v1/health/", HTTP_AUTHORIZATION="Bearer nao-e-um-jwt")
+        self.assertEqual(response.status_code, 200)
+
+    def test_rota_inexistente_com_ou_sem_credencial_retorna_404(self):
+        for autorizacao in (None, f"Bearer {self.access()}", "Bearer nao-e-um-jwt"):
+            with self.subTest(com_credencial=autorizacao is not None):
+                cabecalhos = {} if autorizacao is None else {"HTTP_AUTHORIZATION": autorizacao}
+                response = self.client.get("/api/v1/nao-existe/", **cabecalhos)
+                self.assertEnvelope(response, 404, "not_found")
+
+    @override_settings(ROOT_URLCONF="config.urls")
+    def test_apenas_tres_rotas_sao_publicas(self):
+        publicas = set()
+        for caminho, padrao in _rotas(get_resolver("config.urls").url_patterns):
+            with self.subTest(rota=caminho):
+                view = getattr(padrao.callback, "cls", None)
+                self.assertIsNotNone(view, f"Rota {caminho} não é view do DRF.")
+                if IsAuthenticated not in view.permission_classes:
+                    publicas.add(padrao.name)
+        self.assertEqual(publicas, ROTAS_PUBLICAS)
