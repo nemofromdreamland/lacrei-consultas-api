@@ -272,7 +272,7 @@ na CI; HTTPS obrigatório em produção, exceto health.
 **Independent Test**: checagem local com 0 alertas; em configuração de produção, HTTP → 301 para
 HTTPS (health responde 200); HSTS só por HTTPS; em desenvolvimento, nada disso.
 
-- [ ] T021 [US6] Em `apps/core/exceptions.py`, criar `csrf_failure(request: HttpRequest, reason: str = "") -> JsonResponse` que responde 403 `permission_denied` no envelope (via `_resposta_django`), sem repetir `reason`. Teste em `apps/core/tests/test_erros.py`: `test_falha_de_csrf_responde_403_permission_denied_no_envelope` (chamada direta com `RequestFactory`).
+- [X] T021 [US6] Em `apps/core/exceptions.py`, criar `csrf_failure(request: HttpRequest, reason: str = "") -> JsonResponse` que responde 403 `permission_denied` no envelope (via `_resposta_django`), sem repetir `reason`. Teste em `apps/core/tests/test_erros.py`: `test_falha_de_csrf_responde_403_permission_denied_no_envelope` (chamada direta com `RequestFactory`).
   - Cobre: P4 (CSRF no envelope), contrato erros.md.
   - Commit: `feat(core): falha de CSRF no envelope de erro`
 - [ ] T022 [compartilhado] Em `config/settings/base.py`: `MIDDLEWARE` final na ordem de [contracts/configuracao.md](contracts/configuracao.md#ordem-dos-middlewares) (acrescenta `django.middleware.csrf.CsrfViewMiddleware` e `django.middleware.clickjacking.XFrameOptionsMiddleware` depois do `CommonMiddleware`) e `CSRF_FAILURE_VIEW = "apps.core.exceptions.csrf_failure"`. Depende de T021.

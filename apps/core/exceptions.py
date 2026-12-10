@@ -121,6 +121,11 @@ def permission_denied(request: HttpRequest, exception: Exception) -> JsonRespons
     return _resposta_django("permission_denied", 403)
 
 
+def csrf_failure(request: HttpRequest, reason: str = "") -> JsonResponse:
+    """CSRF_FAILURE_VIEW: 403 no envelope em vez da página HTML do Django; `reason` não sai."""
+    return _resposta_django("permission_denied", 403)
+
+
 def page_not_found(request: HttpRequest, exception: Exception) -> JsonResponse:
     return _resposta_django("not_found", 404)
 
