@@ -115,6 +115,108 @@ Na mesma revisão, dois ajustes menores sem erro observado: `.dockerignore` pass
 qualquer `.env*` (antes só `.env`) e a chave do cache do Poetry na CI passou a incluir a versão
 exata do Python.
 
+### E-006 — simplejwt respondia 500 ao renovar o token de uma conta apagada
+- **Data / spec:** 2026-12-09 · 002
+- **Sintoma:** lendo o código do `TokenRefreshSerializer` da versão 5.5.1 durante a pesquisa (R3),
+  a renovação faz `User.objects.get(...)` sem tratar `DoesNotExist`; com a conta apagada depois
+  da emissão do token, a exceção não tratada viraria 500 `internal_error`.
+- **Causa raiz:** defeito da biblioteca: a conta inativa é tratada (`USER_AUTHENTICATION_RULE`),
+  a apagada não.
+- **Correção:** `RenovarTokenSerializer` em `apps/core/autenticacao.py` converte o
+  `DoesNotExist` em `AuthenticationFailed` (401, como a conta inativa), sem mexer no handler de
+  exceções, que esconderia outros `DoesNotExist` reais (commit
+  `feat(core): obter e renovar token JWT com envelope de erro`, `886f383`).
+- **Como evitar:** teste `test_renovar_de_conta_apagada_retorna_401_e_nao_500`; ADR 0010.
+- **Origem:** Claude Code (pesquisa antes de implementar)
+
+### E-007 — `check --deploy` terminava com código 0 mesmo com alertas
+- **Data / spec:** 2026-12-09 · 002
+- **Sintoma:** com as settings de produção, `manage.py check --deploy` listava 4 alertas
+  (`security.W002`, `W003`, `W004`, `W008`) e saía com código 0; um passo de CI com esse comando
+  ficaria verde com alertas.
+- **Causa raiz:** o Django só falha a partir de `ERROR` por padrão; os alertas de segurança são
+  `WARNING`.
+- **Correção:** toda checagem usa `--fail-level WARNING` (CI, README, AGENTS.md e contrato
+  `configuracao.md`; commit `ci: checagem de segurança de produção sem alertas no job lint`,
+  `91681e3`). Prova de reprovação: sem `SECURE_SSL_REDIRECT`, código 1 com `security.W008`.
+- **Como evitar:** comentário no YAML da CI; ADR 0015.
+- **Origem:** Claude Code (medido na pesquisa)
+
+### E-008 — Taxas de limite fixadas na importação do DRF
+- **Data / spec:** 2026-12-09 · 002
+- **Sintoma:** nos testes de limite, `override_settings(REST_FRAMEWORK=...)` com taxas baixas não
+  mudava nada: o limite continuava em 60/hora e os testes não chegavam ao 429.
+- **Causa raiz:** `SimpleRateThrottle.THROTTLE_RATES` é lido de `api_settings` quando a classe é
+  importada; mudar as settings depois não altera o atributo. Além disso, com `LocMemCache` a
+  contagem anônima se acumularia entre todos os testes da suíte.
+- **Correção:** `mock.patch.object(SimpleRateThrottle, "THROTTLE_RATES", {...})` e
+  `cache.clear()` no `setUp`; `DummyCache` em `config/settings/test.py` e `LocMemCache` só em
+  `test_limites.py` (commits `87fd3fe` e `ee1f5ae`).
+- **Como evitar:** armadilhas 2 e 3 do `tasks.md` da 002; comentário em `config/settings/test.py`;
+  ADR 0013.
+- **Origem:** Claude Code (pesquisa e `/speckit-analyze`, achado I3)
+
+### E-009 — Expressão de HTML da pesquisa recusaria `a < b`
+- **Data / spec:** 2026-12-09 · 002
+- **Sintoma:** a primeira versão de R6 usava `<\s*[A-Za-z!/?]`; o `\s*` faz `a < b` casar como
+  início de tag, e um texto legítimo de observação seria recusado com 400.
+- **Causa raiz:** o navegador só reconhece uma tag quando a letra vem logo depois do `<`; o `\s*`
+  ia além do que é marcação.
+- **Correção:** expressão `<[A-Za-z!/?]`, corrigida em R6 antes de implementar (achado I1 do
+  `/speckit-analyze`) e implementada em `apps/core/sanitizers.py` (commit
+  `feat(core): SanitizedCharField que recusa HTML e caracteres de controle`, `46ae442`).
+- **Como evitar:** testes com `a < b`, `<3` e `5 > 3` aceitos em `test_sanitizacao.py`; ADR 0011.
+- **Origem:** Claude Code (plano), encontrado pelo `/speckit-analyze`
+
+### E-010 — Rota protegida sem credencial respondia 403 em vez de 401
+- **Data / spec:** 2026-12-09 · 002
+- **Sintoma:** na 001, uma rota protegida chamada sem credencial respondia 403
+  `not_authenticated`; a spec 002 (FR-005) e a constituição (P2) pedem 401.
+- **Causa raiz:** com `DEFAULT_AUTHENTICATION_CLASSES = []`, o DRF não tem esquema para o
+  cabeçalho `WWW-Authenticate` e, por regra, troca 401 por 403.
+- **Correção:** com `JWTAuthentication` como padrão, a resposta passou a ser 401 com
+  `WWW-Authenticate: Bearer realm="api"` (commit `70979cc`). **Mudança de comportamento visível**,
+  a citar no PR; não há cliente afetado, porque ainda não existe rota de domínio.
+- **Como evitar:** testes de 401 em `test_autenticacao.py`; contrato `erros.md`; ADR 0010.
+- **Origem:** Claude Code (medido na pesquisa)
+
+### E-011 — Regras do bandit no Ruff com falso positivo de senha
+- **Data / spec:** 2026-12-09 · 002
+- **Sintoma:** `ruff check` apontava `S105`/`S106` (senha escrita no código) em constantes como
+  `URL_TOKEN` e em `password="..."` com texto literal nos testes (T013, T014, T018 e T024).
+- **Causa raiz:** as regras S105/S106 procuram nomes que contêm `token` ou `password`, sem saber
+  se o valor é segredo.
+- **Correção:** renomear (`URL_OBTER`, parâmetro `senha` nos helpers de teste), sem `# noqa` e sem
+  mexer no `pyproject.toml`.
+- **Como evitar:** nos testes, evitar `token` e `password` em nomes de constantes e variáveis com
+  valor literal.
+- **Origem:** Claude Code
+
+### E-012 — Título "Melhorias propostas" apagado deste arquivo
+- **Data / spec:** 2026-12-09 · 002 (erro da 001)
+- **Sintoma:** a tabela de melhorias aparecia logo depois do E-005, sem título de seção.
+- **Causa raiz:** ao inserir o E-003, o commit `7a8a925` (spec 001) substituiu a linha
+  `## Melhorias propostas` em vez de inserir antes dela.
+- **Correção:** título restaurado na T032 da spec 002.
+- **Como evitar:** conferir `git diff` de documentação antes do commit, não só testes e lint.
+- **Origem:** Claude Code
+
+### Desvios do `tasks.md` na spec 002
+1. **Contrato `texto.md`:** citava "Este campo não pode ser em branco." como a mensagem do DRF
+   para campo vazio, mas a tradução pt-BR do DRF 3.18 é "Este campo pode não estar em branco."
+   (conferida no pacote instalado). O teste da T010 confere o código `blank`, não o texto; a
+   citação foi corrigida no contrato na T032.
+2. **T003:** `env_origins` também exige que a origem seja exatamente `esquema://host[:porta]`,
+   recusando `https://x.org?` e `https://x.org#`, que o `urlsplit` deixaria passar.
+3. **T013, T014, T018 e T024:** contornos de falso positivo do Ruff (E-011).
+4. **T020:** o helper que importa settings com ambiente controlado saiu de
+   `test_configuracao.py` para `apps/core/tests/utils.py` (`importar_settings`) já na T020; a
+   T024, que previa essa mudança, só o reutiliza.
+5. **T024:** os testes de redirecionamento ligam as opções de HTTPS lidas do próprio
+   `config.settings.production` (importado com ambiente controlado), em vez de repetir os valores
+   num `override_settings`; assim testam a configuração real de produção.
+
+## Melhorias propostas
 
 | ID | Melhoria | Motivo | Esforço (P/M/G) | Prioridade |
 | --- | --- | --- | --- | --- |
@@ -123,7 +225,10 @@ exata do Python.
 | M-003 | `statement_timeout` por conexão no health | Um banco que aceita a conexão mas não responde não é limitado pelo `connect_timeout` de 3 s e pode prender o health até o `--timeout 30` do gunicorn (risco aceito no ADR 0006) | P | Média |
 | M-004 | Schema OpenAPI cobrindo o health e as respostas de erro da 001 | Pendência da spec 005 (constituição P7, seção Vigência); até lá o contrato vive em `specs/001-fundacao/contracts/` | P | Alta (na 005) |
 | M-005 | Tirar as migrations do entrypoint do contêiner | Com mais de uma instância subindo junto, duas podem migrar ao mesmo tempo; pendência da 005 (ADR 0007) | P | Alta (na 005) |
-| M-006 | Log de erro inesperado sem a mensagem da exceção | O traceback em `api.errors` (e em `django.request`) inclui a mensagem da exceção, que pode trazer valores de linhas do banco (ex.: `IntegrityError` com e-mail). Na 001 não há dado pessoal, mas a regra de logs sem dados pessoais precisa cobrir isso; pendência da 002 (logs) | P | Alta (na 002) |
+| M-006 | Log de erro inesperado sem a mensagem da exceção | O traceback em `api.errors` (e em `django.request`) inclui a mensagem da exceção, que pode trazer valores de linhas do banco (ex.: `IntegrityError` com e-mail). Na 001 não há dado pessoal, mas a regra de logs sem dados pessoais precisa cobrir isso; pendência da 002 (logs) | P | **Resolvida na 002**: `JsonFormatter` (T005) registra só tipo, pilha e causas, sem a mensagem (ADR 0014) |
+| M-007 | Cache compartilhado para os limites de requisição e `THROTTLE_NUM_PROXIES` da plataforma | Com contagem em memória, o limite efetivo é multiplicado pelo número de workers e instâncias e zera ao reiniciar; atrás do proxy, `0` contaria todos como o IP do proxy (ADR 0013) | P | Alta (na 005) |
+| M-008 | Retirar a exceção do health no redirecionamento para HTTPS | O health responde por HTTP puro em produção só porque ainda não se conhece a plataforma; confirmar as verificações internas e retirar (ADR 0015) | P | Média (na 005) |
+| M-009 | Schema OpenAPI das rotas de token e das respostas 401 e 429 | Constituição P7, seção Vigência: vale a partir da 005; até lá o contrato vive em `specs/002-seguranca-auth-logs/contracts/` | P | Alta (na 005) |
 
 ## Dependências adicionadas
 
@@ -135,6 +240,8 @@ exata do Python.
 | `gunicorn` | `~27.0.1` | Servidor WSGI do contêiner; `runserver` não serve para produção (ADR 0008) | 001 |
 | `ruff` (dev) | `0.17.6` | Lint e formatação (P1); versão exata porque versões novas mudam a formatação | 001 |
 | `coverage` (dev) | `~7.18.0` | Cobertura com `fail_under = 70` (P2) | 001 |
+| `djangorestframework-simplejwt` | `~5.5.1` | Autenticação JWT pedida na spec: obter e renovar token, tokens sem estado com expiração, sem tabela nova (ADR 0010). Traz `pyjwt` como dependência transitiva | 002 |
+| `django-cors-headers` | `~4.9.0` | CORS com preflight, `Vary: Origin` e cabeçalhos de resposta testados, só para as origens listadas (ADR 0012) | 002 |
 
 ## Emendas da constituição
 

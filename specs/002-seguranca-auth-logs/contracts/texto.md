@@ -14,7 +14,7 @@ Ordem de validação e resultado (400 `validation_error`, mensagem em `details.<
 | # | Entrada | Resultado | Mensagem |
 | --- | --- | --- | --- |
 | 1 | Espaços nas pontas | removidos; o restante segue | — |
-| 2 | Vazio depois de remover espaços (com `allow_blank=False`, o padrão) | recusa | mensagem do DRF em pt-BR ("Este campo não pode ser em branco.") |
+| 2 | Vazio depois de remover espaços (com `allow_blank=False`, o padrão) | recusa | mensagem do DRF em pt-BR ("Este campo pode não estar em branco.", código `blank`) |
 | 3 | Caractere de controle Unicode (`Cc`); em `multilinha=True`, `\n`, `\r` e `\t` são aceitos | recusa | "Este campo não pode conter caracteres de controle." |
 | 4 | Marcação HTML, inclusive codificada (`&lt;b&gt;`, `&amp;lt;b&amp;gt;`) ou incompleta (`<script`) | recusa | "Este campo não pode conter HTML." |
 | 5 | Mais que `max_length` caracteres (contados depois do passo 1) | recusa | mensagem do DRF em pt-BR, com o limite |
