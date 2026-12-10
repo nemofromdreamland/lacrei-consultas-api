@@ -9,7 +9,7 @@ from rest_framework import mixins, viewsets
 from apps.consultas.filtros import FiltroConsultas
 from apps.consultas.models import Consulta
 from apps.consultas.serializers import ConsultaSerializer
-from apps.consultas.services import agendar_consulta
+from apps.consultas.services import agendar_consulta, remarcar_consulta
 from apps.core.paginacao import PaginacaoPadrao
 
 
@@ -17,6 +17,7 @@ class ConsultaViewSet(
     mixins.CreateModelMixin,
     mixins.RetrieveModelMixin,
     mixins.ListModelMixin,
+    mixins.UpdateModelMixin,
     viewsets.GenericViewSet,
 ):
     serializer_class = ConsultaSerializer
@@ -29,3 +30,7 @@ class ConsultaViewSet(
 
     def perform_create(self, serializer):
         serializer.instance = agendar_consulta(serializer.validated_data)
+
+    def perform_update(self, serializer):
+        # get_object já deu 404 para inexistente ou id fora do formato; o serviço relê com trava.
+        serializer.instance = remarcar_consulta(serializer.instance.pk, serializer.validated_data)
