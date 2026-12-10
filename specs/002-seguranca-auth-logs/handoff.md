@@ -1,17 +1,21 @@
 # Handoff — spec 002-seguranca-auth-logs
 
-- **Agente e data/hora:** Claude Code (Opus 5.5) · 2026-12-10 01:15 UTC
+- **Agente e data/hora:** Claude Code (Opus 5.5) · 2026-12-10 01:25 UTC
 - **Branch e último commit:** `002-seguranca-auth-logs` · `b74037a docs(decisoes): dependências,
   erros e melhorias da spec 002; M-006 resolvida` (mais o commit deste handoff). Nada enviado ao
   remoto ainda.
-- **Concluído (IDs de tasks.md):** T001 a T033 marcadas `[X]`. Nesta sessão: T026 a T033, um
-  commit por tarefa (`a51269c` a `b74037a`; a T033 não tem commit próprio, só este handoff).
+- **Concluído (IDs de tasks.md):** T001 a T034 marcadas `[X]`. Nesta sessão: T026 a T034, um
+  commit por tarefa (`a51269c` a `b74037a`); a T033 foi registrada em `7230b52` e a T034 neste
+  commit.
+- **Resultado do `/speckit-converge` (T034):** convergido, 0 achados (29 FR, 8 SC, 30 cenários
+  de aceitação, 13 edge cases, R1–R12 e P1–P8 conferidos). Nenhuma fase de convergência
+  acrescentada ao `tasks.md`.
 - **Arquivos compartilhados alterados nesta sessão:** `.env.example` (T026, commit próprio
   `a51269c`, previsto no plan.md). O `.env` local (fora do Git) ganhou só as 8 variáveis novas,
   acrescentadas ao fim, sem mudar as existentes.
 - **Em andamento (o que ficou pela metade e onde):** nada pela metade; árvore limpa.
-- **Próxima tarefa:** T034 (`/speckit-converge`) e as tarefas que ele acrescentar. T035 (rebase,
-  push e PR) **só quando a pessoa responsável pedir**.
+- **Próxima tarefa:** T035 (ROADMAP "em revisão", rebase, push e PR) **só quando a pessoa
+  responsável pedir**.
 - **Resultado da validação pelo quickstart (T033, 2026-12-10, `docker compose up --build`):**
   1. Testes, lint e cobertura: `ruff check` e `ruff format --check` limpos; 183 testes verdes;
      cobertura total **99%** (1894 linhas, 13 sem cobertura; SC-008 ≥ 70% ok).
