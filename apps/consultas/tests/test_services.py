@@ -233,6 +233,22 @@ class RemarcarConsultaTests(TestCase):
         perto.refresh_from_db()
         self.assertEqual(perto.nome_social_pessoa_atendida, "Bruna Lima")
 
+    def test_trocar_de_profissional_perto_do_inicio_confere_a_janela(self):
+        # E-019: para a pessoa profissional de destino é uma consulta nova, a 30 s do início.
+        perto = consulta_no_banco(
+            profissional=self.profissional, inicio=AGORA + timedelta(seconds=30)
+        )
+        outra = criar_no_banco()
+        for dados in (
+            {"profissional_id": outra.pk},  # PATCH
+            {"profissional_id": outra.pk, "inicio": perto.inicio},  # PUT reenvia o início
+        ):
+            with self.subTest(dados=list(dados)), self.assertRaises(ValidationError) as contexto:
+                remarcar_consulta(perto.pk, dados, AGORA)
+            self.assertEqual(contexto.exception.detail, {"inicio": [MENSAGEM_INICIO_NO_PASSADO]})
+        perto.refresh_from_db()
+        self.assertEqual(perto.profissional_id, self.profissional.pk)
+
     def test_remarcar_para_o_passado_levanta_validation_error(self):
         with self.assertRaises(ValidationError) as contexto:
             remarcar_consulta(self.consulta.pk, {"inicio": AGORA - timedelta(hours=1)}, AGORA)

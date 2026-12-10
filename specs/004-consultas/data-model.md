@@ -71,7 +71,7 @@ Sem `Meta.ordering`: a ordem é da lista ([contracts/consultas.md](contracts/con
 
 | Pergunta | Regra | Uso |
 | --- | --- | --- |
-| Início aceitável? | `agora + 1 min <= inicio <= agora + 365 dias` | agendar; remarcar quando `inicio` é enviado e muda (ADR 0024) |
+| Início aceitável? | `agora + 1 min <= inicio <= agora + 365 dias` | agendar; remarcar quando o início ou a pessoa profissional muda (ADR 0024) |
 | Consulta alterável? | `situacao = agendada` e `inicio > agora` | remarcar, corrigir, cancelar |
 | Impede exclusão da pessoa profissional? | `situacao = agendada` e `fim > agora` | `excluir_profissional` |
 | Ocupa a agenda? | `situacao = agendada` | sobreposição |
@@ -85,7 +85,7 @@ Funções com type hints (P1), testáveis sem HTTP (FR-019). `agora` tem padrão
 | --- | --- | --- |
 | `validar_inicio(inicio, agora=None) -> None` | Confere a janela de FR-006 | `ValidationError` `inicio` (400) |
 | `agendar_consulta(dados, agora=None) -> Consulta` | `atomic` → trava a pessoa profissional ativa → janela → sobreposição → calcula `fim` → grava | `ValidationError` `profissional` ou `inicio` (400); `ConflictError` `inicio` (409) |
-| `remarcar_consulta(consulta_id, dados, agora=None) -> Consulta` | `atomic` → trava a consulta (sem `select_related`) → alterável? → trava a pessoa profissional de destino ativa → janela se `inicio` veio e mudou → sobreposição sem contar a própria → recalcula `fim` → grava só os campos mudados | `NotFound` (404); `ConflictError` estado (409); `ValidationError` (400); `ConflictError` `inicio` (409) |
+| `remarcar_consulta(consulta_id, dados, agora=None) -> Consulta` | `atomic` → trava a consulta (sem `select_related`) → alterável? → trava a pessoa profissional de destino ativa → janela se o início ou a pessoa profissional mudou → sobreposição sem contar a própria → recalcula `fim` → grava só os campos mudados | `NotFound` (404); `ConflictError` estado (409); `ValidationError` (400); `ConflictError` `inicio` (409) |
 | `cancelar_consulta(consulta_id, agora=None) -> None` | `atomic` → trava a consulta → alterável? → `situacao = cancelada` | `NotFound` (404); `ConflictError` estado (409) |
 | `tem_consulta_que_impede_exclusao(profissional_id, agora=None) -> bool` | Existe consulta `agendada` com `fim > agora`? | — |
 

@@ -27,7 +27,7 @@ profissional. `_verificar_alteravel` recusa `PUT`, `PATCH` e `DELETE` com 409 `c
 consulta está cancelada ou quando `inicio <= agora`, com o motivo em
 `details.non_field_errors`. `validar_inicio` exige `agora + 1 min <= inicio <= agora + 365 dias`
 (400), conferido ao agendar e, na remarcação, só quando `inicio` é enviado (refinado pelo
-ADR 0024: e é diferente do gravado). Não existe situação
+ADR 0024: quando o início ou a pessoa profissional muda). Não existe situação
 "realizada": consulta agendada cujo fim passou aconteceu.
 
 ## Do que abrimos mão

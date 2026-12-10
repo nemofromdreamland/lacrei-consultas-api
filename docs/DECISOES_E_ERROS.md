@@ -31,7 +31,7 @@ Cada decisão tem um arquivo próprio em `docs/adr/`. Esta tabela é o índice.
 | [0021](adr/0021-sobreposicao-e-exclusao-serializadas-por-trava-na-pessoa-profissional.md) | Sobreposição de consultas e exclusão de profissional serializadas por `select_for_update` na linha da pessoa profissional | O banco não garante a sobreposição sozinho (M-014); agendamentos da mesma pessoa profissional esperam um pelo outro; `profissionais` depende de `consultas.services` | 004 | aceita |
 | [0022](adr/0022-cancelamento-logico-e-consulta-imutavel-depois-do-inicio.md) | Cancelamento lógico pelo `DELETE` (204) e consulta alterável só antes do início (409), com início de 1 min a 365 dias à frente | Consulta passada sem correção pela API; `DELETE` que não apaga; sem desfazer cancelamento | 004 | aceita |
 | [0023](adr/0023-busca-por-profissional-como-filtro-da-lista.md) | Busca por profissional como filtro `?profissional=<id>` da lista, com período, situação e histórico de cadastros inativos | Sem rota aninhada; identificador inexistente dá lista vazia, não 404; `COUNT(*)` por página | 004 | aceita |
-| [0024](adr/0024-janela-do-inicio-conferida-so-quando-o-inicio-muda.md) | Janela do início conferida na atualização só quando o início é enviado e muda (`PUT` e `PATCH` iguais) | `PUT` com o horário atual de consulta a menos de 1 min do início passa sem conferir a janela | 004 | aceita |
+| [0024](adr/0024-janela-do-inicio-conferida-so-quando-o-inicio-muda.md) | Janela do início conferida na atualização só quando o início ou a pessoa profissional muda (`PUT` e `PATCH` iguais) | Consulta a menos de 1 min do início pode mudar de nome ou de duração sem conferir a janela | 004 | aceita |
 | [0025](adr/0025-parametro-de-lista-repetido-recusado-e-so-com-espacos-ignorado.md) | Parâmetro de lista repetido recusado (400) e só com espaços ignorado, nas listas de profissionais e de consultas | Sem busca "A ou B" pela repetição; `page` e `page_size` repetidos usam o último valor | 004 | aceita |
 
 <!-- uma linha por ADR, na ordem de criação; ex.:
@@ -312,6 +312,24 @@ exata do Python.
   travas, nunca antes.
 - **Origem:** Claude Code (código da 004), encontrado pelo Claude Code na revisão do PR
 
+### E-019 — Consulta podia trocar de pessoa profissional a menos de 1 minuto do início
+- **Data / spec:** 2026-12-10 · 004
+- **Sintoma:** na segunda revisão do PR #5 (`/code-review high`, depois da M-018): uma consulta
+  que começa em 30 s podia ser passada para outra pessoa profissional, por `PATCH` só com
+  `profissional` (desde a implementação) ou por `PUT` que reenvia o mesmo `inicio` (depois da
+  M-018). A pessoa profissional de destino ganhava uma consulta a 30 s, que o `POST` recusaria
+  com 400 (FR-006).
+- **Causa raiz:** a janela do início era conferida só quando `inicio` era enviado (e, depois da
+  M-018, quando mudava); a troca de pessoa profissional não entrava na condição, embora seja um
+  horário novo na agenda de destino.
+- **Correção:** `remarcar_consulta` confere a janela com o início final quando o início ou a
+  pessoa profissional muda; ADR 0024 ajustado antes do merge (commit
+  `fix(consultas): trocar de profissional perto do início confere a janela`).
+- **Como evitar:** `test_trocar_de_profissional_perto_do_inicio_confere_a_janela` (serviço)
+  cobre `PATCH` e `PUT` e falha no código antigo. Ao relaxar uma regra para um caso ("só o nome
+  mudou"), listar os campos que, mudando, criam o mesmo risco que a regra combate.
+- **Origem:** Claude Code (código da 004 e M-018), encontrado pelo Claude Code na revisão do PR
+
 ### Desvios do `tasks.md` na spec 002
 1. **Contrato `texto.md`:** citava "Este campo não pode ser em branco." como a mensagem do DRF
    para campo vazio, mas a tradução pt-BR do DRF 3.18 é "Este campo pode não estar em branco."
@@ -394,7 +412,7 @@ exata do Python.
 | M-015 | Política de retenção dos dados de consultas antigas | A consulta guarda o nome social da pessoa atendida sem prazo (P5, LGPD); por exemplo, anonimizar o nome depois de N anos, junto da M-012 (ADR 0020) | M | Média |
 | M-016 | Schema OpenAPI das rotas de consultas e dos motivos do 409 | Constituição P7, seção Vigência: vale a partir da 005, junto de M-004, M-009 e M-011; até lá o contrato vive em `specs/004-consultas/contracts/` | P | Alta (na 005) |
 | M-017 | Mensagem geral do 409 `conflict` mais genérica | "Os dados informados conflitam com um cadastro existente." soa estranha num `DELETE` de consulta cancelada ou de profissional com consulta, que não envia dados; o motivo certo já vai em `details`. Ex.: "A operação conflita com o estado atual do registro." (achado T1 do `/speckit-analyze` da 004) | P | Baixa |
-| M-018 | `PUT` com o mesmo `inicio` não conferir a janela | O `PUT` sempre envia `inicio`, então corrigir só o nome de uma consulta a menos de 1 min do início dá 400 pela janela; o `PATCH` só com o nome passa. Não corrigido na revisão do PR #5 porque o contrato (`contracts/consultas.md`) diz que a janela é conferida "quando `inicio` é enviado"; mudar para "quando `inicio` muda" altera o contrato | P | **Resolvida na 004** (revisão do PR #5): a janela só é conferida quando o início é enviado e muda (ADR 0024) |
+| M-018 | `PUT` com o mesmo `inicio` não conferir a janela | O `PUT` sempre envia `inicio`, então corrigir só o nome de uma consulta a menos de 1 min do início dá 400 pela janela; o `PATCH` só com o nome passa. Não corrigido na revisão do PR #5 porque o contrato (`contracts/consultas.md`) diz que a janela é conferida "quando `inicio` é enviado"; mudar para "quando `inicio` muda" altera o contrato | P | **Resolvida na 004** (revisão do PR #5): a janela só é conferida quando o início ou a pessoa profissional muda (ADR 0024, E-019) |
 | M-019 | Recusar parâmetro de lista repetido | `?situacao=agendada&situacao=cancelada` usa só o último valor e responde 200, sem aviso; vale para consultas e profissionais. Recusar com 400 seria comportamento novo, fora da spec e dos contratos; não corrigido na revisão do PR #5 | P | **Resolvida na 004** (revisão do PR #5): repetido responde 400 nas duas listas, pela função `validar_parametros_da_lista` de `apps/core/parametros.py` (ADR 0025) |
 | M-020 | Ignorar parâmetro de lista só com espaços | `?ordering=%20` (ou `situacao`, `profissional`) responde 400, enquanto `?ordering=` é ignorado; o contrato fala de parâmetro vazio, e espaço não é vazio. Harmonizar com a lista de profissionais na mesma mudança; não corrigido na revisão do PR #5 | P | **Resolvida na 004** (revisão do PR #5): vazio ou só com espaços é ignorado nas duas listas (ADR 0025) |
 | M-021 | Alinhar o AGENTS.md com os testes de serviço de momento fixo | O AGENTS.md pede datas relativas a `timezone.now()`, mas os testes de serviço da 004 usam `AGORA` fixo (10/03/2030), como decidido no `research.md` R3. Todas as chamadas recebem `AGORA`, então não há bomba-relógio. Não corrigido na revisão do PR #5: é decisão do plano; basta citar a exceção no AGENTS.md ou derivar `AGORA` de `timezone.now()` | P | **Resolvida na 004** (revisão do PR #5): `AGORA` passou a ser `timezone.now()` arredondado ao minuto, fixo durante a execução; o R3 continua valendo (o serviço recebe `agora`) |
