@@ -19,6 +19,8 @@ Cada decisão tem um arquivo próprio em `docs/adr/`. Esta tabela é o índice.
 | [0009](adr/0009-postgresql-17-em-todos-os-ambientes.md) | PostgreSQL 17 em todos os ambientes, inclusive testes e CI | Testes dependem do Docker e são mais lentos que em SQLite | 001 | aceita |
 | [0010](adr/0010-autenticacao-jwt-sem-rotacao-nem-revogacao.md) | Autenticação JWT com simplejwt (15 min / 24 h), sem rotação nem revogação | Sem logout nem revogação (M-001); 403 vira 401 em rota protegida sem credencial | 002 | aceita |
 | [0011](adr/0011-regra-de-texto-com-senha-isenta.md) | Regra única de texto que recusa HTML e caracteres de controle, com senha isenta (P3 1.2.0) | Recusa em vez de limpeza; falsos positivos como `<a`; caracteres `Cf` passam | 002 | aceita |
+| [0012](adr/0012-cors-com-origens-validadas-na-inicializacao.md) | CORS com django-cors-headers e origens validadas na inicialização | Dependência nova; sem curingas de subdomínio; preflight sem corpo | 002 | aceita |
+| [0013](adr/0013-limites-nativos-com-contagem-em-memoria.md) | Limites nativos do DRF com contagem em memória e proxies declarados | Limite multiplicado pelo número de workers e zerado ao reiniciar | 002 | aceita |
 
 <!-- uma linha por ADR, na ordem de criação; ex.:
 | [0001](adr/0001-autenticacao-jwt.md) | Autenticação com JWT (simplejwt) | Sem revogação de token nesta versão | 002 | aceita |
