@@ -42,7 +42,12 @@ MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.common.CommonMiddleware",
+    # CSRF e X-Frame-Options: DENY (security.W003 e W002). As views do DRF são isentas de CSRF;
+    # a proteção fica pronta para alguma view do Django e, se falhar, responde no envelope.
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
+CSRF_FAILURE_VIEW = "apps.core.exceptions.csrf_failure"
 
 ROOT_URLCONF = "config.urls"
 WSGI_APPLICATION = "config.wsgi.application"
