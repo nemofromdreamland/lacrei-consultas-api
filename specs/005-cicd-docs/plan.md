@@ -85,7 +85,7 @@ Nenhuma rota, regra ou resposta das specs 001 a 004 muda.
 | **P1 Qualidade** | ✅ | Ruff sem exceção nova; type hints em `env_database_url`, no comando `conferir_banco` e em `apps/core/schema.py`. |
 | **P2 Testes** | ✅ | Rotas novas com `APITestCase`: 200 sem token, 405, e 401 ausente mesmo com token inválido (rotas públicas: não há 404 de recurso nem 409). Testes de schema, configuração, entrypoint e comando. PostgreSQL. Os 437 testes continuam. |
 | **P3 Segurança** | ✅ | Únicas rotas públicas novas: documentação da API, exceção prevista em P3. Nenhum `AllowAny` fora disso: as views do drf-spectacular usam `SERVE_PERMISSIONS` (`AllowAny`), o mesmo caso. Segredos (`DATABASE_URL`, gancho, chave) só no Render e no ambiente `producao` do GitHub, nunca em log, com mensagens de erro que não repetem a URL. TLS obrigatório até o banco. CORS sem origem nova. Sem SQL próprio: `conferir_banco` usa `Collate` do ORM. A tabela de cache guarda IP, que expira com a janela e não vai para log. |
-| **P4 JSON padronizado** | ✅ com interpretação registrada | O schema sai em JSON. Erros das rotas novas (405, 404, 429) usam o envelope. **A página `/api/v1/docs/` é HTML**: é uma página para pessoas, prevista na spec (FR-020) e listada como rota pública na P3 ("documentação da API"). O plano entende que a P4 rege as respostas de recurso e de erro da API, não a página que a documenta. Se a pessoa responsável discordar, a saída é uma emenda PATCH na P4 que cite a página; não há alternativa técnica que mantenha a Swagger UI em JSON. |
+| **P4 JSON padronizado** | ✅ (interpretação confirmada pela pessoa responsável em 2026-12-10) | O schema sai em JSON. Erros das rotas novas (405, 404, 429) usam o envelope. **A página `/api/v1/docs/` é HTML**: é uma página para pessoas, prevista na spec (FR-020) e listada como rota pública na P3 ("documentação da API"). A P4 vale para as respostas de recurso e de erro da API, não para a página que a documenta. Sem emenda na constituição. A interpretação fica registrada no ADR 0032 e no FR-020. Só a resposta 200 da página é HTML; qualquer erro nessa rota sai no envelope JSON. |
 | **P5 Linguagem e dados mínimos** | ✅ | Descrições do schema em pt-BR com linguagem neutra; exemplos fictícios. Nenhum dado novo coletado. |
 | **P6 Commits** | ✅ | Branch `005-cicd-docs`; um commit por tarefa; `pyproject.toml`/`poetry.lock`, `config/**`, `docker*`, `Dockerfile` e `.github/workflows/**` em commits separados. |
 | **P7 Documentação viva** | ✅ (**schema OpenAPI passa a valer**, seção Vigência) | O schema é gerado do código e descreve todos os endpoints e respostas de erro, inclusive o health e os erros da 001 (exigência da seção Vigência). A CI reprova aviso, e um teste reprova rota sem documentação. README, ADRs 0026 a 0032, `DECISOES_E_ERROS.md` (M-004, M-005, M-007 a M-011 e M-016 resolvidas) e `docs/ROLLBACK.md`. |
@@ -93,8 +93,8 @@ Nenhuma rota, regra ou resposta das specs 001 a 004 muda.
 | **Restrições de Produção** | ✅ | `DEBUG` desligado, `ALLOWED_HOSTS` com o domínio do Render, `check --deploy --fail-level WARNING` sem alertas, agora também com o schema (`ENABLE_DJANGO_DEPLOY_CHECK`). |
 | **Fluxo de Desenvolvimento** | ✅ | specify → clarify (5 decisões) → plan concluídos; seguem tasks → analyze → implement. |
 
-**Resultado do gate**: aprovado para a Fase 0 e a Fase 1. Nenhuma violação, e uma interpretação
-para a pessoa responsável confirmar (P4 e página HTML).
+**Resultado do gate**: aprovado para a Fase 0 e a Fase 1. Nenhuma violação. A interpretação da P4
+para a página HTML de documentação foi confirmada pela pessoa responsável e entra no ADR 0032.
 
 ### Reavaliação após a Fase 1
 
@@ -262,7 +262,7 @@ Escritos no fim da spec, em `docs/adr/`, com linha no índice de `docs/DECISOES_
 | 0029 | Health isento do redirecionamento HTTPS mantido no Render, e 503 medido com o Neon | [R7](research.md#r7-health-no-render-exceção-do-https-mantida-e-503-medido-m-008-adr-0006-adr) | M-008 (ADR 0015), medição do ADR 0006 |
 | 0030 | Versão do health pelo `RENDER_GIT_COMMIT` quando a imagem não traz `APP_VERSION` | [R8](research.md#r8-version-do-health-com-o-commit-publicado-fr-010-adr-altera-o-adr-0003) | ajusta o ADR 0003 |
 | 0031 | Schema OpenAPI com drf-spectacular, envelope de erro por `AutoSchema` própria e teste de cobertura de rotas | [R10](research.md#r10-schema-openapi-com-drf-spectacular-p7-m-004-m-009-m-011-m-016-adr) | M-004, M-009, M-011, M-016 |
-| 0032 | Swagger UI pública, com arquivos do CDN em versão fixa | [R11](research.md#r11-arquivos-da-swagger-ui-cdn-com-versão-fixa-adr) | — |
+| 0032 | Swagger UI pública, com arquivos do CDN em versão fixa, e página HTML fora da regra de JSON da P4 (só o 200; erros no envelope) | [R11](research.md#r11-arquivos-da-swagger-ui-cdn-com-versão-fixa-adr) | — |
 
 Os ADRs 0003, 0006, 0007, 0013, 0015 e 0019 ganham uma linha apontando para o ADR que fechou a
 pendência de cada um (FR-033).

@@ -407,6 +407,9 @@ Fatos da documentação, que sustentam as decisões dos itens seguintes:
   [sidecar](https://pypi.org/project/drf-spectacular-sidecar/)). A página padrão usa script em
   linha; o FAQ diz que, com política de conteúdo (CSP), a página fica em branco sem liberar o CDN e
   o script em linha ([faq](https://drf-spectacular.readthedocs.io/en/latest/faq.html)).
+- **Página HTML e a P4**: a resposta 200 da página é HTML, e os erros saem no envelope JSON. A
+  pessoa responsável confirmou em 2026-12-10 que a P4 vale para as respostas de recurso e de erro
+  da API, não para a página que a documenta (sem emenda; vai para o ADR).
 - **Decisão**: CDN com **versão fixa**:
   `SWAGGER_UI_DIST = "https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.33.1"` (e o favicon da mesma
   versão). Sem `persistAuthorization`: o token colado na página não fica no `localStorage` do

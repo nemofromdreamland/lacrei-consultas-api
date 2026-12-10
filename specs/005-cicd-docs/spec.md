@@ -345,7 +345,9 @@ testes e faz uma chamada autenticada ao endereço de produção, dentro do tempo
 - **FR-020**: A API DEVE servir o schema OpenAPI gerado a partir do código e uma página
   interativa de documentação, ambos sob `/api/v1/` e públicos, sem token (exceção "documentação
   da API" da constituição P3), em todos os ambientes, inclusive produção. Nenhuma outra rota
-  passa a ser pública.
+  passa a ser pública. O schema DEVE sair em JSON. A página interativa responde 200 em HTML,
+  por ser uma página para pessoas e não uma resposta de recurso da API (interpretação da P4
+  confirmada no plan, ADR 0032); erros nessas duas rotas DEVEM sair no envelope JSON.
 - **FR-021**: O schema DEVE descrever todas as rotas existentes (health, obter e renovar token,
   profissionais e consultas), com métodos, parâmetros de caminho e de consulta, corpos de pedido,
   respostas de sucesso e o esquema de autenticação por token (Bearer) nas rotas protegidas.
