@@ -206,7 +206,7 @@ sem mudar nada; inexistente ou inativo dá 404; sem token 401.
 **Independent Test**: excluir dá 204; o cadastro some da busca, da lista e da atualização,
 continua no banco como inativo, e um cadastro novo com o mesmo registro e e-mail é aceito.
 
-- [ ] T014 [US4] Na view, acrescentar `mixins.DestroyModelMixin` e sobrescrever `destroy(request, *args, **kwargs)`: `excluir_profissional(self.get_object().pk)` e `Response(status=204)` (`get_object` garante 404 para inexistente, inativo ou id fora do formato). Testes em `apps/profissionais/tests/test_excluir.py`: `test_excluir_retorna_204_sem_corpo`, `test_excluido_continua_no_banco_como_inativo`, `test_excluido_some_da_busca_da_lista_e_da_atualizacao`, `test_excluir_de_novo_retorna_404`, `test_excluir_inexistente_retorna_404`, `test_recadastro_com_mesmo_registro_e_email_retorna_201_com_outro_id`, `test_excluir_sem_credencial_retorna_401_e_nao_muda`.
+- [X] T014 [US4] Na view, acrescentar `mixins.DestroyModelMixin` e sobrescrever `destroy(request, *args, **kwargs)`: `excluir_profissional(self.get_object().pk)` e `Response(status=204)` (`get_object` garante 404 para inexistente, inativo ou id fora do formato). Testes em `apps/profissionais/tests/test_excluir.py`: `test_excluir_retorna_204_sem_corpo`, `test_excluido_continua_no_banco_como_inativo`, `test_excluido_some_da_busca_da_lista_e_da_atualizacao`, `test_excluir_de_novo_retorna_404`, `test_excluir_inexistente_retorna_404`, `test_recadastro_com_mesmo_registro_e_email_retorna_201_com_outro_id`, `test_excluir_sem_credencial_retorna_401_e_nao_muda`.
   - Cobre: US4-AS1 a AS4, FR-001 (exclusão), FR-012, SC-002 (DELETE).
   - Commit: `feat(profissionais): exclusão lógica`
 
