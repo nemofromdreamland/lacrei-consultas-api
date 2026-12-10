@@ -46,7 +46,7 @@ def consulta_no_banco(
     )
 
 
-def dados_validos(profissional: Profissional, **sobrescritos) -> dict:
+def dados_validos(profissional: Profissional, /, **sobrescritos) -> dict:
     """Corpo válido como o exemplo do contrato: amanhã às 10:00 (Brasília), 50 minutos."""
     dados = {
         "profissional": str(profissional.pk),
