@@ -265,7 +265,7 @@ dá 409 com o campo em `details`; atualização para dado de outro dá 409; corr
   - Commit: nenhum, salvo correções.
 - [X] T024 Rodar `/speckit-converge` para conferir o código contra spec, plan e contratos; implementar as tarefas que ele acrescentar antes de seguir.
   - Cobre: fluxo do CLAUDE.md (converge antes do PR).
-- [ ] T025 Atualizar `docs/ROADMAP.md` (003 "em revisão", coluna "Branch / PR" com `` `003-profissionais` · [PR #N](link) ``, como a 001 e a 002), rebase na `origin/main` (conflito: PARAR e avisar), push da branch e PR para `main` com `gh`: o que mudou, como testar (curl do quickstart), checklist da Definição de Pronto e o rodapé do Claude Code. Acompanhar a CI até ficar verde; falha vira commit próprio e erro em `docs/DECISOES_E_ERROS.md`. Não fazer merge.
+- [X] T025 Atualizar `docs/ROADMAP.md` (003 "em revisão", coluna "Branch / PR" com `` `003-profissionais` · [PR #N](link) ``, como a 001 e a 002), rebase na `origin/main` (conflito: PARAR e avisar), push da branch e PR para `main` com `gh`: o que mudou, como testar (curl do quickstart), checklist da Definição de Pronto e o rodapé do Claude Code. Acompanhar a CI até ficar verde; falha vira commit próprio e erro em `docs/DECISOES_E_ERROS.md`. Não fazer merge.
   - Cobre: P6, regra do ROADMAP ("em revisão" ao abrir o PR), CLAUDE.md ("Ao terminar uma spec").
   - Commit: `docs(roadmap): spec 003 em revisão`
 
