@@ -105,7 +105,7 @@ com a exclusão de profissionais na fase da US6.
 - [X] T001 Atualizar `docs/ROADMAP.md`: linha `004-consultas` com status "em implementação" (coluna "Branch / PR" continua `` `004-consultas` ``). Antes, confirmar que o `/speckit-analyze` rodou sem achados CRITICAL; se não, PARAR e avisar.
   - Cobre: regra do `docs/ROADMAP.md` ("em implementação" ao começar o `/speckit-implement`).
   - Commit: `docs(roadmap): spec 004 em implementação`
-- [ ] T002 Criar o esqueleto da app: `apps/consultas/__init__.py` (vazio), `apps/consultas/apps.py` com `ConsultasConfig(AppConfig)` (`name = "apps.consultas"`, `verbose_name = "Consultas"`), `apps/consultas/migrations/__init__.py` e `apps/consultas/tests/__init__.py` (vazios). Nada de modelo ainda.
+- [X] T002 Criar o esqueleto da app: `apps/consultas/__init__.py` (vazio), `apps/consultas/apps.py` com `ConsultasConfig(AppConfig)` (`name = "apps.consultas"`, `verbose_name = "Consultas"`), `apps/consultas/migrations/__init__.py` e `apps/consultas/tests/__init__.py` (vazios). Nada de modelo ainda.
   - Cobre: plan.md (Structure Decision). Verificação: suíte verde.
   - Commit: `feat(consultas): esqueleto da app`
 - [ ] T003 [compartilhado] Em `config/settings/base.py`, acrescentar `"apps.consultas"` ao fim de `INSTALLED_APPS` (depois de `"apps.profissionais"`). Nada mais.
