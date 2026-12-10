@@ -1,0 +1,48 @@
+"""Comando conferir_banco: collation pt-BR-x-icu antes do tráfego (spec 005: FR-005, R3, R4)."""
+
+from io import StringIO
+from unittest import mock
+
+from django.core.management import call_command
+from django.core.management.base import CommandError
+from rest_framework.test import APITestCase
+
+from apps.profissionais.models import Profissional
+from apps.profissionais.tests.utils import criar_no_banco
+
+MENSAGEM_DE_SUCESSO = "Banco conferido: collation pt-BR-x-icu disponível."
+
+
+def conferir() -> str:
+    saida = StringIO()
+    call_command("conferir_banco", stdout=saida)
+    return saida.getvalue()
+
+
+class ConferirBancoTests(APITestCase):
+    def test_conferir_banco_passa_com_a_collation_do_postgresql(self):
+        criar_no_banco(nome_social="Álvaro")
+        criar_no_banco(nome_social="ana")
+        self.assertIn(MENSAGEM_DE_SUCESSO, conferir())
+
+    def test_conferir_banco_passa_com_tabela_vazia(self):
+        self.assertFalse(Profissional.objects.exists())
+        self.assertIn(MENSAGEM_DE_SUCESSO, conferir())
+
+    def test_conferir_banco_falha_com_collation_inexistente(self):
+        criar_no_banco(nome_social="Bruno")
+        with (
+            mock.patch(
+                "apps.core.management.commands.conferir_banco.COLLATION_DOS_NOMES",
+                "xx-nao-existe-x-icu",
+            ),
+            self.assertRaises(CommandError) as contexto,
+        ):
+            conferir()
+        self.assertEqual(
+            str(contexto.exception),
+            "A collation xx-nao-existe-x-icu não existe no banco. A lista de profissionais "
+            "ordenada por nome falharia. Veja research.md R4 da spec 005.",
+        )
+        # A transação do teste continua utilizável: a falha ficou no ponto de salvamento.
+        self.assertEqual(Profissional.objects.count(), 1)
