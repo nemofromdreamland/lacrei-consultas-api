@@ -6,9 +6,12 @@ import re
 import sys
 from datetime import UTC, datetime
 
+from django.http import HttpResponse
+from django.test import RequestFactory
 from rest_framework.test import APITestCase
 
 from apps.core.logging import JsonFormatter
+from apps.core.middleware import AccessLogMiddleware
 
 
 def _registro(
@@ -125,3 +128,75 @@ class JsonFormatterTests(APITestCase):
         self.assertNotIn("Stack", linha)
         self.assertNotIn("pessoa@exemplo.com", linha)
         self.assertNotIn("exception", dados)
+
+
+class AccessLogMiddlewareTests(APITestCase):
+    """Middleware chamado direto, com uma resposta falsa."""
+
+    def _atender(self, request, status: int = 200) -> logging.LogRecord:
+        middleware = AccessLogMiddleware(lambda _request: HttpResponse(status=status))
+        with self.assertLogs("api.access", level="INFO") as captura:
+            middleware(request)
+        self.assertEqual(len(captura.records), 1)
+        return captura.records[0]
+
+    def test_access_log_registra_metodo_caminho_status_e_duracao(self):
+        registro = self._atender(RequestFactory().post("/api/v1/health/"), status=201)
+        self.assertEqual(registro.getMessage(), "Requisição atendida.")
+        self.assertEqual(registro.method, "POST")
+        self.assertEqual(registro.path, "/api/v1/health/")
+        self.assertEqual(registro.status, 201)
+        self.assertIsInstance(registro.duration_ms, int)
+        self.assertGreaterEqual(registro.duration_ms, 0)
+
+    def test_access_log_caminho_sem_query_string(self):
+        request = RequestFactory().get("/api/v1/health/?email=pessoa@exemplo.com")
+        registro = self._atender(request)
+        self.assertEqual(registro.path, "/api/v1/health/")
+        self.assertNotIn("pessoa@exemplo.com", JsonFormatter().format(registro))
+
+    def test_access_log_corta_caminho_em_512_caracteres(self):
+        caminho = "/" + "a" * 600
+        registro = self._atender(RequestFactory().get(caminho))
+        self.assertEqual(registro.path, caminho[:512])
+        self.assertEqual(len(registro.path), 512)
+
+    def test_access_log_nivel_conforme_status(self):
+        esperados = {200: "INFO", 301: "INFO", 404: "WARNING", 429: "WARNING", 500: "ERROR"}
+        for status, nivel in esperados.items():
+            with self.subTest(status=status):
+                registro = self._atender(RequestFactory().get("/x/"), status=status)
+                self.assertEqual(registro.levelname, nivel)
+
+    def test_access_log_nao_registra_usuario_nem_cabecalhos(self):
+        request = RequestFactory().get(
+            "/x/",
+            HTTP_AUTHORIZATION="Bearer token-secreto",
+            HTTP_COOKIE="sessionid=cookie-secreto",
+            HTTP_USER_AGENT="navegador-da-pessoa",
+        )
+        request.user = type("Conta", (), {"username": "ana", "pk": 987654321})()
+        linha = JsonFormatter().format(self._atender(request))
+        dados = json.loads(linha)
+        self.assertEqual(
+            set(dados),
+            {
+                "timestamp",
+                "level",
+                "logger",
+                "message",
+                "request_id",
+                "method",
+                "path",
+                "status",
+                "duration_ms",
+            },
+        )
+        for proibido in (
+            "token-secreto",
+            "cookie-secreto",
+            "navegador-da-pessoa",
+            "ana",
+            "987654321",
+        ):
+            self.assertNotIn(proibido, linha)
