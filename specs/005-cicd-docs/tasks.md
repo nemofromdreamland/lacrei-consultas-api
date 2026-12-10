@@ -210,7 +210,7 @@ token pela própria página, autorizar e criar uma consulta; gerar o schema com
   - Verificação: `manage.py check`; suíte verde. O efeito só aparece com a T008.
   - Cobre: FR-021 a FR-024, FR-027; M-004, M-009; R10.
   - Commit: `feat(core): AutoSchema com envelope de erro e schema do health e do token`
-- [ ] T008 [US2] [compartilhado] Em `config/settings/base.py`, trocar `"DEFAULT_SCHEMA_CLASS"` para `"apps.core.schema.AutoSchemaLacrei"`. Nada mais.
+- [X] T008 [US2] [compartilhado] Em `config/settings/base.py`, trocar `"DEFAULT_SCHEMA_CLASS"` para `"apps.core.schema.AutoSchemaLacrei"`. Nada mais.
   - Verificação: `poetry run python manage.py spectacular --validate --format openapi-json --file schema.json` sem erro (avisos de profissionais e consultas ainda podem aparecer; somem na T010 e T011); apagar o `schema.json`; suíte verde.
   - Cobre: FR-022, R10.
   - Commit: `build(config): AutoSchemaLacrei como gerador do schema`

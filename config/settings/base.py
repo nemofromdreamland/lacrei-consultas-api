@@ -97,7 +97,7 @@ REST_FRAMEWORK = {
         "rest_framework_simplejwt.authentication.JWTAuthentication",
     ],
     "EXCEPTION_HANDLER": "apps.core.exceptions.api_exception_handler",
-    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    "DEFAULT_SCHEMA_CLASS": "apps.core.schema.AutoSchemaLacrei",
     # Limites (ADR 0013): anônimo por IP, autenticado por conta; o pedido de token usa o escopo
     # auth_token na própria view. Taxas validadas aqui, senão o DRF só falharia com 500.
     "DEFAULT_THROTTLE_CLASSES": [
