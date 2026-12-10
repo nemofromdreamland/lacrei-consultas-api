@@ -242,6 +242,32 @@ exata do Python.
   antigo. Na spec 004, atualização de consulta segue o mesmo padrão (trava + `update_fields`).
 - **Origem:** Claude Code (código da 003), encontrado pelo Claude Code na revisão do PR
 
+### E-015 — Nome de índice previsto no plano passava do limite do Django
+- **Data / spec:** 2026-12-10 · 004
+- **Sintoma:** na T004, `manage.py check` falhou com `models.E034: The index name
+  'consulta_profissional_inicio_idx' cannot be longer than 30 characters.`
+- **Causa raiz:** o data-model e o `tasks.md` fixaram um nome de índice com 32 caracteres; o
+  Django limita nomes de índice a 30, e nenhuma etapa do Spec Kit roda o `check`.
+- **Correção:** índice `(profissional_id, inicio)` com o nome `consulta_prof_inicio_idx` (24
+  caracteres), no modelo, na migration e no `data-model.md` (commit
+  `feat(consultas): modelo Consulta com duração, fim e situação`).
+- **Como evitar:** ao escrever nomes de índice e restrição no plano, contar os caracteres (máximo
+  30 para índice); o `check` da T004 pega antes de qualquer migration.
+- **Origem:** Claude Code (plano da 004)
+
+### E-016 — Migration gerada no Windows saiu com CRLF
+- **Data / spec:** 2026-12-10 · 004
+- **Sintoma:** depois do `makemigrations consultas`, a conferência de fim de linha encontrou 76
+  `\r` em `apps/consultas/migrations/0001_initial.py`; os demais arquivos estavam em LF. O Ruff
+  não reclama, então passaria despercebido.
+- **Causa raiz:** o Django grava a migration em modo texto, e o Python no Windows traduz `\n` em
+  `\r\n`. O repositório usa `core.autocrlf=input`, que normaliza no índice, mas o arquivo da
+  pasta ficaria diferente do versionado.
+- **Correção:** conversão para LF antes do commit (`sed -i 's/\r$//'`).
+- **Como evitar:** depois de todo `makemigrations` no Windows, conferir com
+  `grep -cU $'\r' <arquivo>` (esperado 0), como o AGENTS.md já pede para todo arquivo.
+- **Origem:** ambiente (Windows)
+
 ### Desvios do `tasks.md` na spec 002
 1. **Contrato `texto.md`:** citava "Este campo não pode ser em branco." como a mensagem do DRF
    para campo vazio, mas a tradução pt-BR do DRF 3.18 é "Este campo pode não estar em branco."
@@ -278,12 +304,33 @@ exata do Python.
    settings e não chegaria ao logger `django`.
 6. **T019:** o `AGENTS.md` passou a citar `services.py` e `filtros.py` de `apps/profissionais/`.
 
+### Desvios do `tasks.md` na spec 004
+1. **T004:** índice `consulta_prof_inicio_idx` em vez de `consulta_profissional_inicio_idx`,
+   que passa do limite de 30 caracteres do Django (E-015). O `data-model.md` foi corrigido.
+2. **T004:** em `apps/consultas/tests/utils.py`, `dados_validos` recebe a pessoa profissional como
+   parâmetro só posicional (`dados_validos(profissional, /, **sobrescritos)`), senão
+   `dados_validos(p, profissional="abc")` colide com a chave `profissional` do corpo; e um helper
+   extra, `amanha_as(hora, minuto=0, dias=1)`, monta horários no fuso de Brasília.
+3. **T009:** o teste de início no passado usa o nome do AGENTS.md
+   (`test_cria_consulta_no_passado_retorna_400`). O nome
+   `test_agendar_para_profissional_inexistente_inativo_ou_fora_do_formato_retorna_400_com_a_mesma_mensagem`
+   passa de 100 caracteres na linha; leva `# noqa: E501` com a justificativa no comentário.
+4. **T013:** a releitura travada da consulta virou o helper `_travar_consulta`, usado também pelo
+   `cancelar_consulta` da T015.
+5. **Testes extras**: T006 (nome só com espaços, `profissional` vazio), T009 (corpo JSON que não é
+   objeto; token inválido com `token_not_valid`), T012 (`page=abc` e `page=0`; `ordering` com um
+   termo inválido entre válidos; `inicio_ate=` e `ordering=` vazios), T013
+   (`test_remarcar_para_outra_profissional_grava_a_troca`,
+   `test_remarcar_para_o_passado_levanta_validation_error`), T015
+   (`test_cancelar_inexistente_levanta_not_found`) e T016
+   (`test_cancelar_a_consulta_destrava_a_exclusao`, o teste independente da US6).
+
 ## Melhorias propostas
 
 | ID | Melhoria | Motivo | Esforço (P/M/G) | Prioridade |
 | --- | --- | --- | --- | --- |
 | M-001 | Revogação de refresh token (blacklist) | Logout real e resposta a vazamento | P | Alta |
-| M-002 | Duração de consulta com bloqueio de sobreposição | Hoje só o mesmo horário exato é bloqueado | M | Média |
+| M-002 | Duração de consulta com bloqueio de sobreposição | Hoje só o mesmo horário exato é bloqueado | M | **Resolvida na 004**: duração de 15 a 240 min (padrão 50), intervalos `[inicio, fim)` da mesma pessoa profissional não se cruzam (409), garantido por trava na linha da pessoa profissional (ADRs 0020 e 0021) |
 | M-003 | `statement_timeout` por conexão no health | Um banco que aceita a conexão mas não responde não é limitado pelo `connect_timeout` de 3 s e pode prender o health até o `--timeout 30` do gunicorn (risco aceito no ADR 0006) | P | Média |
 | M-004 | Schema OpenAPI cobrindo o health e as respostas de erro da 001 | Pendência da spec 005 (constituição P7, seção Vigência); até lá o contrato vive em `specs/001-fundacao/contracts/` | P | Alta (na 005) |
 | M-005 | Tirar as migrations do entrypoint do contêiner | Com mais de uma instância subindo junto, duas podem migrar ao mesmo tempo; pendência da 005 (ADR 0007) | P | Alta (na 005) |
@@ -295,6 +342,10 @@ exata do Python.
 | M-011 | Schema OpenAPI das rotas de profissionais e do 409 `conflict` | Constituição P7, seção Vigência: vale a partir da 005, junto de M-004 e M-009; até lá o contrato vive em `specs/003-profissionais/contracts/` | P | Alta (na 005) |
 | M-012 | Política de retenção dos cadastros inativos de profissionais | A exclusão lógica guarda nome social, endereço e contato de quem saiu sem prazo (P5, LGPD); por exemplo, anonimizar contato e endereço depois de N anos sem consulta (ADR 0018) | M | Média |
 | M-013 | Busca e filtro de cidade sem diferença de acentos | Hoje `Sao Paulo` não encontra `São Paulo`; exigiria a extensão `unaccent` ou uma collation não determinística (ADR 0019); só se for pedido | P | Baixa |
+| M-014 | Restrição de exclusão no banco contra sobreposição de consultas | Segunda garantia, além da trava do serviço: `ExclusionConstraint` com `tstzrange(inicio, fim)` e a extensão `btree_gist`, só para consultas agendadas; pegaria uma gravação feita fora do serviço (shell, migration de dados). Exige `django.contrib.postgres` e habilitar a extensão por migration (ADR 0021) | M | Média |
+| M-015 | Política de retenção dos dados de consultas antigas | A consulta guarda o nome social da pessoa atendida sem prazo (P5, LGPD); por exemplo, anonimizar o nome depois de N anos, junto da M-012 (ADR 0020) | M | Média |
+| M-016 | Schema OpenAPI das rotas de consultas e dos motivos do 409 | Constituição P7, seção Vigência: vale a partir da 005, junto de M-004, M-009 e M-011; até lá o contrato vive em `specs/004-consultas/contracts/` | P | Alta (na 005) |
+| M-017 | Mensagem geral do 409 `conflict` mais genérica | "Os dados informados conflitam com um cadastro existente." soa estranha num `DELETE` de consulta cancelada ou de profissional com consulta, que não envia dados; o motivo certo já vai em `details`. Ex.: "A operação conflita com o estado atual do registro." (achado T1 do `/speckit-analyze` da 004) | P | Baixa |
 
 ## Dependências adicionadas
 
@@ -312,6 +363,10 @@ exata do Python.
 A spec 003 não acrescentou dependência: filtros, ordem e paginação usam só Django e DRF.
 `django-filter` foi considerada e descartada (dependência nova para 4 filtros simples, e a ordem
 inválida ainda precisaria de 400 próprio; R7 da spec 003 e ADR 0019).
+
+A spec 004 também não acrescentou dependência nem extensão do PostgreSQL: a sobreposição de
+consultas é garantida por `select_for_update` do ORM (ADR 0021); `django.contrib.postgres` com
+`btree_gist` ficou como melhoria (M-014).
 
 ## Emendas da constituição
 
