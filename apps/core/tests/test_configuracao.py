@@ -1,8 +1,6 @@
 """Leitura de ambiente, variáveis obrigatórias e settings por ambiente (FR-005, FR-006, FR-010)."""
 
-import importlib
 import os
-import sys
 import tempfile
 from pathlib import Path
 from unittest import mock
@@ -12,6 +10,7 @@ from django.core.exceptions import ImproperlyConfigured
 from django.db import connection
 from rest_framework.test import APITestCase
 
+from apps.core.tests.utils import importar_settings
 from config.env import (
     env_bool,
     env_int,
@@ -23,8 +22,6 @@ from config.env import (
     load_env_file,
     require_env,
 )
-
-SETTINGS_MODULES = ("config.settings.production", "config.settings.base")
 
 PRODUCAO_COMPLETA = {
     "DJANGO_SECRET_KEY": "chave-de-teste",
@@ -210,20 +207,7 @@ class SettingsPorAmbienteTests(APITestCase):
     """Importa os módulos de settings no próprio processo, com ambiente controlado."""
 
     def _importar(self, modulo: str, ambiente: dict[str, str]):
-        originais = {nome: sys.modules.get(nome) for nome in SETTINGS_MODULES}
-
-        def restaurar() -> None:
-            for nome, original in originais.items():
-                if original is None:
-                    sys.modules.pop(nome, None)
-                else:
-                    sys.modules[nome] = original
-
-        self.addCleanup(restaurar)
-        for nome in SETTINGS_MODULES:
-            sys.modules.pop(nome, None)
-        with mock.patch.dict(os.environ, ambiente, clear=True):
-            return importlib.import_module(modulo)
+        return importar_settings(self, modulo, ambiente)
 
     def test_app_env_invalido_falha_listando_valores_aceitos(self):
         with self.assertRaises(ImproperlyConfigured) as ctx:

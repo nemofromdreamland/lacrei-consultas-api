@@ -1,11 +1,18 @@
 """Ajudas compartilhadas pelos testes da app core."""
 
+import importlib
 import json
 import logging
+import os
+import sys
+from types import ModuleType
+from unittest import mock
 
 from apps.core.logging import JsonFormatter, RequestIdFilter
 
 TEXTOS_PROIBIDOS = ("Traceback", 'File "', "SELECT", "/app", "apps/core", ".py")
+
+SETTINGS_MODULES = ("config.settings.production", "config.settings.base")
 
 
 class EnvelopeAssertionsMixin:
@@ -61,3 +68,24 @@ def capturar_logs(testcase, *nomes: str) -> CapturaJson:
         logger.addHandler(handler)
         testcase.addCleanup(logger.removeHandler, handler)
     return handler
+
+
+def importar_settings(testcase, modulo: str, ambiente: dict[str, str]) -> ModuleType:
+    """Importa um módulo de settings do zero, só com `ambiente`, e restaura sys.modules no fim.
+
+    Serve para conferir validações que rodam na carga das settings sem afetar o processo de teste.
+    """
+    originais = {nome: sys.modules.get(nome) for nome in SETTINGS_MODULES}
+
+    def restaurar() -> None:
+        for nome, original in originais.items():
+            if original is None:
+                sys.modules.pop(nome, None)
+            else:
+                sys.modules[nome] = original
+
+    testcase.addCleanup(restaurar)
+    for nome in SETTINGS_MODULES:
+        sys.modules.pop(nome, None)
+    with mock.patch.dict(os.environ, ambiente, clear=True):
+        return importlib.import_module(modulo)
