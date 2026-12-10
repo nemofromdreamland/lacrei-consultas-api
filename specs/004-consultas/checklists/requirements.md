@@ -36,5 +36,4 @@
   Nenhum framework, biblioteca, tabela ou função é citado.
 - Sem marcadores [NEEDS CLARIFICATION]: a pessoa responsável pediu que as decisões abertas
   (campos da consulta, M-002, cancelamento, busca por profissional) sejam perguntadas no
-  `/speckit-clarify`. A spec traz a recomendação para cada uma, marcada como provisória em
-  Assumptions.
+  `/speckit-clarify`. Fechadas na sessão de 2026-12-10 (5 perguntas, seção Clarifications).

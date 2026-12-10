@@ -29,6 +29,29 @@ Os dados de consulta são dados de saúde. Pela constituição P5 (LGPD), só en
 agendamento precisa: nenhum campo de texto livre sobre o atendimento, nenhum documento da pessoa
 atendida.
 
+## Clarifications
+
+### Session 2026-12-10
+
+- Q: A melhoria M-002 (duração da consulta e bloqueio de sobreposição) entra nesta spec ou
+  continua como melhoria? → A: Entra agora: duração em minutos (15 a 240, padrão 50 se omitida);
+  intervalos sobrepostos da mesma pessoa profissional respondem 409; consultas encostadas são
+  aceitas (detalhe em FR-004 e FR-008). M-002 fica resolvida nesta spec.
+- Q: Que dados da pessoa atendida a consulta guarda? → A: Só o nome social da pessoa atendida,
+  obrigatório, até 120 caracteres; sem nome civil, documento, contato ou cadastro separado de
+  pessoas atendidas (detalhe em FR-004 e FR-005).
+- Q: O que acontece quando uma consulta é cancelada? → A: Cancelamento lógico: a consulta fica
+  com situação `cancelada`, continua na busca e na lista e deixa de ocupar a agenda; só consulta
+  agendada que ainda não começou pode ser cancelada ou alterada, senão 409 (detalhe em FR-009 e
+  FR-010).
+- Q: Como a pessoa cliente busca as consultas de uma pessoa profissional? → A: Filtro na lista,
+  `GET /api/v1/consultas/?profissional=<id>`, combinável com `inicio_de`, `inicio_ate` e `status`;
+  identificador inexistente devolve 200 com lista vazia, fora do formato responde 400, e cadastro
+  inativo continua mostrando o histórico; sem rota aninhada (detalhe em FR-013 e FR-014).
+- Q: Com quanta antecedência e até quão longe no futuro uma consulta pode ser agendada ou
+  remarcada? → A: Início pelo menos 1 minuto no futuro e no máximo 365 dias à frente; fora
+  disso, 400 (detalhe em FR-006).
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Agendar e consultar uma consulta (Priority: P1)
@@ -356,10 +379,6 @@ e conferir o 409; cancelar a consulta e conferir que a exclusão passa a respond
 
 ## Assumptions
 
-- **Provisório, a confirmar no clarify**: os campos da consulta (FR-004/FR-005), a entrada da
-  melhoria M-002 nesta spec com duração e bloqueio de sobreposição (FR-008), o cancelamento como
-  mudança de situação em vez de apagar (FR-009/FR-010) e o formato da busca por profissional
-  (FR-013). Os valores escritos aqui são a recomendação; o clarify pode trocá-los.
 - Quem usa as consultas são as contas da API criadas pela equipe (spec 002); toda conta autenticada
   pode ler e alterar todas as consultas. A pessoa atendida e a pessoa profissional não acessam a
   API.
