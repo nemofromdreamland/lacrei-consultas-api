@@ -43,9 +43,12 @@ Uma variável (não secreta) do ambiente: `PRODUCAO_URL` = `https://<serviço>.o
    exigem a chave para carregar, mas migrate e conferência não assinam nada.
 3. Com `DJANGO_SETTINGS_MODULE=config.settings.production`, `APP_ENV=production`,
    `DJANGO_ALLOWED_HOSTS=<host de PRODUCAO_URL>` e `DATABASE_URL` do segredo:
-   1. `python manage.py migrate --noinput`
-   2. `python manage.py createcachetable`
-   3. `python manage.py conferir_banco` (collation `pt-BR-x-icu`, R3)
+   1. `poetry run python manage.py migrate --noinput`
+   2. `poetry run python manage.py createcachetable`
+   3. `poetry run python manage.py conferir_banco` (collation `pt-BR-x-icu`, R3)
+
+   Sempre com `poetry run`: o Poetry instala as dependências num ambiente virtual próprio, e o
+   `python` do executor não tem Django.
    Qualquer erro encerra o job **sem chamar o gancho**.
 4. Gancho: `curl -fsS -X POST "${RENDER_DEPLOY_HOOK_URL}&ref=${GITHUB_SHA}"`.
    - 200: deploy criado; 202: outro deploy em andamento, que este vai suceder (segue para o

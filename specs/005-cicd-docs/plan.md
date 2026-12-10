@@ -113,6 +113,15 @@ de virar risco:
   ([R1](research.md#r1-o-que-o-plano-gratuito-do-render-permite-confere-o-clarify)).
 - O `MAX_ENTRIES` padrão do cache em banco (300) apagaria contagens em andamento: vai para 10 000
   ([R6](research.md#r6-limites-de-requisição-com-cache-em-banco-e-throttle_num_proxies-medido-m-007-adr)).
+- *Achado do `/speckit-tasks` e do analyze (2026-12-10)*: a `SpectacularSwaggerView` usa
+  `TemplateHTMLRenderer`, que renderiza erros (405, 429) como texto em HTML, fora do envelope. As
+  rotas de documentação usam subclasses próprias em `apps/core/views.py` (`SchemaView` e
+  `DocumentacaoView`) que trocam o renderizador pelo `JSONRenderer` só quando há exceção (FR-020,
+  P4). As mesmas views são o lugar para tratar `?lang=` e `?version=`, que o drf-spectacular lê
+  da query string sem serializer, se o teste mostrar reflexo sem escape (P3).
+- *Achado do analyze (2026-12-10)*: os comandos de Django do job `deploy` rodam com
+  `poetry run`, porque o Poetry instala num ambiente virtual próprio e o `python` do executor
+  não tem Django ([contracts/deploy.md](contracts/deploy.md)).
 
 ## Decisões do clarify à luz da pesquisa
 
@@ -152,7 +161,7 @@ no handoff.
 | `config/env.py` | editar | `env_database_url()` |
 | `config/settings/base.py` | editar | `DATABASES` por `DATABASE_URL` ou `POSTGRES_*`; `APP_VERSION` com `RENDER_GIT_COMMIT`; `"drf_spectacular"` em `INSTALLED_APPS`; `TEMPLATES` com `APP_DIRS`; `DEFAULT_SCHEMA_CLASS` no `REST_FRAMEWORK`; `SPECTACULAR_SETTINGS` |
 | `config/settings/production.py` | editar | `DATABASE_URL` obrigatória com `sslmode` mínimo; `CACHES` com `DatabaseCache`; comentário da exceção do health atualizado (M-008) |
-| `config/urls.py` | editar | rotas `api/v1/schema/` e `api/v1/docs/` |
+| `config/urls.py` | editar | rotas `api/v1/schema/` e `api/v1/docs/`, com as views próprias `SchemaView` e `DocumentacaoView` de `apps/core/views.py` |
 | `Dockerfile` | editar | `ARG APP_VERSION=` vazio por padrão |
 | `docker/entrypoint.sh` | editar | `migrate` só com `RUN_MIGRATIONS_ON_START=true` |
 | `docker-compose.yml` | editar | `RUN_MIGRATIONS_ON_START: "true"` no `web` |
@@ -207,7 +216,7 @@ config/
 apps/core/
 ├── schema.py                      + AutoSchemaLacrei, ErroEnvelopeSerializer, SaudeSerializer, exemplos
 ├── management/commands/conferir_banco.py + collation pt-BR-x-icu pelo ORM
-├── views.py                       ~ @extend_schema no health (200 e 503)
+├── views.py                       ~ @extend_schema no health (200 e 503); SchemaView e DocumentacaoView (erros no envelope JSON)
 ├── autenticacao.py                ~ @extend_schema nas views de token
 └── tests/
     ├── test_schema.py             + cobertura de rotas, 401, 500, envelope, token, health, enum de code

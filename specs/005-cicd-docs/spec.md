@@ -354,7 +354,9 @@ testes e faz uma chamada autenticada ao endereço de produção, dentro do tempo
 - **FR-022**: Cada operação DEVE listar as respostas de erro que pode dar, no envelope
   `{"error": {"code", "message", "details", "request_id"}}`, com os códigos (`code`) possíveis:
   400, 401, 404, 405 quando aplicável, 409, 415 quando aplicável, 429 e 500 (M-004, M-009, M-011,
-  M-016).
+  M-016). O 405 vale para qualquer método que a rota não aceita; por isso é descrito uma vez, na
+  descrição geral do schema, e não em cada operação (o OpenAPI só lista métodos que existem;
+  `research.md` R10).
 - **FR-023**: O health DEVE aparecer com o 200 e o 503 descritos pelo corpo de saúde, e não pelo
   envelope de erro (constituição P4, M-004).
 - **FR-024**: As rotas de token DEVEM aparecer sem exigência de autenticação, com o 401 de
@@ -392,7 +394,10 @@ testes e faz uma chamada autenticada ao endereço de produção, dentro do tempo
   fechou a pendência de cada um. Dependência nova DEVE ser
   registrada na tabela de dependências (constituição P8).
 - **FR-034**: Nenhuma rota, regra de negócio, mensagem ou formato de resposta das specs 001 a 004
-  PODE mudar nesta spec; os 437 testes existentes DEVEM continuar passando.
+  PODE mudar nesta spec; os 437 testes existentes DEVEM continuar passando. Exceção prevista no
+  contrato de configuração: a lista de variáveis obrigatórias de produção troca as `POSTGRES_*` por
+  `DATABASE_URL` (FR-004), e os testes dessa lista ajustam os dados de entrada e a mensagem
+  esperada, sem nenhum teste apagado nem afrouxado (achado I2 do analyze).
 
 ### Key Entities
 

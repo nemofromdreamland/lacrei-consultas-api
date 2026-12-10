@@ -115,8 +115,8 @@ não dependem uma da outra.
    `TemplateHTMLRenderer`, que, numa exceção (405, 429), procura o template `405.html` e, sem ele,
    devolve o texto `405 Method Not Allowed` em HTML, fora do envelope (contracts/openapi.md exige o
    envelope). Por isso as rotas de documentação usam subclasses próprias que trocam o renderizador
-   pelo `JSONRenderer` só quando há exceção (T004). Achado ao escrever as tarefas, não previsto no
-   plan: registrar em "Desvios" na T042.
+   pelo `JSONRenderer` só quando há exceção (T004). Achado ao escrever as tarefas e levado ao plan e
+   ao contracts/openapi.md pelo analyze (I1).
 7. **`check --deploy` gera o schema** (`ENABLE_DJANGO_DEPLOY_CHECK`, padrão `True`). Da T003 até a
    T011, o `check --deploy --fail-level WARNING` com settings de produção **falha** com os avisos
    `drf_spectacular.W00x` do schema ainda incompleto. É esperado: a branch só é publicada na T045, e
@@ -195,9 +195,10 @@ token pela própria página, autorizar e criar uma consulta; gerar o schema com
   - `test_limite_anonimo_nas_rotas_de_documentacao_responde_429_no_envelope_json` (armadilha 3: `override_settings(CACHES=LocMemCache)` e `THROTTLE_RATES` com `anon` baixo por `mock.patch.object`; o pedido acima do limite → `assertEnvelope(..., 429, "throttled")` com `Content-Type` `application/json` na página `docs/`);
   - `test_documentacao_nao_guarda_o_token_no_navegador` (o HTML não contém `"persistAuthorization": true`);
   - `test_documentacao_nao_libera_origem_no_cors` (pedido com `Origin: https://outra.exemplo.org` → sem `Access-Control-Allow-Origin`);
-  - `test_rotas_de_dados_continuam_exigindo_token` (subTest `GET /api/v1/profissionais/` e `GET /api/v1/consultas/` sem token → 401: nenhuma rota nova pública além das duas).
+  - `test_rotas_de_dados_continuam_exigindo_token` (subTest `GET /api/v1/profissionais/` e `GET /api/v1/consultas/` sem token → 401: nenhuma rota nova pública além das duas);
+  - `test_parametros_lang_e_version_nao_sao_refletidos_sem_escape` (subTest nas duas rotas com `?lang=<script>alert(1)</script>` e `?version=<script>alert(1)</script>`: resposta diferente de 500 e, na página, o texto `<script>alert(1)</script>` não aparece cru no HTML). As views do drf-spectacular leem esses parâmetros da query string sem serializer (P3, achado C1 do analyze). Se o teste falhar, a view própria da T004 descarta os dois parâmetros antes de chamar o `super()`, e o desvio vai para a T042.
   - Ajustar código só se algum teste revelar defeito.
-  - Cobre: US2-AS1; FR-020, FR-029 (CORS); P2 (200, 405, 404, 401 ausente, 429).
+  - Cobre: US2-AS1; FR-020, FR-029 (CORS); P2 (200, 405, 404, 401 ausente, 429); P3 (entrada da query string nas rotas públicas).
   - Commit: `test(core): rotas de documentação públicas com erros no envelope`
 - [ ] T007 [US2] Criar `apps/core/schema.py` (type hints, docstrings) e as anotações das rotas da 001 e da 002, conforme [contracts/openapi.md](contracts/openapi.md) e R10:
   - `ErroSerializer` (`code = ChoiceField(choices=sorted(MENSAGENS))`, `message = CharField()`, `details = JSONField(allow_null=True)`, `request_id = CharField()`) e `ErroEnvelopeSerializer` (`error = ErroSerializer()`), registrado como componente `ErroEnvelope` (`@extend_schema_serializer` ou `component_name`); só documentação, nunca usado para validar.
@@ -214,7 +215,7 @@ token pela própria página, autorizar e criar uma consulta; gerar o schema com
   - Cobre: FR-022, R10.
   - Commit: `build(config): AutoSchemaLacrei como gerador do schema`
 - [ ] T009 [US2] Testes em `apps/core/tests/test_schema.py` (`APITestCase`; o schema gerado em memória com `SchemaGenerator` de `drf_spectacular.generators`, uma vez por classe em `setUpClass`; helpers locais para percorrer operações):
-  - `test_toda_rota_da_api_aparece_no_schema_com_os_mesmos_metodos` (lê as rotas de `get_resolver()` sob `api/v1/`, exceto `schema/` e `docs/`; para cada uma, os métodos da view — `http_method_names` permitidos e ações do roteador — são exatamente as operações do schema; uma rota nova sem documentação reprova: FR-028, SC-001);
+  - `test_toda_rota_da_api_aparece_no_schema_com_os_mesmos_metodos` (lê as rotas de `get_resolver()` sob `api/v1/`, exceto `schema/` e `docs/`; para cada uma, os métodos da view — `http_method_names` permitidos e ações do roteador — são exatamente as operações do schema, **sem contar `HEAD` e `OPTIONS`**, que o DRF aceita em toda rota e o schema não lista; uma rota nova sem documentação reprova: FR-028, SC-001);
   - `test_toda_operacao_protegida_declara_401_no_envelope` (operação com `security` não vazia → `401` com `$ref` para `ErroEnvelope`);
   - `test_toda_operacao_declara_500_no_envelope`;
   - `test_toda_resposta_de_erro_usa_o_envelope_exceto_o_503_do_health` (todo status ≥ 400 aponta para `ErroEnvelope`, com a única exceção do `503` de `/api/v1/health/`);
@@ -246,7 +247,7 @@ token pela própria página, autorizar e criar uma consulta; gerar o schema com
   - **Fim da etapa 4**: `poetry run python manage.py spectacular --validate --fail-on-warn --format openapi-json --file schema.json` com código de saída 0 (apagar o arquivo depois) e o `check --deploy --fail-level WARNING` com as variáveis de produção da [configuração](contracts/configuracao.md) (ainda com as `POSTGRES_*`, que só saem na T015) sem alertas. Suíte inteira verde.
   - Cobre: US2-AS5; FR-015 (local), FR-025, FR-026; M-016; SC-001.
   - Commit: `feat(consultas): schema OpenAPI com filtros, 400 repetido e motivos do 409`
-- [ ] T012 [US2] [compartilhado] Em `.github/workflows/ci.yml`, job `lint`, novo passo depois da formatação e antes da checagem de produção: `- name: Schema OpenAPI sem avisos` com `run: poetry run python manage.py spectacular --validate --fail-on-warn --format openapi-json --file schema.json` (o arquivo fica no executor e não é versionado). Esse passo usa as settings de desenvolvimento do `manage.py` (sem banco: a geração não conecta). Nada mais.
+- [ ] T012 [US2] [compartilhado] Em `.github/workflows/ci.yml`, job `lint`, novo passo **depois de "Gerar DJANGO_SECRET_KEY descartável"** e antes da checagem de produção (as settings de desenvolvimento leem a chave; não depender de a geração não usá-la): `- name: Schema OpenAPI sem avisos` com `run: poetry run python manage.py spectacular --validate --fail-on-warn --format openapi-json --file schema.json` (o arquivo fica no executor e não é versionado). Esse passo usa as settings de desenvolvimento do `manage.py` (sem banco: a geração não conecta). Nada mais.
   - Verificação: YAML válido com `poetry run python -c "import yaml,sys; yaml.safe_load(open(sys.argv[1], encoding='utf-8'))" .github/workflows/ci.yml` (o PyYAML veio com o drf-spectacular); E-016 (`grep -c "$(printf '\r')" .github/workflows/ci.yml` → 0).
   - Cobre: FR-015; US3-AS4; contracts/openapi.md (garantias automáticas).
   - Commit: `ci(cicd): schema OpenAPI validado sem avisos no job lint`
@@ -290,7 +291,7 @@ quickstart C12 a C15.
 - [ ] T015 [US1] [compartilhado] Ligar a `DATABASE_URL` nas settings (R5, contracts/configuracao.md):
   - `config/settings/base.py`: se `env_database_url()` devolver dados, `DATABASES["default"]` usa esses valores (mantendo `ENGINE` e `CONN_MAX_AGE = 0`); se não, as `POSTGRES_*` de hoje. Comentário: `DATABASE_URL` prevalece.
   - `config/settings/production.py`: na lista de `require_env`, trocar `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_HOST` por `DATABASE_URL`; depois das obrigatórias, reler com `env_database_url(exigir_tls=True)` e aplicar em `DATABASES["default"]`.
-  - **Ajuste obrigatório em testes existentes no mesmo commit** (única exceção à separação nesta spec, porque sem ele a suíte fica vermelha): em `apps/core/tests/test_configuracao.py` e `apps/core/tests/test_seguranca_producao.py`, `PRODUCAO_COMPLETA` troca as quatro `POSTGRES_*` por `"DATABASE_URL": "postgres://usuario:senha-secreta-de-teste@host-do-banco/banco?sslmode=require"`, e a mensagem esperada em `test_settings_de_producao_sem_variaveis_obrigatorias_falham_so_com_nomes` passa a ser `"Variáveis de ambiente obrigatórias ausentes: APP_ENV, DATABASE_URL, DJANGO_ALLOWED_HOSTS, DJANGO_SECRET_KEY"` (mudança prevista no contrato de configuração). Nenhum teste é apagado. Citar no handoff e nos "Desvios" (T042).
+  - **Ajuste obrigatório em testes existentes no mesmo commit** (única exceção à separação nesta spec, porque sem ele a suíte fica vermelha): em `apps/core/tests/test_configuracao.py` e `apps/core/tests/test_seguranca_producao.py`, `PRODUCAO_COMPLETA` troca as quatro `POSTGRES_*` por `"DATABASE_URL": "postgres://usuario:senha-secreta-de-teste@host-do-banco/banco?sslmode=require"`, e a mensagem esperada em `test_settings_de_producao_sem_variaveis_obrigatorias_falham_so_com_nomes` passa a ser `"Variáveis de ambiente obrigatórias ausentes: APP_ENV, DATABASE_URL, DJANGO_ALLOWED_HOSTS, DJANGO_SECRET_KEY"` (mudança prevista no contrato de configuração). Nenhum teste é apagado. Ajuste previsto no FR-034 (exceção da lista de variáveis obrigatórias de produção). Citar no handoff e nos "Desvios" (T042).
   - Verificação: suíte inteira verde; `check --deploy` com `DATABASE_URL=postgres://checagem:checagem@checagem/checagem?sslmode=require` no lugar das `POSTGRES_*` sem alertas.
   - Cobre: FR-002, FR-003, FR-004; R5.
   - Commit: `build(config): DATABASE_URL nas settings, obrigatória com TLS em produção`
@@ -378,13 +379,14 @@ primeiro merge com o job `deploy` verde (fase 6).
 - [ ] T028 [US3] [compartilhado] Em `.github/workflows/ci.yml`, conforme [contracts/deploy.md](contracts/deploy.md) e R2:
   - `concurrency` do workflow: `cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}`, com comentário (cancelar na `main` interromperia migrations).
   - Job novo `deploy`: `needs: [lint, test, build]`; `if: github.event_name == 'push' && github.ref == 'refs/heads/main'`; `environment: producao`; `concurrency: {group: deploy-producao, cancel-in-progress: false}`; `runs-on: ubuntu-latest`; sem `permissions` além do `contents: read` do workflow.
-  - Passos: checkout; Python 3.13; cache e instalação do Poetry como nos outros jobs; `poetry install --only main --no-interaction`; chave descartável `DJANGO_SECRET_KEY` mascarada (como no `lint`); depois, com `env` `DJANGO_SETTINGS_MODULE: config.settings.production`, `APP_ENV: production`, `DATABASE_URL: ${{ secrets.DATABASE_URL }}` e `DJANGO_ALLOWED_HOSTS` derivado de `vars.PRODUCAO_URL` (sem `https://`), três passos separados: `python manage.py migrate --noinput`, `python manage.py createcachetable`, `python manage.py conferir_banco` (qualquer erro encerra o job antes do gancho).
+  - Passos: checkout; Python 3.13; cache e instalação do Poetry como nos outros jobs; `poetry install --only main --no-interaction` (o projeto usa `package-mode = false`, então não precisa de `--no-root`); chave descartável `DJANGO_SECRET_KEY` mascarada (como no `lint`); depois, com `env` `DJANGO_SETTINGS_MODULE: config.settings.production`, `APP_ENV: production`, `DATABASE_URL: ${{ secrets.DATABASE_URL }}` e `DJANGO_ALLOWED_HOSTS` derivado de `vars.PRODUCAO_URL` (sem `https://`), três passos separados: `poetry run python manage.py migrate --noinput`, `poetry run python manage.py createcachetable`, `poetry run python manage.py conferir_banco` (qualquer erro encerra o job antes do gancho). Sempre `poetry run`: o Poetry instala no próprio ambiente virtual, e o `python` do executor não tem Django (achado U1 do analyze).
   - Passo do gancho: o segredo entra por `env: RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}`, nunca no texto do comando; `status=$(curl -sS -o /dev/null -w '%{http_code}' -X POST "${RENDER_DEPLOY_HOOK_URL}&ref=${GITHUB_SHA}")`; 200 e 202 seguem; qualquer outro código imprime só o código e sai com 1. Sem `set -x`, sem `-v`.
   - Passo da conferência de fumaça: laço em bash a cada 15 s, por até 720 s, com `curl -sS --max-time 10 "${PRODUCAO_URL}/api/v1/health/"`; passa quando o JSON tem `version == $GITHUB_SHA` e `environment == "production"` (ler com `jq`, que existe no `ubuntu-latest`); estourou o limite, imprime a última resposta do health (sem segredo) e sai com 1.
   - Comentários em pt-BR explicando cada passo, as duas credenciais (FR-019) e por que não há chave de API do Render (R2).
   - Verificação: YAML válido (como na T012); E-016; revisão manual de que nenhum `run:` contém `secrets.` diretamente. O job só roda de verdade na fase 6.
   - Cobre: FR-005 e FR-006 (antes do gancho), FR-016 a FR-019; US3-AS1, AS2, AS3, AS5; M-005.
   - Commit: `ci(cicd): job deploy na main com migrations, conferência do banco, gancho e fumaça`
+  - Conferir antes do commit que os comandos de Django do job usam `poetry run` (U1).
 
 **Checkpoint**: entrega contínua pronta no código; nada publicado ainda. Suíte inteira verde.
 
@@ -488,7 +490,7 @@ branch (`git push`) também é ação externa e exige confirmação.
   - melhorias novas M-022 (Swagger UI servida pela própria API, sem script de terceiro), M-023 (limitador com contagem atômica por `F()`), M-024 (pooler do Neon e `CONN_MAX_AGE` com mais instâncias ou workers), M-025 (separar "viva" de "pronta" no health), com o texto do plan;
   - tabela "Dependências adicionadas": `drf-spectacular` `~0.30.0` (para quê, spec 005, transitivas anotadas na T001) e uma frase sobre o que ficou fora de propósito (sidecar, whitenoise, `dj-database-url`, Redis);
   - erros encontrados a partir de E-021 (se houver);
-  - seção "Desvios do `tasks.md` na spec 005" (pelo menos: as views próprias da armadilha 6, não previstas no plan; o ajuste dos testes existentes na T015; a opção de deploy escolhida na fase 6).
+  - seção "Desvios do `tasks.md` na spec 005" (pelo menos: a opção de deploy escolhida na fase 6 e qualquer tarefa acrescentada ou mudada durante o implement; as views próprias da armadilha 6 e o ajuste dos testes da T015 entraram no plan e na spec pelo analyze, e ficam citados como achados do analyze, não como desvio).
   - Cobre: FR-033, P7, P8.
   - Commit: `docs(decisoes): ADRs 0026 a 0032, melhorias resolvidas e novas da spec 005`
 - [ ] T043 Conferir `AGENTS.md` contra o que foi implementado: em Estrutura, `apps/core/` ganha `schema.py` (AutoSchema e componentes de documentação), `views.py` com as views de documentação e o comando `conferir_banco`; `docs/ROLLBACK.md` passa a existir; em Comandos, `poetry run python manage.py conferir_banco` e a nota de que `docker/entrypoint.sh` só migra com `RUN_MIGRATIONS_ON_START=true`; o comando da checagem de produção cita `DATABASE_URL` no lugar das `POSTGRES_*`. A linha de stack da 005 já existe (plan); ajustar só se algo mudou.

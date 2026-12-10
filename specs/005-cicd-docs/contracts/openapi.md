@@ -13,7 +13,13 @@ descreve, não os muda (FR-034).
 | `GET /api/v1/docs/` | 200, HTML da Swagger UI 5.33.1 (arquivos do jsDelivr), que lê `/api/v1/schema/` | nenhuma | anônimo |
 
 - Outros métodos: 405 `method_not_allowed` no envelope. Sem barra final: 404 no envelope
-  (`APPEND_SLASH = False`, como as demais rotas).
+  (`APPEND_SLASH = False`, como as demais rotas). Limite excedido: 429 no envelope.
+- Erros sempre no envelope JSON (`application/json`), inclusive na página: as rotas usam views
+  próprias (`SchemaView` e `DocumentacaoView` em `apps/core/views.py`), subclasses das do
+  drf-spectacular, que trocam o renderizador pelo `JSONRenderer` quando há exceção. Sem isso, a
+  `SpectacularSwaggerView` (`TemplateHTMLRenderer`) responderia o erro como texto em HTML.
+- Os parâmetros `?lang=` e `?version=`, lidos pelo drf-spectacular, não podem aparecer sem escape
+  na página nem causar 500 (teste na T006).
 - Públicas em todos os ambientes, inclusive produção (clarify, FR-020). Nenhuma outra rota muda
   de autenticação.
 - A página não guarda o token no navegador (`persistAuthorization` desligado): depois de
