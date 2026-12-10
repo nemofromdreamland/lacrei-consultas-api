@@ -102,7 +102,7 @@ com a exclusão de profissionais na fase da US6.
 
 **Purpose**: status do roadmap e a app registrada.
 
-- [ ] T001 Atualizar `docs/ROADMAP.md`: linha `004-consultas` com status "em implementação" (coluna "Branch / PR" continua `` `004-consultas` ``). Antes, confirmar que o `/speckit-analyze` rodou sem achados CRITICAL; se não, PARAR e avisar.
+- [X] T001 Atualizar `docs/ROADMAP.md`: linha `004-consultas` com status "em implementação" (coluna "Branch / PR" continua `` `004-consultas` ``). Antes, confirmar que o `/speckit-analyze` rodou sem achados CRITICAL; se não, PARAR e avisar.
   - Cobre: regra do `docs/ROADMAP.md` ("em implementação" ao começar o `/speckit-implement`).
   - Commit: `docs(roadmap): spec 004 em implementação`
 - [ ] T002 Criar o esqueleto da app: `apps/consultas/__init__.py` (vazio), `apps/consultas/apps.py` com `ConsultasConfig(AppConfig)` (`name = "apps.consultas"`, `verbose_name = "Consultas"`), `apps/consultas/migrations/__init__.py` e `apps/consultas/tests/__init__.py` (vazios). Nada de modelo ainda.
