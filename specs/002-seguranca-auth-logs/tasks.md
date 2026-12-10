@@ -166,7 +166,7 @@ registro `api.access` cada, com `request_id` igual ao da resposta, e nenhum regi
 **Independent Test**: os exemplos de [contracts/texto.md](contracts/texto.md) produzem exatamente o
 resultado da tabela.
 
-- [ ] T010 [P] [US5] Criar `apps/core/sanitizers.py` e `apps/core/fields.py` ([R6](research.md#r6-regra-de-texto-sanitizedcharfield-adr), [contracts/texto.md](contracts/texto.md)):
+- [X] T010 [P] [US5] Criar `apps/core/sanitizers.py` e `apps/core/fields.py` ([R6](research.md#r6-regra-de-texto-sanitizedcharfield-adr), [contracts/texto.md](contracts/texto.md)):
   - `contem_controle(texto: str, multilinha: bool) -> bool`: `True` se algum caractere tem `unicodedata.category(c) == "Cc"`, exceto `\n`, `\r`, `\t` quando `multilinha=True`. Categoria `Cf` (ZWJ de emojis) é aceita.
   - `contem_html(texto: str) -> bool`: decodifica com `html.unescape` até ficar estável (no máximo 3 vezes) e procura `re.compile(r"<[A-Za-z!/?]")` (**sem `\s*`**: armadilha 7) em cada versão (original e decodificadas).
   - `SanitizedCharField(serializers.CharField)`: `max_length` obrigatório (`TypeError("SanitizedCharField exige max_length.")` se faltar), `multilinha: bool = False`, `trim_whitespace=True`; em `to_internal_value`, depois do `super()` (que remove espaços), recusa controle com "Este campo não pode conter caracteres de controle." e depois HTML com "Este campo não pode conter HTML."; o tamanho fica com o `MaxLengthValidator` do DRF (mensagem pt-BR com o limite). Ordem igual à tabela do contrato.
