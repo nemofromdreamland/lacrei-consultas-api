@@ -19,7 +19,13 @@ MENSAGEM_COM_DADO_PESSOAL = "contato: pessoa@exemplo.com"
 
 
 class SemPermissaoSoParaTeste(APIView):
-    """Isola o comportamento testado da permissão padrão. Nunca usado fora desta URLconf."""
+    """Isola o comportamento testado da autenticação e da permissão padrão.
+
+    Sem isso, o Authorization enviado por alguns testes seria validado pelo JWT global e a view
+    responderia 401 antes de chegar ao erro testado. Nunca usado fora desta URLconf.
+    """
+
+    authentication_classes = []
 
     def check_permissions(self, request):
         return None
