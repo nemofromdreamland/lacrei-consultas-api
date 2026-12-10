@@ -7,11 +7,14 @@ import sys
 from datetime import UTC, datetime
 
 from django.http import HttpResponse
-from django.test import RequestFactory
+from django.test import RequestFactory, override_settings
 from rest_framework.test import APITestCase
 
 from apps.core.logging import JsonFormatter
 from apps.core.middleware import AccessLogMiddleware
+from apps.core.tests.utils import capturar_logs
+
+LOGGERS_DA_REQUISICAO = ("api", "django", "django.request")
 
 
 def _registro(
@@ -200,3 +203,91 @@ class AccessLogMiddlewareTests(APITestCase):
             "987654321",
         ):
             self.assertNotIn(proibido, linha)
+
+
+@override_settings(ROOT_URLCONF="apps.core.tests.urls_falha")
+class LogsPontaAPontaTests(APITestCase):
+    """Requisições reais pela pilha de middlewares, com o formatter do console."""
+
+    def setUp(self):
+        self.client.raise_request_exception = False
+
+    def test_cada_requisicao_gera_exatamente_um_registro_de_acesso(self):
+        casos = (
+            ("health", "config.urls", lambda: self.client.get("/api/v1/health/"), 200),
+            ("404", None, lambda: self.client.get("/api/v1/nao-existe/"), 404),
+            ("405", None, lambda: self.client.post("/so-get/"), 405),
+            ("500 django", None, lambda: self.client.get("/falha-django/"), 500),
+            ("500 drf", None, lambda: self.client.get("/falha-drf/"), 500),
+            (
+                "host inválido",
+                None,
+                lambda: self.client.get("/so-get/", HTTP_HOST="invalido.exemplo"),
+                400,
+            ),
+        )
+        for nome, urlconf, requisitar, status in casos:
+            with self.subTest(caso=nome):
+                captura = capturar_logs(self, *LOGGERS_DA_REQUISICAO)
+                if urlconf:
+                    with override_settings(ROOT_URLCONF=urlconf):
+                        response = requisitar()
+                else:
+                    response = requisitar()
+                self.assertEqual(response.status_code, status)
+                acessos = captura.do_logger("api.access")
+                self.assertEqual(len(acessos), 1)
+                self.assertEqual(acessos[0]["status"], status)
+
+    def test_registro_de_acesso_tem_request_id_igual_ao_da_resposta(self):
+        captura = capturar_logs(self, "api")
+        response = self.client.get("/so-get/")
+        acesso = captura.do_logger("api.access")[0]
+        self.assertEqual(acesso["request_id"], response["X-Request-ID"])
+        self.assertEqual(acesso["method"], "GET")
+        self.assertEqual(acesso["path"], "/so-get/")
+
+    @override_settings(ROOT_URLCONF="config.urls")
+    def test_registro_de_acesso_omite_query_string(self):
+        captura = capturar_logs(self, *LOGGERS_DA_REQUISICAO)
+        self.client.get("/api/v1/health/?email=pessoa@exemplo.com")
+        self.assertEqual(captura.do_logger("api.access")[0]["path"], "/api/v1/health/")
+        self.assertNotIn("pessoa@exemplo.com", captura.texto)
+        self.assertNotIn("email=", captura.texto)
+
+    def test_registros_nao_contem_corpo_nem_authorization_nem_cookie(self):
+        captura = capturar_logs(self, *LOGGERS_DA_REQUISICAO)
+        self.client.post(
+            "/falha-django/",
+            data={"senha": "corpo-secreto-123"},
+            format="json",
+            HTTP_AUTHORIZATION="Bearer token-secreto-456",
+            HTTP_COOKIE="sessionid=cookie-secreto-789",
+        )
+        self.assertTrue(captura.linhas)
+        for proibido in (
+            "corpo-secreto-123",
+            "token-secreto-456",
+            "cookie-secreto-789",
+            "Authorization",
+            "Bearer",
+        ):
+            self.assertNotIn(proibido, captura.texto)
+
+    def test_falha_inesperada_com_dado_pessoal_nao_vaza_no_log(self):
+        for url, nome_do_logger in (
+            ("/falha-com-dado-pessoal/", "django.request"),
+            ("/falha-drf-com-dado-pessoal/", "api.errors"),
+        ):
+            with self.subTest(url=url):
+                captura = capturar_logs(self, *LOGGERS_DA_REQUISICAO)
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 500)
+                erros = [r for r in captura.do_logger(nome_do_logger) if "exception" in r]
+                self.assertEqual(len(erros), 1)
+                erro = erros[0]
+                self.assertEqual(erro["exception"]["type"], "builtins.ValueError")
+                self.assertTrue(erro["exception"]["stack"])
+                self.assertEqual(erro["request_id"], response["X-Request-ID"])
+                self.assertNotIn("pessoa@exemplo.com", captura.texto)
+                self.assertNotIn("contato:", captura.texto)

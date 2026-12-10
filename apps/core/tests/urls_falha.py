@@ -15,6 +15,7 @@ from config.urls import handler400, handler403, handler404, handler500
 __all__ = ["handler400", "handler403", "handler404", "handler500", "urlpatterns"]
 
 MENSAGEM_INTERNA = "SELECT * FROM segredo WHERE caminho = '/app/apps/core/x.py'"
+MENSAGEM_COM_DADO_PESSOAL = "contato: pessoa@exemplo.com"
 
 
 class SemPermissaoSoParaTeste(APIView):
@@ -40,6 +41,15 @@ class FalhaDRF(SemPermissaoSoParaTeste):
         raise RuntimeError(MENSAGEM_INTERNA)
 
 
+def falha_com_dado_pessoal(request: HttpRequest):
+    raise ValueError(MENSAGEM_COM_DADO_PESSOAL)
+
+
+class FalhaDRFComDadoPessoal(SemPermissaoSoParaTeste):
+    def get(self, request):
+        raise ValueError(MENSAGEM_COM_DADO_PESSOAL)
+
+
 class SoGet(SemPermissaoSoParaTeste):
     http_method_names = ["get"]
 
@@ -52,4 +62,6 @@ urlpatterns = [
     path("falha-drf/", FalhaDRF.as_view()),
     path("so-get/", SoGet.as_view()),
     path("proibido/", permissao_negada),
+    path("falha-com-dado-pessoal/", falha_com_dado_pessoal),
+    path("falha-drf-com-dado-pessoal/", FalhaDRFComDadoPessoal.as_view()),
 ]

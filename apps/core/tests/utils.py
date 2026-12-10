@@ -1,6 +1,9 @@
 """Ajudas compartilhadas pelos testes da app core."""
 
 import json
+import logging
+
+from apps.core.logging import JsonFormatter, RequestIdFilter
 
 TEXTOS_PROIBIDOS = ("Traceback", 'File "', "SELECT", "/app", "apps/core", ".py")
 
@@ -21,3 +24,40 @@ class EnvelopeAssertionsMixin:
         for proibido in TEXTOS_PROIBIDOS:
             self.assertNotIn(proibido, texto)
         return erro
+
+
+class CapturaJson(logging.Handler):
+    """Handler de captura igual ao console real: RequestIdFilter + JsonFormatter.
+
+    Guarda as linhas já formatadas, para os testes buscarem nelas o que nunca pode aparecer.
+    """
+
+    def __init__(self) -> None:
+        super().__init__(level=logging.DEBUG)
+        self.addFilter(RequestIdFilter())
+        self.setFormatter(JsonFormatter())
+        self.linhas: list[str] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.linhas.append(self.format(record))
+
+    @property
+    def registros(self) -> list[dict]:
+        return [json.loads(linha) for linha in self.linhas]
+
+    def do_logger(self, nome: str) -> list[dict]:
+        return [registro for registro in self.registros if registro["logger"] == nome]
+
+    @property
+    def texto(self) -> str:
+        return "\n".join(self.linhas)
+
+
+def capturar_logs(testcase, *nomes: str) -> CapturaJson:
+    """Instala um CapturaJson em cada logger nomeado e o remove no fim do teste."""
+    handler = CapturaJson()
+    for nome in nomes:
+        logger = logging.getLogger(nome)
+        logger.addHandler(handler)
+        testcase.addCleanup(logger.removeHandler, handler)
+    return handler
