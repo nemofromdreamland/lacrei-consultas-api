@@ -220,6 +220,27 @@ exata do Python.
    `config.settings.production` (importado com ambiente controlado), em vez de repetir os valores
    num `override_settings`; assim testam a configuração real de produção.
 
+### Desvios do `tasks.md` na spec 003
+1. **T004:** o teste existente `test_apiexception_fora_da_tabela_usa_default_code_e_mensagem_generica`
+   usava `conflict` como exemplo de código fora da tabela de mensagens; com `conflict` na tabela,
+   ele passou a usar `codigo_fora_da_tabela`, mantendo o que testa.
+2. **T007:** dois testes extras (`test_criar_sem_conflito_grava_ativo` e
+   `test_atualizar_quando_o_banco_recusa_converte_em_conflict_error`).
+3. **T008:** CEP e telefone validados com `[0-9]` em vez de `\d`: em Python, `\d` aceita dígitos
+   de outros alfabetos (`٠١٢٣٤٥٦٧` passaria como CEP). Testes extras: CEP com dígitos arábicos,
+   e-mail acima de 254 caracteres, profissão enviada pelo rótulo (`Nutrição`) e telefone com 10 e
+   11 dígitos aceito.
+4. **T012:** o `FiltroProfissionais` só age na ação `list`. O `get_object` do DRF também passa
+   pelos `filter_backends`, e sem isso `GET /profissionais/<id>/?uf=XX` responderia 400 em vez de
+   ignorar o parâmetro (teste `test_parametros_da_lista_sao_ignorados_no_detalhe`). Testes
+   extras: `page_size` inválido, `page=0`, `cidade` não casa por parte, `cidade` e `q` acima do
+   tamanho e parâmetro desconhecido ignorado. No teste de ordem, `ana` vem antes de `Ana` pela
+   própria collation ICU (determinística: minúscula antes de maiúscula no 3º nível), e não pelo
+   desempate por `id` que a tarefa previa; a ordem esperada é a mesma do contrato.
+5. **T017:** a captura de logs inclui também `django.request`, que tem `propagate: False` nas
+   settings e não chegaria ao logger `django`.
+6. **T019:** o `AGENTS.md` passou a citar `services.py` e `filtros.py` de `apps/profissionais/`.
+
 ## Melhorias propostas
 
 | ID | Melhoria | Motivo | Esforço (P/M/G) | Prioridade |
@@ -233,6 +254,10 @@ exata do Python.
 | M-007 | Cache compartilhado para os limites de requisição e `THROTTLE_NUM_PROXIES` da plataforma | Com contagem em memória, o limite efetivo é multiplicado pelo número de workers e instâncias e zera ao reiniciar; atrás do proxy, `0` contaria todos como o IP do proxy (ADR 0013) | P | Alta (na 005) |
 | M-008 | Retirar a exceção do health no redirecionamento para HTTPS | O health responde por HTTP puro em produção só porque ainda não se conhece a plataforma; confirmar as verificações internas e retirar (ADR 0015) | P | Média (na 005) |
 | M-009 | Schema OpenAPI das rotas de token e das respostas 401 e 429 | Constituição P7, seção Vigência: vale a partir da 005; até lá o contrato vive em `specs/002-seguranca-auth-logs/contracts/` | P | Alta (na 005) |
+| M-010 | Confirmar a collation ICU `pt-BR-x-icu` no PostgreSQL de produção (Neon) | A lista de profissionais ordena com `Collate(..., "pt-BR-x-icu")`; sem ICU a consulta falha (ADR 0019) | P | Alta (na 005) |
+| M-011 | Schema OpenAPI das rotas de profissionais e do 409 `conflict` | Constituição P7, seção Vigência: vale a partir da 005, junto de M-004 e M-009; até lá o contrato vive em `specs/003-profissionais/contracts/` | P | Alta (na 005) |
+| M-012 | Política de retenção dos cadastros inativos de profissionais | A exclusão lógica guarda nome social, endereço e contato de quem saiu sem prazo (P5, LGPD); por exemplo, anonimizar contato e endereço depois de N anos sem consulta (ADR 0018) | M | Média |
+| M-013 | Busca e filtro de cidade sem diferença de acentos | Hoje `Sao Paulo` não encontra `São Paulo`; exigiria a extensão `unaccent` ou uma collation não determinística (ADR 0019); só se for pedido | P | Baixa |
 
 ## Dependências adicionadas
 
@@ -246,6 +271,10 @@ exata do Python.
 | `coverage` (dev) | `~7.18.0` | Cobertura com `fail_under = 70` (P2) | 001 |
 | `djangorestframework-simplejwt` | `~5.5.1` | Autenticação JWT pedida na spec: obter e renovar token, tokens sem estado com expiração, sem tabela nova (ADR 0010). Traz `pyjwt` como dependência transitiva | 002 |
 | `django-cors-headers` | `~4.9.0` | CORS com preflight, `Vary: Origin` e cabeçalhos de resposta testados, só para as origens listadas (ADR 0012) | 002 |
+
+A spec 003 não acrescentou dependência: filtros, ordem e paginação usam só Django e DRF.
+`django-filter` foi considerada e descartada (dependência nova para 4 filtros simples, e a ordem
+inválida ainda precisaria de 400 próprio; R7 da spec 003 e ADR 0019).
 
 ## Emendas da constituição
 
