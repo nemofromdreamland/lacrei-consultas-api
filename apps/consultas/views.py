@@ -6,17 +6,22 @@ traz todas as situações: consulta cancelada não é 404. As regras ficam nos s
 
 from rest_framework import mixins, viewsets
 
+from apps.consultas.filtros import FiltroConsultas
 from apps.consultas.models import Consulta
 from apps.consultas.serializers import ConsultaSerializer
 from apps.consultas.services import agendar_consulta
+from apps.core.paginacao import PaginacaoPadrao
 
 
 class ConsultaViewSet(
     mixins.CreateModelMixin,
     mixins.RetrieveModelMixin,
+    mixins.ListModelMixin,
     viewsets.GenericViewSet,
 ):
     serializer_class = ConsultaSerializer
+    filter_backends = [FiltroConsultas]
+    pagination_class = PaginacaoPadrao
 
     def get_queryset(self):
         # select_related não trava nada aqui: as releituras travadas ficam nos serviços (R2).
