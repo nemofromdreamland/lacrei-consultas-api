@@ -221,6 +221,17 @@ class RemarcarConsultaTests(TestCase):
         perto.refresh_from_db()
         self.assertEqual(perto.nome_social_pessoa_atendida, "Bruna Lima")
 
+    def test_mesmo_inicio_perto_do_inicio_nao_confere_a_janela(self):
+        # M-018: um PUT reenvia o início; sem mudança de horário, só o nome muda.
+        perto = consulta_no_banco(
+            profissional=self.profissional, inicio=AGORA + timedelta(seconds=30)
+        )
+        remarcar_consulta(
+            perto.pk, {"inicio": perto.inicio, "nome_social_pessoa_atendida": "Bruna Lima"}, AGORA
+        )
+        perto.refresh_from_db()
+        self.assertEqual(perto.nome_social_pessoa_atendida, "Bruna Lima")
+
     def test_remarcar_para_o_passado_levanta_validation_error(self):
         with self.assertRaises(ValidationError) as contexto:
             remarcar_consulta(self.consulta.pk, {"inicio": AGORA - timedelta(hours=1)}, AGORA)

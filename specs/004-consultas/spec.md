@@ -285,7 +285,8 @@ e conferir o 409; cancelar a consulta e conferir que a exclusão passa a respond
   controle e excesso de tamanho recusados com 400).
 - **FR-006**: O início DEVE estar no futuro (pelo menos 1 minuto depois do momento do pedido) e no
   máximo 365 dias à frente, tanto no agendamento quanto na remarcação; fora disso, 400 com o campo
-  `inicio` em `details`.
+  `inicio` em `details`. Na atualização, a regra vale quando o início muda: reenviar o início atual
+  (como num `PUT`) não é remarcação (ADR 0024, revisão do PR #5).
 - **FR-007**: Agendar ou remarcar uma consulta para um identificador de profissional inexistente,
   fora do formato ou de cadastro inativo DEVE responder 400 com o campo `profissional` em
   `details`, com a mesma mensagem nos três casos (para não revelar quais cadastros existem

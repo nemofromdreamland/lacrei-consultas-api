@@ -351,7 +351,7 @@ cancelada **não** é 404: a busca responde 200 com `situacao: "cancelada"`.
   profissional, ADR 0021).
 - **Alterável só antes do início**: `PUT`, `PATCH` e `DELETE` em consulta que já começou ou que
   está cancelada respondem 409. Na atualização, a janela de 1 minuto a 365 dias só é conferida
-  quando `inicio` é enviado.
+  quando `inicio` é enviado e muda (um `PUT` que reenvia o horário atual não a confere).
 - **Cancelamento lógico**: `DELETE` responde 204 e muda a situação para `cancelada`; a consulta
   continua na busca e na lista, deixa de ocupar a agenda e deixa de impedir a exclusão da pessoa
   profissional. Não há como desfazer: agenda-se uma consulta nova.

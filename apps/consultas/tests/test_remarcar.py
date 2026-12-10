@@ -65,6 +65,20 @@ class RemarcarConsultaTests(ClienteAutenticadoMixin, EnvelopeAssertionsMixin, AP
         self.assertEqual(response.json()["duracao_minutos"], 90)
         self.assertEqual(response.json()["fim"], amanha_as(16, 30).isoformat())
 
+    def test_put_com_o_mesmo_inicio_perto_do_inicio_corrige_o_nome(self):
+        # M-018: o PUT sempre envia `inicio`; sem mudança de horário, a janela não é conferida.
+        perto = consulta_no_banco(
+            profissional=self.profissional, inicio=timezone.now() + timedelta(seconds=30)
+        )
+        dados = dados_validos(
+            self.profissional,
+            inicio=perto.inicio.isoformat(),
+            nome_social_pessoa_atendida="Bruna Lima",
+        )
+        response = self.client.put(url_detalhe(perto.pk), dados, format="json")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["nome_social_pessoa_atendida"], "Bruna Lima")
+
     def test_put_sem_obrigatorio_retorna_400_e_nao_muda(self):
         dados = dados_validos(self.profissional, inicio=amanha_as(15).isoformat())
         del dados["nome_social_pessoa_atendida"]

@@ -51,7 +51,8 @@ a busca responde 200 com `situacao: "cancelada"`.
 | `nome_social_pessoa_atendida` | obrigatório | opcional | texto, 1–120 |
 
 "Texto" = regra de texto da 002. Em `PUT`, `duracao_minutos` omitida mantém a duração atual.
-Na atualização, a janela de `inicio` só é conferida quando `inicio` é enviado.
+Na atualização, a janela de `inicio` só é conferida quando `inicio` é enviado e muda: um `PUT`
+que reenvia o horário atual não confere a janela (ADR 0024).
 
 ### Mensagens de validação próprias desta spec (400, `validation_error`)
 

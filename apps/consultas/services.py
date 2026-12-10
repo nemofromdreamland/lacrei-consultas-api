@@ -139,9 +139,10 @@ def remarcar_consulta(
 ) -> Consulta:
     """Aplica `dados` (completos ou parciais) a uma consulta alterável (FR-006, FR-008, FR-009).
 
-    Ordem: 404, 409 de estado, 400 da pessoa profissional, 400 da janela (só se `inicio` veio:
-    corrigir o nome de uma consulta a 30 s do início não pode falhar pela janela), 409 de
-    horário, sem contar a própria consulta. Só as colunas enviadas (e `fim`) são gravadas.
+    Ordem: 404, 409 de estado, 400 da pessoa profissional, 400 da janela (só se `inicio` veio e
+    mudou: corrigir o nome de uma consulta a 30 s do início não pode falhar pela janela, nem por
+    `PUT`, que sempre reenvia o início; ADR 0024), 409 de horário, sem contar a própria
+    consulta. Só as colunas enviadas (e `fim`) são gravadas.
 
     As duas travas vêm antes do relógio: uma consulta que começa enquanto o pedido espera por
     qualquer uma delas já conta como iniciada (E-018).
@@ -152,7 +153,7 @@ def remarcar_consulta(
         agora = agora or timezone.now()
         _verificar_alteravel(consulta, agora)
         profissional = _exigir_profissional(destino)
-        if "inicio" in dados:
+        if "inicio" in dados and dados["inicio"] != consulta.inicio:
             validar_inicio(dados["inicio"], agora)
         inicio = dados.get("inicio", consulta.inicio)
         # PUT sem duração mantém a atual (o padrão do modelo só vale no agendamento).
