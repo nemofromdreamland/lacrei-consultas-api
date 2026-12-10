@@ -25,6 +25,8 @@ Cada decisão tem um arquivo próprio em `docs/adr/`. Esta tabela é o índice.
 | [0015](adr/0015-endurecimento-de-producao-e-check-deploy-na-ci.md) | Endurecimento de produção (HTTPS, HSTS de 1 ano, cookies seguros) e `check --deploy --fail-level WARNING` na CI | HSTS longo difícil de desfazer; health isento do redirecionamento | 002 | aceita |
 | [0016](adr/0016-cadastro-de-profissionais-com-nome-social-e-listas-fechadas.md) | Cadastro de profissionais com nome social, campos planos e listas fechadas de profissão e UF | Profissão nova exige nova versão; CEP e telefone sem máscara; endereço só brasileiro | 003 | aceita |
 | [0017](adr/0017-unicidade-de-registro-e-email-com-restricao-parcial-e-409.md) | Unicidade de registro e e-mail com restrição parcial no banco e 409 `conflict` | Só o espaço U+0020 é ignorado; registro não validado no conselho; o 409 revela que o dado existe | 003 | aceita |
+| [0018](adr/0018-exclusao-logica-e-recusa-por-consultas-futuras.md) | Exclusão lógica de profissionais e recusa por consultas futuras (regra para a 004) | Dados de quem saiu guardados sem prazo (M-012); recadastro gera outro `id` | 003 | aceita |
+| [0019](adr/0019-lista-paginada-ordenada-com-icu-e-filtrada-sem-dependencias.md) | Lista paginada, ordenada com collation ICU `pt-BR-x-icu` e filtrada sem dependências | `COUNT(*)` por página; acentos contam em `cidade` e `q`; depende de ICU em produção (M-010) | 003 | aceita |
 
 <!-- uma linha por ADR, na ordem de criação; ex.:
 | [0001](adr/0001-autenticacao-jwt.md) | Autenticação com JWT (simplejwt) | Sem revogação de token nesta versão | 002 | aceita |
