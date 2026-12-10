@@ -268,6 +268,23 @@ exata do Python.
   `grep -cU $'\r' <arquivo>` (esperado 0), como o AGENTS.md já pede para todo arquivo.
 - **Origem:** ambiente (Windows)
 
+### E-017 — `inicio_ate=9999-12-31` na lista de consultas respondia 500
+- **Data / spec:** 2026-12-10 · 004
+- **Sintoma:** na revisão do PR #5 (`/code-review high`): `GET /api/v1/consultas/?inicio_ate=9999-12-31`
+  respondia 500 `internal_error`, contra o FR-014 ("nenhum parâmetro de lista pode resultar em
+  500"). As outras pontas (`inicio_de` em `0001-01-01` ou `9999-12-31`, `inicio_ate` em
+  `0001-01-01`) já respondiam 200. Os 425 testes passavam porque nenhum usava a maior data.
+- **Causa raiz:** o filtro limita o início a "antes da meia-noite do dia seguinte" e somava um
+  dia à data final; `date(9999, 12, 31) + timedelta(days=1)` passa da maior data do Python e
+  levanta `OverflowError`. O `DateField` do DRF aceita essa data como válida.
+- **Correção:** com `inicio_ate` igual a `date.max`, o filtro não aplica limite superior (ele não
+  filtraria nada: toda consulta começa antes do fim de 31/12/9999); resposta 200 (commit
+  `fix(consultas): inicio_ate na maior data não responde 500`).
+- **Como evitar:** o teste `test_datas_nas_pontas_do_calendario_retornam_200` cobre as duas
+  pontas do calendário nos dois parâmetros; o caso de `inicio_ate` falha no código antigo. Ao
+  somar ou subtrair tempo de uma entrada validada, testar a menor e a maior data aceitas.
+- **Origem:** Claude Code (código da 004), encontrado pelo Claude Code na revisão do PR
+
 ### Desvios do `tasks.md` na spec 002
 1. **Contrato `texto.md`:** citava "Este campo não pode ser em branco." como a mensagem do DRF
    para campo vazio, mas a tradução pt-BR do DRF 3.18 é "Este campo pode não estar em branco."

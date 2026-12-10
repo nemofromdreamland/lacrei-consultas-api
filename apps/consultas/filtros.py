@@ -83,7 +83,9 @@ class FiltroConsultas(BaseFilterBackend):
             queryset = queryset.filter(profissional_id=dados["profissional"])
         if "inicio_de" in dados:
             queryset = queryset.filter(inicio__gte=_meia_noite(dados["inicio_de"]))
-        if "inicio_ate" in dados:
+        # Com a maior data do Python não há dia seguinte (OverflowError, E-017), e o limite não
+        # filtraria nada: toda consulta começa antes do fim de 31/12/9999.
+        if "inicio_ate" in dados and dados["inicio_ate"] < date.max:
             # Antes da meia-noite do dia seguinte: a data final entra inteira.
             queryset = queryset.filter(
                 inicio__lt=_meia_noite(dados["inicio_ate"] + timedelta(days=1))

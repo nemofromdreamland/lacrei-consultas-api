@@ -181,6 +181,21 @@ class ListarConsultasTests(ClienteAutenticadoMixin, EnvelopeAssertionsMixin, API
         )
         self.assertEqual(erro["details"], {"inicio_ate": [MENSAGEM_PERIODO_INVALIDO]})
 
+    def test_datas_nas_pontas_do_calendario_retornam_200(self):
+        # E-017: inicio_ate=9999-12-31 somava um dia além da maior data do Python e dava 500.
+        criar_varias(2)
+        casos = {
+            ("inicio_de", "0001-01-01"): 2,
+            ("inicio_ate", "9999-12-31"): 2,
+            ("inicio_de", "9999-12-31"): 0,
+            ("inicio_ate", "0001-01-01"): 0,
+        }
+        for (parametro, valor), total in casos.items():
+            with self.subTest(parametro=parametro, valor=valor):
+                response = self.listar(**{parametro: valor})
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json()["count"], total)
+
     def test_parametro_vazio_e_ignorado(self):
         criar_varias(2)
         for parametro in ("profissional", "inicio_de", "inicio_ate", "situacao", "ordering"):
