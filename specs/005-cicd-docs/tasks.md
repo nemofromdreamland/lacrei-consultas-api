@@ -661,3 +661,9 @@ passagem do bastão; o fim da fase 5 é o último ponto antes de qualquer ação
 - Ao assumir depois de outro agente: rotina de assumir do AGENTS.md antes de qualquer código.
 - Nas tarefas PARADA, o agente que assumir no meio pergunta à pessoa responsável em que passo
   externo ela está; o handoff registra o que já foi feito fora do repositório (sem segredo).
+
+## Phase 8: Convergence
+
+- [ ] T046 Trocar em `README.md` e `docs/ROLLBACK.md` os marcadores "a medir (T037)" e "domínio a definir na T037" por "a medir no primeiro deploy pela main" (o endereço de produção só entra com confirmação da pessoa responsável) per T037 opção (b), FR-031, FR-032 (partial)
+- [ ] T047 Atualizar em `README.md` (seção "Testes, cobertura e lint") a frase dos 425 testes da spec 004 para o número de testes e a cobertura medidos ao fim da spec 005 per FR-032, SC-008 (partial)
+- [ ] T048 Avisar no comentário da `DATABASE_URL` do `.env.example` que, no `docker compose`, uma URL com `localhost` impede o serviço `web` de subir, porque prevalece sobre `POSTGRES_HOST: db` per plan R5, ADR 0027 (partial)
