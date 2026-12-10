@@ -47,6 +47,33 @@ ambiente de produção:
 Nenhuma rota, regra de negócio ou formato de resposta das specs 001 a 004 muda nesta spec: ela
 descreve o que já existe e o publica.
 
+## Clarifications
+
+### Session 2026-12-10
+
+- Q: Os ajustes de produção que os ADRs deixaram para a 005 (M-005, M-007, M-008, M-010 e a
+  medição do 503 do ADR 0006) entram nesta spec, além do schema (M-004, M-009, M-011, M-016)? →
+  A: Entram todos; cada um sai desta spec resolvido (detalhe em FR-005 a FR-009 e FR-033).
+- Q: Como um merge na `main` com a CI verde dispara o deploy no Render? → A: Um job de deploy
+  na CI, só na `main` e só depois de lint, testes e build verdes, chama o gancho de deploy do
+  Render (URL secreta guardada nos segredos do GitHub); o Render constrói a imagem do `Dockerfile`
+  daquele commit; o mesmo job faz a conferência de fumaça no health. Sem registro de imagens e sem
+  o deploy automático próprio do Render (detalhe em FR-016 a FR-019).
+- Q: Como contar os limites de requisição em produção, para valerem os números dos contratos da
+  002 com mais de um processo (M-007)? → A: Contagem compartilhada no próprio PostgreSQL (cache
+  em banco nativo do Django, sem dependência nem serviço novo), exata entre processos e
+  instâncias e preservada em reinícios, com `THROTTLE_NUM_PROXIES` igual ao número de proxies do
+  Render, medido (detalhe em FR-007).
+- Q: Onde as migrations rodam em produção, para rodarem uma única vez por deploy e antes de a
+  versão nova receber tráfego (M-005)? → A: Plano gratuito do Render; o job de deploy da CI
+  aplica as migrations no Neon logo antes de chamar o gancho de deploy, com a conexão do Neon nos
+  segredos do GitHub; o entrypoint de produção deixa de rodar `migrate` (o compose local
+  continua); as migrations precisam ser compatíveis com a versão anterior, que atende até a nova
+  subir (detalhe em FR-006, FR-019 e FR-030).
+- Q: Em produção, a página de documentação e o schema OpenAPI ficam públicos, sem token? → A:
+  Sim, públicos em todos os ambientes, inclusive produção; as rotas de dados continuam exigindo
+  token (detalhe em FR-020).
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Usar a API no ar por HTTPS (Priority: P1)
@@ -220,8 +247,8 @@ testes e faz uma chamada autenticada ao endereço de produção, dentro do tempo
 - **IP real atrás do proxy**: os limites de requisição por IP precisam contar o IP da pessoa, e não
   o do proxy da plataforma; e um cliente não pode forjar o IP para escapar do limite (M-007).
 - **Mais de uma instância ou mais de um processo**: os limites de requisição não podem se
-  multiplicar pelo número de processos a ponto de mudar o comportamento descrito nos contratos da
-  002 sem que isso esteja documentado (M-007, ADR 0013).
+  multiplicar pelo número de processos nem zerar a cada deploy (M-007, ADR 0013); a contagem é
+  compartilhada no banco (FR-007).
 - **Duas migrations ao mesmo tempo**: duas instâncias subindo juntas não podem aplicar a mesma
   migration em paralelo (M-005).
 - **Deploy com variável obrigatória ausente**: a nova versão não sobe (falha com a lista de nomes
@@ -258,12 +285,20 @@ testes e faz uma chamada autenticada ao endereço de produção, dentro do tempo
 - **FR-005**: O banco de produção DEVE oferecer a collation `pt-BR-x-icu`; isso DEVE ser
   conferido antes de a versão receber tráfego, e a lista de profissionais ordenada por nome DEVE
   responder 200 em produção (M-010).
-- **FR-006**: As migrations DEVEM ser aplicadas uma única vez por deploy, antes de a nova versão
-  receber tráfego, sem duas aplicações simultâneas, mesmo com mais de uma instância (M-005, ADR
-  0007). O comportamento local com o compose (migrations na subida) PODE continuar.
+- **FR-006**: As migrations DEVEM ser aplicadas uma única vez por deploy, pelo job de deploy da
+  CI, no banco de produção, logo antes de chamar o gancho de deploy; se a migration falhar, o
+  gancho NÃO DEVE ser chamado. A imagem em produção NÃO DEVE rodar `migrate` ao subir (M-005, ADR
+  0007); o compose local PODE continuar migrando na subida. Toda migration DEVE ser compatível
+  com a versão anterior do código, que continua atendendo até a nova ficar saudável (ex.: coluna
+  nova com valor padrão ou opcional; remoção de coluna só num deploy seguinte ao que deixou de
+  usá-la).
 - **FR-007**: Os limites de requisição por IP DEVEM contar o IP da pessoa cliente atrás do proxy
-  da plataforma, sem permitir que um cabeçalho forjado pelo cliente troque o IP contado; e o
-  limite efetivo em produção DEVE ser o documentado (M-007, ADR 0013).
+  da plataforma, sem permitir que um cabeçalho forjado pelo cliente troque o IP contado
+  (`THROTTLE_NUM_PROXIES` igual ao número de proxies do Render, medido). Em produção, a contagem
+  DEVE ficar no próprio banco PostgreSQL, compartilhada entre todos os processos e instâncias e
+  preservada em reinícios e deploys, de modo que o limite efetivo seja exatamente o configurado
+  (ex.: 5 pedidos de token por minuto por IP, não 5 por processo) (M-007, ADR 0013). Local e nos
+  testes, o comportamento atual (memória e cache desligado, E-008) PODE continuar.
 - **FR-008**: A exceção do health no redirecionamento para HTTPS DEVE ser mantida ou retirada
   conforme a forma como a plataforma confere a saúde do serviço, e a decisão DEVE estar
   registrada (M-008, ADR 0015).
@@ -285,21 +320,26 @@ testes e faz uma chamada autenticada ao endereço de produção, dentro do tempo
 - **FR-015**: A CI DEVE gerar o schema OpenAPI a partir do código e falhar se a geração der erro ou
   alerta.
 - **FR-016**: Um push na `main` com todos os passos da CI verdes DEVE publicar a nova versão em
-  produção sem passo manual. Pull request, push em outra branch ou CI com falha NÃO DEVEM
-  publicar.
-- **FR-017**: A versão publicada DEVE ser exatamente o commit que passou na CI (mesmo código, mesma
-  imagem construída do mesmo `Dockerfile`).
-- **FR-018**: Depois do deploy, DEVE haver uma conferência automática de fumaça (health 200 com o
-  commit esperado em `version`); se falhar, a falha DEVE ficar visível para a pessoa responsável
-  (CI ou painel vermelho).
-- **FR-019**: Credenciais usadas pela CI para disparar o deploy DEVEM ficar nos segredos do
-  repositório ou da plataforma, nunca no código; e o fluxo DEVE ter só as permissões que usa.
+  produção sem passo manual, por um job de deploy da CI que só roda na `main` e depende de lint,
+  testes e build terem passado; o job chama o gancho de deploy do Render. Pull request, push em
+  outra branch ou CI com falha NÃO DEVEM publicar. O deploy automático próprio do Render DEVE
+  ficar desligado, para a CI ser o único gatilho.
+- **FR-017**: A versão publicada DEVE ser exatamente o commit que passou na CI: o Render constrói
+  a imagem a partir do `Dockerfile` desse commit (sem registro de imagens intermediário).
+- **FR-018**: Depois do deploy, o mesmo job da CI DEVE fazer uma conferência automática de fumaça
+  (health 200 com o commit esperado em `version`), esperando o deploy terminar por um tempo
+  máximo definido; se falhar ou passar do tempo, o job DEVE ficar vermelho.
+- **FR-019**: As credenciais do job de deploy são duas, a URL do gancho de deploy do Render e a
+  conexão com o banco de produção no Neon (para as migrations), e DEVEM ficar nos segredos do
+  repositório no GitHub, nunca no código nem no log; só o job de deploy, na `main`, PODE lê-las;
+  o job DEVE ter só as permissões que usa.
 
 **Documentação da API (OpenAPI e Swagger)**
 
 - **FR-020**: A API DEVE servir o schema OpenAPI gerado a partir do código e uma página
-  interativa de documentação, ambos sob `/api/v1/` e públicos (exceção "documentação da API" da
-  constituição P3), em todos os ambientes.
+  interativa de documentação, ambos sob `/api/v1/` e públicos, sem token (exceção "documentação
+  da API" da constituição P3), em todos os ambientes, inclusive produção. Nenhuma outra rota
+  passa a ser pública.
 - **FR-021**: O schema DEVE descrever todas as rotas existentes (health, obter e renovar token,
   profissionais e consultas), com métodos, parâmetros de caminho e de consulta, corpos de pedido,
   respostas de sucesso e o esquema de autenticação por token (Bearer) nas rotas protegidas.
@@ -340,7 +380,8 @@ testes e faz uma chamada autenticada ao endereço de produção, dentro do tempo
 - **FR-033**: Toda decisão técnica desta spec DEVE virar ADR a partir do número 0026, com a linha no
   índice de `docs/DECISOES_E_ERROS.md`; erros a partir de E-021 e melhorias a partir de M-022. As
   melhorias M-004, M-005, M-007, M-008, M-009, M-010, M-011 e M-016 DEVEM ser marcadas como
-  resolvidas (ou explicitamente adiadas, com motivo) no mesmo PR. Dependência nova DEVE ser
+  resolvidas no mesmo PR, e os ADRs 0006, 0007, 0013, 0015 e 0019 DEVEM apontar para o ADR que
+  fechou a pendência de cada um. Dependência nova DEVE ser
   registrada na tabela de dependências (constituição P8).
 - **FR-034**: Nenhuma rota, regra de negócio, mensagem ou formato de resposta das specs 001 a 004
   PODE mudar nesta spec; os 437 testes existentes DEVEM continuar passando.
@@ -381,7 +422,8 @@ testes e faz uma chamada autenticada ao endereço de produção, dentro do tempo
 
 - Um único ambiente publicado (produção). Homologação (`APP_ENV=staging`) já é aceita pelas
   settings, mas não é criada nesta spec.
-- Planos gratuitos do Render e do Neon, adequados a um desafio técnico: o serviço e o banco podem
+- Planos gratuitos do Render e do Neon (confirmado no clarify), adequados a um desafio técnico,
+  com uma única instância do serviço web: o serviço e o banco podem
   ser suspensos sem uso, e a primeira chamada depois disso é mais lenta (registrado no README com
   o tempo medido). Sem domínio próprio: o endereço é o fornecido pela plataforma.
 - A pessoa responsável cria as contas, o serviço e o banco nas plataformas e cadastra os segredos;
