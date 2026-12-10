@@ -1,61 +1,42 @@
 # Handoff — spec 003-profissionais
 
 - **Agente e data/hora:** Claude Code (Opus 5.5) · 2026-12-09
-- **Branch e último commit:** `003-profissionais` (local, ainda sem push) · `2b0c093
-  docs(profissionais): tarefas da spec 003` (mais o commit deste handoff).
-- **Concluído nesta sessão (IDs de tasks.md):** nenhuma tarefa de implementação. Fluxo do Spec Kit
-  até o analyze:
-  - Rotina de assumir: PR #3 (spec 002) MERGED em 2026-12-10T01:23:10Z; `main` em `5c925bc`;
-    183 testes verdes.
-  - `/speckit-specify` (`84f02e1`) e ROADMAP "em especificação" (`2918524`).
-  - `/speckit-clarify` com 5 perguntas, todas respondidas pela pessoa responsável (`f68736c`):
-    campos estruturados; registro e e-mail únicos entre ativos (registro sem diferença de
-    caixa/espaços, e-mail sem diferença de caixa); paginação por número (20, `page_size` até 100)
-    e ordem por nome social escolhível; filtros `profissao`, `uf`, `cidade`, `q`; exclusão lógica
-    que libera registro/e-mail, e recusa com 409 por consulta futura (regra para a 004).
-  - `/speckit-plan` (`e34fb93`) e contexto no AGENTS.md (`3b6dd02`).
-  - `/speckit-tasks` (`2b0c093`): 25 tarefas, T001–T025.
-  - `/speckit-analyze`: **0 CRITICAL**; 1 HIGH, 3 MEDIUM, 6 LOW (abaixo).
-- **Em andamento (o que ficou pela metade e onde):** aguardando a pessoa responsável aprovar as
-  correções do analyze e o início do `/speckit-implement`. Nada pela metade no código.
-- **Próxima tarefa:** se aprovado, aplicar as correções do analyze num commit
-  `docs(profissionais): correções do analyze da spec 003` e começar o implement pela T001.
-- **Correções propostas pelo analyze (ainda não aplicadas):**
-  - **C1 (HIGH)**: em `plan.md` (Technical Context, "Constraints") trocar "toda query string passa
-    por serializer" por "filtros e ordem passam por serializer; `page` e `page_size` são
-    convertidos para inteiro pelo paginador do DRF e nunca usados como texto; parâmetros
-    desconhecidos são ignorados". Registrar essa leitura da P3 na linha P3 do Constitution Check
-    e citar no ADR 0019 (T021).
-  - **C2 (MEDIUM)**: `profissao` usa `ChoiceField`, não `SanitizedCharField` (só aceita os 10
-    códigos, então cumpre a P3). Citar a exceção no Constitution Check (P3) e no ADR 0016 (T020).
-  - **I1 (MEDIUM)**: árvore de código do `plan.md` listar `test_serializers.py`,
-    `test_paginacao.py` (em `apps/core/tests/`) e `test_transversal.py` no lugar de `test_logs.py`.
-  - **I2 (LOW)**: "Ordem sugerida" item 2 do `plan.md`: a paginação também tem testes unitários
-    (T005).
-  - **U1 (LOW)**: `spec.md` FR-005, linha UF: "aceita qualquer caixa, guardada em maiúsculas".
-  - **G2 (LOW)**: linha P2 do Constitution Check: "409 no DELETE: N/A até a 004 (FR-013)".
-  - Sem ação: C3 (retenção de inativos, já no ADR 0018/T022), U2 (`page=last` só no contrato),
-    G1 (DELETE simultâneo coberto pela T007), G3 (`TestCase` fora dos testes de endpoint).
-- **Estado de testes e lint:** 183 testes verdes na `main` (nada de código mudou na branch);
-  `ruff` não rodado nesta branch (só documentação mudou).
-- **Decisões tomadas que ainda não viraram ADR:** todas as do clarify e do plano (R1–R11 em
-  `research.md`); viram os ADRs 0016–0019 nas tarefas T020 e T021.
-- **Arquivos compartilhados alterados nesta sessão:** nenhum. (`AGENTS.md` não é compartilhado
-  pela lista do AGENTS.md; mudou em `3b6dd02`.)
+- **Branch e último commit:** `003-profissionais`, publicada no GitHub ·
+  `chore(handoff): 003 após tarefa T025` (este commit). PR #4 para `main`:
+  <https://github.com/nemofromdreamland/lacrei-consultas-api/pull/4> (não fazer merge sem a pessoa
+  responsável).
+- **Concluído nesta sessão (IDs de tasks.md):** correções do analyze (C1, C2, I1, I2, U1, G2) e
+  T001–T025, todas `[X]`. `/speckit-converge` (T024) sem pendências: nenhuma fase de Convergence.
+- **Em andamento (o que ficou pela metade e onde):** nada no código. Falta só a revisão e o
+  merge do PR #4 pela pessoa responsável; depois, ROADMAP "concluída" no último commit da branch
+  (regra do `docs/ROADMAP.md`).
+- **Próxima tarefa:** acompanhar o PR #4 (CI e revisão). Depois do merge, spec 004-consultas.
+- **Estado de testes e lint:** 308 testes verdes contra PostgreSQL 17, cobertura total de 99%;
+  `ruff check` e `ruff format --check` limpos; quickstart 1–11 validado com
+  `docker compose up --build` (T023).
+- **Arquivos compartilhados alterados:** `config/settings/base.py` (T003, `0082c72`) e
+  `config/urls.py` (T010, `0aca1d0`), cada um em commit próprio, como o plan.md previa.
+- **Decisões tomadas que ainda não viraram ADR:** nenhuma. ADRs 0016–0019 escritos; desvios do
+  `tasks.md` em `docs/DECISOES_E_ERROS.md` ("Desvios do `tasks.md` na spec 003"); erro E-013;
+  melhorias M-010 a M-013.
 - **Problemas abertos e armadilhas:**
-  - A pessoa responsável pediu para **parar depois do analyze e mostrar o resumo antes do
-    implement**: o resumo já foi mostrado; falta só a aprovação.
-  - Ler a seção "Armadilhas conhecidas" do `tasks.md` antes de implementar (collation ICU,
-    `OrderingFilter` silencioso, `IntegrityError` fora do `atomic`, threads e `connection.close()`).
-  - `.specify/feature.json` aponta para `specs/003-profissionais` (arquivo não versionado).
-  - No Git Bash, `poetry run python -c ...` às vezes não mostra a saída; use o PowerShell ou
-    `poetry run python manage.py shell -c "..."` (as settings só leem o `.env` pelo `manage.py`).
+  - Para a 004: `excluir_profissional` (`apps/profissionais/services.py`) é o ponto único onde
+    entra a recusa com 409 por consulta futura (FR-013, ADR 0018); consulta nova não pode apontar
+    para cadastro inativo. Reutilizar `ConflictError` e `PaginacaoPadrao` de `apps/core`.
+  - Para a 005: confirmar a collation ICU `pt-BR-x-icu` no Neon (M-010) e o schema OpenAPI das
+    rotas de profissionais (M-011).
+  - `FiltroProfissionais` só age na ação `list` (o `get_object` do DRF também passa pelos
+    filtros); o mesmo cuidado vale para filtros da 004.
+  - No Windows, o `curl` do Git Bash não envia acentos de `-d` em UTF-8 (E-013): use
+    `--data-binary @arquivo.json`. A grep do Git Bash precisa de `-U` para enxergar `\r`.
   - Duas execuções de testes ao mesmo tempo colidem no banco de teste. Nunca
-    `docker compose down -v`. Arquivos com LF (`grep -c $'\r'`).
+    `docker compose down -v`. Arquivos com LF.
 - **Comandos para retomar:**
+
   ```bash
-  git switch 003-profissionais && git status && git log --oneline -10
+  git switch 003-profissionais && git pull && git status && git log --oneline -10
   docker compose up -d db
-  poetry run python manage.py test --noinput   # esperado: 183 testes verdes
+  poetry run python manage.py test --noinput   # esperado: 308 testes verdes
   poetry run ruff check . && poetry run ruff format --check .
+  gh pr checks 4
   ```
