@@ -31,7 +31,7 @@ Antes de dizer que uma tarefa terminou, rode SEMPRE: ruff check, ruff format --c
 Estrutura-alvo: as pastas abaixo são criadas ao longo das specs (ver `docs/ROADMAP.md`); a ausência de uma delas antes da spec correspondente não é erro.
 
 - `config/` — settings (`base`, `development`, `test`, `production`), urls, wsgi/asgi
-- `apps/core/` — health, exceptions (envelope de erro), middleware (request id, access log), sanitizers, fields, constants, schema helpers
+- `apps/core/` — health, exceptions (envelope de erro), middleware (request id, access log), autenticação JWT (`autenticacao.py`: views e serializers de token), sanitizers, fields, logging (formatter JSON), constants, schema helpers
 - `apps/profissionais/` — modelo, serializers, viewset, filtros, testes
 - `apps/consultas/` — modelo, regras (`services.py`), viewset, busca por profissional, testes
 - `apps/pagamentos/` — gateway Asaas (porta + mock + real), webhook, testes
