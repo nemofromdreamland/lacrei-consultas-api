@@ -288,7 +288,7 @@ quickstart C12 a C15.
   - `test_exigir_tls_aceita_require_verify_ca_e_verify_full`.
   - Cobre: FR-004; contracts/configuracao.md (mensagens).
   - Commit: `test(core): leitura da DATABASE_URL e exigência de TLS`
-- [ ] T015 [US1] [compartilhado] Ligar a `DATABASE_URL` nas settings (R5, contracts/configuracao.md):
+- [X] T015 [US1] [compartilhado] Ligar a `DATABASE_URL` nas settings (R5, contracts/configuracao.md):
   - `config/settings/base.py`: se `env_database_url()` devolver dados, `DATABASES["default"]` usa esses valores (mantendo `ENGINE` e `CONN_MAX_AGE = 0`); se não, as `POSTGRES_*` de hoje. Comentário: `DATABASE_URL` prevalece.
   - `config/settings/production.py`: na lista de `require_env`, trocar `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_HOST` por `DATABASE_URL`; depois das obrigatórias, reler com `env_database_url(exigir_tls=True)` e aplicar em `DATABASES["default"]`.
   - **Ajuste obrigatório em testes existentes no mesmo commit** (única exceção à separação nesta spec, porque sem ele a suíte fica vermelha): em `apps/core/tests/test_configuracao.py` e `apps/core/tests/test_seguranca_producao.py`, `PRODUCAO_COMPLETA` troca as quatro `POSTGRES_*` por `"DATABASE_URL": "postgres://usuario:senha-secreta-de-teste@host-do-banco/banco?sslmode=require"`, e a mensagem esperada em `test_settings_de_producao_sem_variaveis_obrigatorias_falham_so_com_nomes` passa a ser `"Variáveis de ambiente obrigatórias ausentes: APP_ENV, DATABASE_URL, DJANGO_ALLOWED_HOSTS, DJANGO_SECRET_KEY"` (mudança prevista no contrato de configuração). Nenhum teste é apagado. Ajuste previsto no FR-034 (exceção da lista de variáveis obrigatórias de produção). Citar no handoff e nos "Desvios" (T042).

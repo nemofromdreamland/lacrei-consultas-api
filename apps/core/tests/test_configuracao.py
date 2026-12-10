@@ -27,10 +27,7 @@ PRODUCAO_COMPLETA = {
     "DJANGO_SECRET_KEY": "chave-de-teste",
     "DJANGO_ALLOWED_HOSTS": "api.exemplo",
     "APP_ENV": "production",
-    "POSTGRES_DB": "banco",
-    "POSTGRES_USER": "usuario",
-    "POSTGRES_PASSWORD": "senha-secreta-de-teste",
-    "POSTGRES_HOST": "host-do-banco",
+    "DATABASE_URL": "postgres://usuario:senha-secreta-de-teste@host-do-banco/banco?sslmode=require",
 }
 
 
@@ -226,8 +223,8 @@ class SettingsPorAmbienteTests(APITestCase):
             self._importar("config.settings.production", {})
         self.assertEqual(
             str(ctx.exception),
-            "Variáveis de ambiente obrigatórias ausentes: APP_ENV, DJANGO_ALLOWED_HOSTS, "
-            "DJANGO_SECRET_KEY, POSTGRES_DB, POSTGRES_HOST, POSTGRES_PASSWORD, POSTGRES_USER",
+            "Variáveis de ambiente obrigatórias ausentes: APP_ENV, DATABASE_URL, "
+            "DJANGO_ALLOWED_HOSTS, DJANGO_SECRET_KEY",
         )
 
     def test_settings_de_producao_validam_variaveis_antes_de_app_env(self):

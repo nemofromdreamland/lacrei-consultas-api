@@ -2,7 +2,7 @@
 
 from django.core.exceptions import ImproperlyConfigured
 
-from config.env import env_list, env_positive_int, env_str, require_env
+from config.env import env_database_url, env_list, env_positive_int, env_str, require_env
 
 from .base import *
 
@@ -11,10 +11,7 @@ require_env(
     "DJANGO_SECRET_KEY",
     "DJANGO_ALLOWED_HOSTS",
     "APP_ENV",
-    "POSTGRES_DB",
-    "POSTGRES_USER",
-    "POSTGRES_PASSWORD",
-    "POSTGRES_HOST",
+    "DATABASE_URL",
 )
 
 if APP_ENV not in ("staging", "production"):
@@ -25,6 +22,10 @@ if APP_ENV not in ("staging", "production"):
 DEBUG = False
 SECRET_KEY = env_str("DJANGO_SECRET_KEY")
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS")
+
+# Banco só pela DATABASE_URL, com TLS obrigatório (FR-004, research.md R5 da spec 005): sem
+# sslmode require, verify-ca ou verify-full, a inicialização falha sem repetir a URL.
+DATABASES["default"].update(env_database_url(exigir_tls=True))
 
 # Endurecimento (ADR 0015); `check --deploy --fail-level WARNING` sem alertas e nada silenciado.
 

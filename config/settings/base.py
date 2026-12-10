@@ -6,7 +6,14 @@ from pathlib import Path
 from corsheaders.defaults import default_headers
 from django.core.exceptions import ImproperlyConfigured
 
-from config.env import env_int, env_origins, env_positive_int, env_rate, env_str
+from config.env import (
+    env_database_url,
+    env_int,
+    env_origins,
+    env_positive_int,
+    env_rate,
+    env_str,
+)
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
@@ -79,6 +86,12 @@ DATABASES = {
         "OPTIONS": {"connect_timeout": 3},
     }
 }
+# DATABASE_URL, se definida, prevalece sobre as POSTGRES_* (research.md R5 da spec 005): é a forma
+# do Neon em produção e serve para apontar um terminal local para outro banco. ENGINE e
+# CONN_MAX_AGE = 0 continuam; o connect_timeout de 3 s vem do próprio leitor.
+_BANCO_DA_URL = env_database_url()
+if _BANCO_DA_URL is not None:
+    DATABASES["default"].update(_BANCO_DA_URL)
 
 # Contagem dos limites de requisição em memória, por processo (ADR 0013). Com 2 workers o limite
 # efetivo pode chegar ao dobro, e reiniciar zera a contagem; cache compartilhado fica para a 005.
