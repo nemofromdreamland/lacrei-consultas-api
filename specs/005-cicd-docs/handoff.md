@@ -1,12 +1,12 @@
 # Handoff da spec 005-cicd-docs
 
-- **Agente e data/hora:** Claude Code (Opus 5.5), 2026-12-10, noite (segunda sessão do dia; a
-  primeira, à tarde, fez T001 a T012).
-- **Branch e último commit:** `005-cicd-docs`, `chore(handoff): 005 após tarefa T032` (commit
-  deste arquivo; o anterior é `f3bba02 fix(core): conferir_banco não acusa falha de conexão como
-  collation ausente`). Branch **não publicada** (sem push).
-- **Concluído (IDs de tasks.md):** T001 a T032 (fases 1 a 5 inteiras). T001 a T012 na primeira
-  sessão; T013 a T032 nesta.
+- **Agente e data/hora:** Claude Code (Opus 5.5), 2026-12-10, 18h30 (terceira sessão do dia, só
+  a T033; a primeira fez T001 a T012 e a segunda, T013 a T032).
+- **Branch e último commit:** `005-cicd-docs`, `chore(handoff): 005 após tarefa T033` (commit
+  deste arquivo; o anterior é `2884987 chore(handoff): 005 após tarefa T032, fase 6 pela opção
+  (b)`). Branch **não publicada** (sem push).
+- **Concluído (IDs de tasks.md):** T001 a T033 (fases 1 a 5 inteiras e a T033 da fase 6). T001 a
+  T012 na primeira sessão; T013 a T032 na segunda; T033 na terceira.
 
   | Tarefa | Commit |
   | --- | --- |
@@ -44,19 +44,40 @@
   | T030 | `c0fd878` docs(readme): produção, documentação da API, deploy, variáveis e primeira conta |
   | T031 | `8d5f7cf` build(config): RUN_MIGRATIONS_ON_START e versão no .env.example |
   | T032 (correção) | `f3bba02` fix(core): conferir_banco não acusa falha de conexão como collation ausente (E-023) |
-  | T032 | marcada no commit deste handoff (a tarefa não tem commit próprio) |
+  | T032 | marcada em `8608e2a` chore(handoff): 005 após tarefa T032 (a tarefa não tem commit próprio) |
+  | T033 | marcada no commit deste handoff (ação externa no Neon, sem commit próprio) |
+
+- **Resultado da T033 (Neon, feito pela pessoa responsável no console em 2026-12-10, conferido
+  pelo agente com prints e texto das consultas; nenhum segredo registrado):**
+  - projeto `lacrei-prod`, plano **Free**, branch `production` (padrão e única), banco `neondb`;
+  - região **AWS US East 1 (N. Virginia)** (`aws-us-east-1`). O Render Free não tem São Paulo; o
+    serviço do Render vai na região **Virginia (US East)**, a mesma do banco (T034);
+  - `SHOW server_version;` → **`17.12`** (ADR 0009 atendido);
+  - `SELECT collname FROM pg_collation WHERE collname = 'pt-BR-x-icu';` → **1 linha,
+    `pt-BR-x-icu`**. O plano B da R4 (`CreateCollation`) **não é necessário**;
+  - `SELECT count(*) FROM pg_tables WHERE schemaname = 'public';` → **0** (banco vazio; o
+    primeiro `migrate` do job `deploy` parte do zero);
+  - conexão **direta** (sem `-pooler`) guardada só pela pessoa responsável, para T034 e T035;
+  - a conta do Neon tem um segundo projeto, `lacrei-staging` (mesma região, criado em
+    2026-12-08 junto do `lacrei-prod`), **fora da spec**: não entra no deploy nem nos segredos, e
+    o agente não o usa nem o apaga. O contrato `deploy.md` fala em "Free (1 projeto)"; o plano
+    Free do Neon aceita mais de um projeto, então isso não muda nada no deploy.
 
 - **Em andamento (o que ficou pela metade e onde):** nada. Árvore limpa depois deste commit.
-- **Próxima tarefa:** T033 (fase 6, **PARADA**, conduzida pela pessoa responsável numa sessão
-  nova): criar o projeto no Neon com PostgreSQL 17 e conferir a collation `pt-BR-x-icu` no editor
-  SQL. Nenhuma ação externa sem confirmação, uma a uma.
+- **Próxima tarefa:** T034 (fase 6, **PARADA**, feita pela pessoa responsável no Render e no
+  GitHub, com a lista preparada pelo agente a partir de `contracts/deploy.md` e
+  `contracts/configuracao.md`): Web Service Docker, Free, região Virginia (US East), Auto-Deploy
+  Off, Health Check Path `/api/v1/health/`, variáveis do serviço; ambiente `producao` no GitHub
+  com regra de branch só `main`, segredos `RENDER_DEPLOY_HOOK_URL` e `DATABASE_URL` e variável
+  `PRODUCAO_URL`. Nenhuma ação externa sem confirmação, uma a uma.
 - **Decisão da fase 6 (tomada pela pessoa responsável em 2026-12-10): opção (b), primeiro deploy
   depois do merge**, pelo job `deploy` da `main`. Consequências para quem continuar:
   - ordem: T033 (Neon) → T034 (Render e GitHub, com Auto-Deploy Off e o ambiente `producao`) →
     publicar a branch e abrir o PR (T045, só com confirmação) → merge → T035 (primeiro deploy pelo
     job e primeira conta) → T036 (medições) → T037;
   - a T033 vem **antes do merge**: se a collation não existir, o plano B da R4 (migration com
-    `CreateCollation`) precisa de decisão e de código nesta branch, antes do PR;
+    `CreateCollation`) precisa de decisão e de código nesta branch, antes do PR. **Feita: a
+    collation existe, o plano B não entra**;
   - o PR desta spec entra com os valores marcados "a medir (T037)" no README, no
     `docs/ROLLBACK.md` e nos ADRs; as medições voltam num PR de acompanhamento (T037: escrever
     "a medir no primeiro deploy pela main" onde faltar valor e registrar a pendência aqui);
@@ -69,6 +90,8 @@
   `production.py` 100%). Ruff check e format limpos.
   `spectacular --validate --fail-on-warn` sai com 0. `check --deploy --fail-level WARNING` com
   `DATABASE_URL=postgres://checagem:checagem@checagem/checagem?sslmode=require` sem alertas.
+  Na terceira sessão (T033, sem código), suíte conferida ao assumir: 493 testes, OK, código de
+  saída 0.
 - **Quickstart parte A (T032), resultado:**
   - A1: 493 testes, cobertura 99%, lint limpo.
   - A2: schema sem aviso (código 0).

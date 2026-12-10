@@ -448,7 +448,7 @@ de acompanhamento. O tempo do merge até a produção (SC-002) e o job `deploy` 
 FR-018) só podem ser medidos num push real na `main`, em qualquer das duas opções. Publicar a
 branch (`git push`) também é ação externa e exige confirmação.
 
-- [ ] T033 **PARADA** Neon (quickstart passo 7, feito pela pessoa responsável): projeto no plano Free com **PostgreSQL 17** (o padrão do Neon é 18). No editor SQL do Neon: `SHOW server_version;` → começa com `17`; `SELECT collname FROM pg_collation WHERE collname = 'pt-BR-x-icu';` → **1 linha**. Conexão **direta** (sem `-pooler`) e região anotadas pela pessoa (a URL nunca vem para o agente nem para arquivo).
+- [X] T033 **PARADA** Neon (quickstart passo 7, feito pela pessoa responsável): projeto no plano Free com **PostgreSQL 17** (o padrão do Neon é 18). No editor SQL do Neon: `SHOW server_version;` → começa com `17`; `SELECT collname FROM pg_collation WHERE collname = 'pt-BR-x-icu';` → **1 linha**. Conexão **direta** (sem `-pooler`) e região anotadas pela pessoa (a URL nunca vem para o agente nem para arquivo).
   - Se a versão não for 17: PARAR (ADR 0009).
   - **Se a collation não existir: PARAR.** O plano B (migration com `CreateCollation("pt-BR-x-icu", provider="icu", locale="pt-BR")`, R4) precisa da decisão da pessoa responsável antes de qualquer código; se aprovado, vira tarefa nova com teste e ADR.
   - Cobre: FR-001 (PostgreSQL 17), FR-005, M-010.
