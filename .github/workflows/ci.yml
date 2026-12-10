@@ -59,11 +59,8 @@ jobs:
           DJANGO_SETTINGS_MODULE: config.settings.production
           APP_ENV: production
           DJANGO_ALLOWED_HOSTS: api.exemplo.org
-          # Valores fictícios: a checagem não conecta ao banco, só exige as variáveis.
-          POSTGRES_DB: checagem
-          POSTGRES_USER: checagem
-          POSTGRES_PASSWORD: checagem
-          POSTGRES_HOST: checagem
+          # Valor fictício: a checagem não conecta ao banco, só exige a variável (com sslmode).
+          DATABASE_URL: postgres://checagem:checagem@checagem/checagem?sslmode=require
 
   test:
     runs-on: ubuntu-latest

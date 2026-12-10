@@ -303,7 +303,7 @@ quickstart C12 a C15.
   - `test_producao_com_tls_mantem_connect_timeout_e_conn_max_age_zero`.
   - Cobre: FR-004, FR-012 (a `DATABASE_URL` local prevalece, base do procedimento da primeira conta), R9.
   - Commit: `test(core): DATABASE_URL nas settings de cada ambiente`
-- [ ] T017 [US1] [compartilhado] Em `.github/workflows/ci.yml`, passo "Checagem de segurança de produção" do job `lint`: trocar `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_HOST` por `DATABASE_URL: postgres://checagem:checagem@checagem/checagem?sslmode=require`, mantendo o comentário de que são valores fictícios e a checagem não conecta. Nada mais.
+- [X] T017 [US1] [compartilhado] Em `.github/workflows/ci.yml`, passo "Checagem de segurança de produção" do job `lint`: trocar `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_HOST` por `DATABASE_URL: postgres://checagem:checagem@checagem/checagem?sslmode=require`, mantendo o comentário de que são valores fictícios e a checagem não conecta. Nada mais.
   - Verificação: YAML válido e E-016 (como na T012); o mesmo comando local sem alertas.
   - Cobre: FR-002, FR-014; contracts/deploy.md (job `lint`).
   - Commit: `ci(cicd): checagem de produção com DATABASE_URL fictícia`
