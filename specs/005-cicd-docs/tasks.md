@@ -267,7 +267,7 @@ tráfego. A publicação em si é provada na fase 6 (PARADA).
 `DATABASE_URL` fictícia (quickstart A3); `DATABASE_URL` local prevalece (A6). Em produção:
 quickstart C12 a C15.
 
-- [ ] T013 [US1] [compartilhado] Em `config/env.py`, criar `env_database_url(name: str = "DATABASE_URL", *, exigir_tls: bool = False) -> dict[str, Any] | None` (R5, [configuracao.md](contracts/configuracao.md)), com `urllib.parse.urlsplit` e `unquote`:
+- [X] T013 [US1] [compartilhado] Em `config/env.py`, criar `env_database_url(name: str = "DATABASE_URL", *, exigir_tls: bool = False) -> dict[str, Any] | None` (R5, [configuracao.md](contracts/configuracao.md)), com `urllib.parse.urlsplit` e `unquote`:
   - variável ausente ou vazia → `None`;
   - esquema `postgres` ou `postgresql`, host e nome do banco obrigatórios, porta numérica (padrão 5432); senão `ImproperlyConfigured("DATABASE_URL inválida. Use postgres://usuario:senha@host:porta/banco.")`;
   - devolve `{"NAME", "USER", "PASSWORD", "HOST", "PORT", "OPTIONS"}`, com `OPTIONS = {"connect_timeout": 3}` mais **só** `sslmode` e `channel_binding` vindos da URL (outros parâmetros ignorados; `connect_timeout` da URL não substitui o 3, ADR 0006);

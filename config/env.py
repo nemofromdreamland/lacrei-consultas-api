@@ -6,7 +6,8 @@ Sem dependência externa: o .env é um arquivo simples de linhas CHAVE=valor.
 import os
 import re
 from pathlib import Path
-from urllib.parse import urlsplit
+from typing import Any
+from urllib.parse import parse_qsl, unquote, urlsplit
 
 from django.core.exceptions import ImproperlyConfigured
 
@@ -112,6 +113,55 @@ def env_origins(name: str = "CORS_ALLOWED_ORIGINS") -> list[str]:
                 "sem caminho nem barra final."
             )
     return origens
+
+
+_ESQUEMAS_POSTGRES = frozenset({"postgres", "postgresql"})
+# Únicos parâmetros da URL repassados ao psycopg; o connect_timeout fica fixo em 3 s (ADR 0006).
+_PARAMETROS_DA_URL = ("sslmode", "channel_binding")
+_SSLMODES_COM_TLS = frozenset({"require", "verify-ca", "verify-full"})
+_MENSAGEM_URL_INVALIDA = "DATABASE_URL inválida. Use postgres://usuario:senha@host:porta/banco."
+_MENSAGEM_SEM_TLS = "DATABASE_URL precisa de sslmode=require, verify-ca ou verify-full em produção."
+
+
+def env_database_url(
+    name: str = "DATABASE_URL", *, exigir_tls: bool = False
+) -> dict[str, Any] | None:
+    """Converte a URL de conexão do PostgreSQL nas chaves de `DATABASES["default"]`.
+
+    Devolve None se a variável estiver ausente ou vazia. Formato aceito:
+    postgres[ql]://usuario:senha@host[:porta]/banco[?sslmode=...&channel_binding=...].
+    Com `exigir_tls`, o `sslmode` precisa ser require, verify-ca ou verify-full. Nenhuma
+    mensagem de erro repete a URL, que contém a senha (research.md R5 da spec 005).
+    """
+    valor = os.environ.get(name, "").strip()
+    if not valor:
+        return None
+    try:
+        partes = urlsplit(valor)
+        porta = partes.port or 5432
+    except ValueError:
+        # Porta não numérica ou fora da faixa; `from None` descarta a mensagem original.
+        raise ImproperlyConfigured(_MENSAGEM_URL_INVALIDA) from None
+    banco = unquote(partes.path.removeprefix("/"))
+    if partes.scheme not in _ESQUEMAS_POSTGRES or not partes.hostname or not banco:
+        raise ImproperlyConfigured(_MENSAGEM_URL_INVALIDA)
+
+    parametros = dict(parse_qsl(partes.query))
+    opcoes: dict[str, Any] = {
+        chave: parametros[chave] for chave in _PARAMETROS_DA_URL if parametros.get(chave)
+    }
+    if exigir_tls and opcoes.get("sslmode") not in _SSLMODES_COM_TLS:
+        raise ImproperlyConfigured(_MENSAGEM_SEM_TLS)
+    opcoes["connect_timeout"] = 3
+
+    return {
+        "NAME": banco,
+        "USER": unquote(partes.username or ""),
+        "PASSWORD": unquote(partes.password or ""),
+        "HOST": partes.hostname,
+        "PORT": porta,
+        "OPTIONS": opcoes,
+    }
 
 
 def require_env(*names: str) -> None:
