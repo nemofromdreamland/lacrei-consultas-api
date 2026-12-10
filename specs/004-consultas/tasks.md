@@ -108,7 +108,7 @@ com a exclusão de profissionais na fase da US6.
 - [X] T002 Criar o esqueleto da app: `apps/consultas/__init__.py` (vazio), `apps/consultas/apps.py` com `ConsultasConfig(AppConfig)` (`name = "apps.consultas"`, `verbose_name = "Consultas"`), `apps/consultas/migrations/__init__.py` e `apps/consultas/tests/__init__.py` (vazios). Nada de modelo ainda.
   - Cobre: plan.md (Structure Decision). Verificação: suíte verde.
   - Commit: `feat(consultas): esqueleto da app`
-- [ ] T003 [compartilhado] Em `config/settings/base.py`, acrescentar `"apps.consultas"` ao fim de `INSTALLED_APPS` (depois de `"apps.profissionais"`). Nada mais.
+- [X] T003 [compartilhado] Em `config/settings/base.py`, acrescentar `"apps.consultas"` ao fim de `INSTALLED_APPS` (depois de `"apps.profissionais"`). Nada mais.
   - Cobre: plan.md (Arquivos compartilhados). Verificação: `poetry run python manage.py check` sem problemas; suíte verde.
   - Commit: `build(config): instala a app consultas`
 

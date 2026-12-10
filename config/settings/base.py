@@ -35,6 +35,7 @@ INSTALLED_APPS = [
     "corsheaders",
     "apps.core",
     "apps.profissionais",
+    "apps.consultas",
 ]
 
 MIDDLEWARE = [
