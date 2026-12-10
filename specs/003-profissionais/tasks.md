@@ -91,7 +91,7 @@ atualização, US4 a exclusão; US5 prova o 409 pela API e com concorrência rea
 - [X] T001 Atualizar `docs/ROADMAP.md`: linha `003-profissionais` com status "em implementação" (coluna "Branch / PR" continua `003-profissionais`). Antes, confirmar que o `/speckit-analyze` rodou sem achados CRITICAL; se não, PARAR e avisar.
   - Cobre: regra do `docs/ROADMAP.md` ("em implementação" ao começar o `/speckit-implement`).
   - Commit: `docs(roadmap): spec 003 em implementação`
-- [ ] T002 Criar o esqueleto da app: `apps/profissionais/__init__.py` (vazio), `apps/profissionais/apps.py` com `ProfissionaisConfig(AppConfig)` (`name = "apps.profissionais"`, `verbose_name = "Profissionais"`), `apps/profissionais/migrations/__init__.py` e `apps/profissionais/tests/__init__.py` (vazios). Nada de modelo ainda.
+- [X] T002 Criar o esqueleto da app: `apps/profissionais/__init__.py` (vazio), `apps/profissionais/apps.py` com `ProfissionaisConfig(AppConfig)` (`name = "apps.profissionais"`, `verbose_name = "Profissionais"`), `apps/profissionais/migrations/__init__.py` e `apps/profissionais/tests/__init__.py` (vazios). Nada de modelo ainda.
   - Cobre: plan.md (Structure Decision). Verificação: suíte verde (a app ainda não está instalada).
   - Commit: `feat(profissionais): esqueleto da app`
 - [ ] T003 [compartilhado] Em `config/settings/base.py`, acrescentar `"apps.profissionais"` ao fim de `INSTALLED_APPS` (depois de `"apps.core"`). Nada mais.
