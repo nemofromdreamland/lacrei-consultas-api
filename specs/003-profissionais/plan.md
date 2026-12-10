@@ -46,8 +46,10 @@ imagem `postgres:17-alpine` (908 collations ICU, conferido).
 a lista é paginada (no máximo 100 por página), e o `count` da paginação faz um `COUNT(*)` por
 pedido, aceitável nessa escala.
 
-**Constraints**: nenhum `AllowAny`; todo texto e toda query string passam por serializer com
-`SanitizedCharField` (P3); nenhum dado do cadastro em log; nenhum arquivo compartilhado além dos
+**Constraints**: nenhum `AllowAny`; todo texto do corpo passa por serializer com `SanitizedCharField`
+(P3); na query string, filtros e ordem passam por serializer; `page` e `page_size` são
+convertidos para inteiro pelo paginador do DRF e nunca usados como texto; parâmetros
+desconhecidos são ignorados; nenhum dado do cadastro em log; nenhum arquivo compartilhado além dos
 listados abaixo; sem SQL próprio (`Collate`, `Lower`, `Replace` são funções do ORM)
 
 **Scale/Scope**: 1 app, 1 modelo, 1 migration, 6 operações HTTP em 2 rotas, 1 código de erro novo
@@ -60,8 +62,8 @@ listados abaixo; sem SQL próprio (`Collate`, `Lower`, `Replace` são funções 
 | Princípio | Situação | Como o plano cumpre |
 | --- | --- | --- |
 | **P1 Qualidade** | ✅ | Ruff sem exceção nova; type hints em `services.py`, `filtros.py`, `apps/core/paginacao.py` e na exceção nova. |
-| **P2 Testes** | ✅ | `APITestCase` para cada operação: caminho feliz, 400, 404, 401 e 409 (unicidade é regra de negócio). Concorrência provada por teste real com threads ([R10](research.md#r10-testes)). PostgreSQL, sem SQLite. |
-| **P3 Segurança** | ✅ | Rotas só com autenticação (padrão global da 002, sem `AllowAny`). Corpo e query string validados por serializer; todo texto com `SanitizedCharField` (inclusive e-mail, CEP, telefone, `cidade`, `q`). Só ORM: as restrições e a ordenação usam `Lower`, `Replace` e `Collate`. Nenhum dado do cadastro em log ([R11](research.md#r11-logs-do-domínio)). |
+| **P2 Testes** | ✅ | `APITestCase` para cada operação: caminho feliz, 400, 404, 401 e 409 (unicidade é regra de negócio). Concorrência provada por teste real com threads ([R10](research.md#r10-testes)). PostgreSQL, sem SQLite. 409 no `DELETE`: N/A até a 004 (FR-013). |
+| **P3 Segurança** | ✅ | Rotas só com autenticação (padrão global da 002, sem `AllowAny`). Corpo validado por serializer; todo texto com `SanitizedCharField` (inclusive e-mail, CEP, telefone, `cidade`, `q`). Exceção: `profissao` usa `ChoiceField`, que só aceita os 10 códigos da lista fechada, então nenhum texto livre entra por ele (citado no ADR 0016). Query string: filtros e ordem validados por serializer; `page` e `page_size` são convertidos para inteiro pelo paginador do DRF e nunca usados como texto; parâmetros desconhecidos são ignorados (leitura da P3 registrada no ADR 0019). Só ORM: as restrições e a ordenação usam `Lower`, `Replace` e `Collate`. Nenhum dado do cadastro em log ([R11](research.md#r11-logs-do-domínio)). |
 | **P4 JSON padronizado** | ✅ | 409 no envelope com código novo `conflict` e `details` escrito pelo serviço ([contracts/erros.md](contracts/erros.md)); 400, 401, 404, 405 e 429 pelos handlers existentes. |
 | **P5 Linguagem inclusiva e dados mínimos** | ✅ | Nome social obrigatório e principal; nenhum campo de nome civil; pronomes opcionais. Só os campos fechados no clarify. Mensagens novas neutras. **Ponto de atenção**: a exclusão lógica guarda dados de quem saiu; a justificativa (histórico de quem atendeu) e o custo ficam no ADR. |
 | **P6 Commits** | ✅ | Branch `003-profissionais`; um commit por tarefa; `config/**` em commits separados. |
@@ -136,7 +138,9 @@ config/
 apps/core/
 ├── exceptions.py                  ~ ConflictError, "conflict" em MENSAGENS, details no handler
 ├── paginacao.py                   + PaginacaoPadrao (20, page_size até 100)
-└── tests/test_erros.py            ~ ConflictError no envelope
+└── tests/
+    ├── test_erros.py              ~ ConflictError no envelope
+    └── test_paginacao.py          + PaginacaoPadrao (testes unitários)
 apps/profissionais/
 ├── __init__.py                    +
 ├── apps.py                        +
@@ -151,6 +155,7 @@ apps/profissionais/
     ├── __init__.py                +
     ├── utils.py                   + dados_validos, cliente autenticado
     ├── test_modelo.py             + restrições no banco
+    ├── test_serializers.py        + validação dos campos sem HTTP
     ├── test_services.py           + unicidade e exclusão sem HTTP
     ├── test_criar.py              + 201, 400, 401, campos ignorados
     ├── test_buscar.py             + 200, 404, 401
@@ -159,7 +164,7 @@ apps/profissionais/
     ├── test_excluir.py            + 204, 404, 401, inativo, recadastro
     ├── test_unicidade.py          + 409 (criar, atualizar, caixa e espaços, corrida simulada)
     ├── test_concorrencia.py       + 2 threads reais (APITransactionTestCase)
-    └── test_logs.py               + nenhum dado do cadastro nos logs
+    └── test_transversal.py        + 405, credencial em todas as rotas, logs sem dados do cadastro
 ```
 
 **Structure Decision**: app própria, como o AGENTS.md prevê (`apps/profissionais/`). Paginação e
@@ -170,7 +175,8 @@ apps/profissionais/
 Para o `/speckit-tasks` (cada etapa termina com lint, testes e commit):
 
 1. `ConflictError` no envelope + testes em `test_erros.py` (base do 409).
-2. `PaginacaoPadrao` em `apps/core/paginacao.py` (testada pela lista, etapa 7).
+2. `PaginacaoPadrao` em `apps/core/paginacao.py`, com testes unitários em
+   `apps/core/tests/test_paginacao.py` (e testada também pela lista, etapa 7).
 3. App `profissionais` com modelo e migration; `INSTALLED_APPS` (compartilhado, commit separado);
    testes das restrições no banco.
 4. Serviços (unicidade e exclusão) + testes sem HTTP.

@@ -242,7 +242,7 @@ tentar atualizar um segundo cadastro para o registro do primeiro e conferir o 40
   | complemento | não | texto, até 100 caracteres |
   | bairro | sim | texto, até 100 caracteres |
   | cidade | sim | texto, até 100 caracteres |
-  | UF | sim | sigla de uma das 27 unidades da federação |
+  | UF | sim | sigla de uma das 27 unidades da federação; aceita qualquer caixa, guardada em maiúsculas |
   | CEP | sim | 8 dígitos |
   | e-mail | sim | formato de e-mail, até 254 caracteres |
   | telefone | não | 10 ou 11 dígitos (DDD + número) |
