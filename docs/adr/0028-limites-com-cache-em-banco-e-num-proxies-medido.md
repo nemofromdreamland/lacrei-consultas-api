@@ -41,6 +41,11 @@ a medir no primeiro deploy pela main.
   mesmo banco protegido por TLS (ADR 0027).
 - **Mais de 10 000 IPs e contas numa janela** apagariam um terço das contagens: um cliente
   poderia ganhar pedidos a mais nesse momento. Para um desafio técnico, a folga é grande.
+- **Toda rota com limite passa a depender do banco:** com o Neon fora do ar, a leitura da
+  contagem falha antes da view, e até `/api/v1/schema/` e `/api/v1/docs/`, que não usam o banco,
+  respondem 500. O health não tem limite (`throttle_classes = []`) e continua
+  respondendo 503 com o corpo de saúde; as demais rotas já dependem do banco. Achado na revisão
+  do PR #6.
 
 ## Quando revisitar
 Se o tráfego crescer a ponto de a tabela encher, se pedidos simultâneos virarem abuso real
