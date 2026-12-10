@@ -335,7 +335,7 @@ quickstart C12 a C15.
 - [X] T023 [US1] [compartilhado] Em `config/settings/production.py`, atualizar só o comentário de `SECURE_REDIRECT_EXEMPT` (M-008, R7, armadilha 5): a exceção fica porque a verificação de saúde do Render conta 3xx como saudável; sem ela, uma versão sem banco responderia 301 e entraria no tráfego; o público não alcança HTTP puro porque a borda do Render redireciona para HTTPS. Valor da setting sem mudança (o teste `test_producao_define_redirect_hsts_proxy_e_cookies_seguros` continua igual).
   - Cobre: FR-008, FR-011; M-008.
   - Commit: `docs(config): motivo da exceção do health no redirecionamento HTTPS`
-- [ ] T024 [US1] Testes em `apps/core/tests/test_configuracao.py`, nova classe `CacheDeProducaoTests`:
+- [X] T024 [US1] Testes em `apps/core/tests/test_configuracao.py`, nova classe `CacheDeProducaoTests`:
   - `test_producao_usa_cache_em_banco_com_10000_entradas` (`importar_settings` de produção com `PRODUCAO_COMPLETA` → `BACKEND`, `LOCATION`, `MAX_ENTRIES`, `CULL_FREQUENCY`);
   - `test_desenvolvimento_continua_com_cache_em_memoria`;
   - `test_limite_de_token_conta_no_cache_em_banco` (armadilhas 3 e 10: `override_settings(CACHES=DatabaseCache com LOCATION "cache_limites_teste")`, `call_command("createcachetable")` no `setUp`, `THROTTLE_RATES` com `auth_token` `5/min` por `mock.patch.object`; 6 pedidos de token com senha errada → 5 respostas 401 e a 6ª 429 no envelope);
