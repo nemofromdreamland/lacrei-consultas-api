@@ -3,9 +3,10 @@
 from datetime import timedelta
 from pathlib import Path
 
+from corsheaders.defaults import default_headers
 from django.core.exceptions import ImproperlyConfigured
 
-from config.env import env_int, env_positive_int, env_rate, env_str
+from config.env import env_int, env_origins, env_positive_int, env_rate, env_str
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
@@ -31,6 +32,7 @@ INSTALLED_APPS = [
     "django.contrib.auth",
     "rest_framework",
     "rest_framework_simplejwt",
+    "corsheaders",
     "apps.core",
 ]
 
@@ -38,6 +40,7 @@ MIDDLEWARE = [
     "apps.core.middleware.RequestIdMiddleware",
     "apps.core.middleware.AccessLogMiddleware",
     "django.middleware.security.SecurityMiddleware",
+    "corsheaders.middleware.CorsMiddleware",
     "django.middleware.common.CommonMiddleware",
 ]
 
@@ -102,6 +105,14 @@ SIMPLE_JWT = {
     "ALGORITHM": "HS256",
     "AUTH_HEADER_TYPES": ("Bearer",),
 }
+
+# CORS (ADR 0012): só as origens listadas, validadas na carga ('*' ou formato inválido impedem a
+# inicialização). Nunca CORS_ALLOW_ALL_ORIGINS nem CORS_ALLOWED_ORIGIN_REGEXES. Sem cookies entre
+# origens; o navegador pode enviar e ler o X-Request-ID.
+CORS_ALLOWED_ORIGINS = env_origins()
+CORS_ALLOW_CREDENTIALS = False
+CORS_ALLOW_HEADERS = (*default_headers, "x-request-id")
+CORS_EXPOSE_HEADERS = ["X-Request-ID"]
 
 LANGUAGE_CODE = "pt-br"
 TIME_ZONE = "America/Sao_Paulo"
