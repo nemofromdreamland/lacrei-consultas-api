@@ -2,6 +2,7 @@ from typing import Any
 
 from django.conf import settings
 from django.http import HttpRequest
+from drf_spectacular.utils import OpenApiExample, OpenApiResponse, extend_schema
 from drf_spectacular.views import SpectacularJSONAPIView, SpectacularSwaggerView
 from rest_framework.permissions import AllowAny
 from rest_framework.renderers import JSONRenderer
@@ -10,6 +11,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.core.health import banco_disponivel
+from apps.core.schema import SaudeSerializer
 
 
 class HealthView(APIView):
@@ -27,6 +29,35 @@ class HealthView(APIView):
     permission_classes = [AllowAny]
     http_method_names = ["get"]
 
+    @extend_schema(
+        summary="Saúde da API e do banco",
+        description=(
+            "Responde sem token e sem limite de requisições, para monitoramento. Com o banco "
+            "indisponível, responde 503 com o mesmo corpo de saúde, sem o envelope de erro "
+            "(única exceção da P4). `version` é o commit publicado."
+        ),
+        auth=[],
+        responses={
+            200: SaudeSerializer,
+            503: OpenApiResponse(
+                SaudeSerializer,
+                description="Banco indisponível: mesmo corpo de saúde, sem o envelope (P4).",
+                examples=[
+                    OpenApiExample(
+                        "Banco indisponível",
+                        value={
+                            "status": "unavailable",
+                            "database": "unavailable",
+                            "environment": "production",
+                            "version": "3f2a9c1d",
+                        },
+                        response_only=True,
+                        status_codes=["503"],
+                    )
+                ],
+            ),
+        },
+    )
     def get(self, request: Request) -> Response:
         database = "ok" if banco_disponivel() else "unavailable"
         corpo = {

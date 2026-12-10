@@ -200,7 +200,7 @@ token pela própria página, autorizar e criar uma consulta; gerar o schema com
   - Ajustar código só se algum teste revelar defeito.
   - Cobre: US2-AS1; FR-020, FR-029 (CORS); P2 (200, 405, 404, 401 ausente, 429); P3 (entrada da query string nas rotas públicas).
   - Commit: `test(core): rotas de documentação públicas com erros no envelope`
-- [ ] T007 [US2] Criar `apps/core/schema.py` (type hints, docstrings) e as anotações das rotas da 001 e da 002, conforme [contracts/openapi.md](contracts/openapi.md) e R10:
+- [X] T007 [US2] Criar `apps/core/schema.py` (type hints, docstrings) e as anotações das rotas da 001 e da 002, conforme [contracts/openapi.md](contracts/openapi.md) e R10:
   - `ErroSerializer` (`code = ChoiceField(choices=sorted(MENSAGENS))`, `message = CharField()`, `details = JSONField(allow_null=True)`, `request_id = CharField()`) e `ErroEnvelopeSerializer` (`error = ErroSerializer()`), registrado como componente `ErroEnvelope` (`@extend_schema_serializer` ou `component_name`); só documentação, nunca usado para validar.
   - `SaudeSerializer` (`status` e `database` como `ChoiceField(choices=["ok", "unavailable"])`, `environment = ChoiceField(choices=APP_ENV_CHOICES)`, `version = CharField()`), componente `Saude`.
   - Função `resposta_de_erro(descricao: str, exemplos: list[OpenApiExample] | None = None) -> OpenApiResponse` com o `ErroEnvelopeSerializer`; função `exemplo_de_erro(nome: str, code: str, details: dict | None, status: int) -> OpenApiExample` que monta o envelope com `mensagem_para(code, status)` de `apps/core/exceptions.py` e `request_id` fictício fixo.
