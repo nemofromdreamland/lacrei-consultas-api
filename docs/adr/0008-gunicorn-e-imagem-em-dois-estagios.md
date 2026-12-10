@@ -32,6 +32,9 @@ chama o script via `sh`, sem depender do bit de execução. `CMD` em forma exec,
   configurável.
 - **Sem log de acesso:** não há registro de cada requisição atendida. Mitigação: chega na spec
   002, em JSON estruturado.
+  - *Nota (2026-12-09, spec 002):* o log de acesso agora vem da aplicação
+    (`AccessLogMiddleware`, logger `api.access`, ADR 0014), em JSON e com o `request_id`. O
+    gunicorn continua sem `--access-logfile`, para haver um único registro por requisição.
 - **Diretório home para o usuário `app`:** o gunicorn 27 cria o socket do servidor de controle
   em `~/.gunicorn/`; sem home, registra `Permission denied` na subida (E-001). Mitigação: o
   usuário é criado com `--create-home`, sem shell de login.

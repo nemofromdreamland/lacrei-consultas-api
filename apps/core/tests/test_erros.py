@@ -14,6 +14,7 @@ from apps.core.exceptions import (
     MENSAGENS,
     api_exception_handler,
     bad_request,
+    csrf_failure,
     page_not_found,
     permission_denied,
     server_error,
@@ -118,6 +119,22 @@ class ExceptionHandlerTests(APITestCase):
                 self.assertEqual(set(corpo["error"]), CHAVES_DO_ERRO)
                 self.assertEqual(corpo["error"]["code"], code)
                 self.assertEqual(corpo["error"]["message"], MENSAGENS[code])
+
+    def test_falha_de_csrf_responde_403_permission_denied_no_envelope(self):
+        request = APIRequestFactory().post("/qualquer/")
+        motivo = "CSRF cookie not set."
+        response = csrf_failure(request, reason=motivo)
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response["Content-Type"], "application/json")
+        texto = response.content.decode("utf-8")
+        corpo = json.loads(texto)
+        self.assertEqual(set(corpo), {"error"})
+        self.assertEqual(set(corpo["error"]), CHAVES_DO_ERRO)
+        self.assertEqual(corpo["error"]["code"], "permission_denied")
+        self.assertEqual(corpo["error"]["message"], MENSAGENS["permission_denied"])
+        self.assertIsNone(corpo["error"]["details"])
+        self.assertNotIn(motivo, texto)
+        self.assertNotIn("CSRF", texto)
 
     def test_details_e_nulo_fora_de_validation_error(self):
         for exc in (exceptions.NotFound(), exceptions.ParseError(), RuntimeError("x")):

@@ -17,6 +17,7 @@ from rest_framework.views import set_rollback
 from apps.core.request_id import get_request_id
 
 logger = logging.getLogger("api.errors")
+auth_logger = logging.getLogger("api.auth")
 
 MENSAGENS: dict[str, str] = {
     "bad_request": "Requisição inválida.",
@@ -24,6 +25,7 @@ MENSAGENS: dict[str, str] = {
     "parse_error": "Não foi possível ler o corpo da requisição.",
     "not_authenticated": "Autenticação necessária.",
     "authentication_failed": "Não foi possível autenticar com as credenciais informadas.",
+    "token_not_valid": "Token inválido ou expirado.",
     "permission_denied": "Você não tem permissão para esta ação.",
     "not_found": "Recurso não encontrado.",
     "method_not_allowed": "Método não permitido para este endereço.",
@@ -95,6 +97,10 @@ def api_exception_handler(exc: Exception, context: dict[str, Any]) -> Response:
     else:
         corpo = montar_envelope(str(exc.default_code), exc.status_code)
 
+    if exc.status_code == 401:
+        # Só o código do envelope: nada de usuário, senha, token ou cabeçalho (FR-023).
+        auth_logger.warning("Falha de autenticação. código=%s", corpo["error"]["code"])
+
     set_rollback()
     return Response(corpo, status=exc.status_code, headers=headers)
 
@@ -112,6 +118,11 @@ def bad_request(request: HttpRequest, exception: Exception) -> JsonResponse:
 
 
 def permission_denied(request: HttpRequest, exception: Exception) -> JsonResponse:
+    return _resposta_django("permission_denied", 403)
+
+
+def csrf_failure(request: HttpRequest, reason: str = "") -> JsonResponse:
+    """CSRF_FAILURE_VIEW: 403 no envelope em vez da página HTML do Django; `reason` não sai."""
     return _resposta_django("permission_denied", 403)
 
 

@@ -3,7 +3,7 @@
 API RESTful (Django 5.2 + DRF) para gerenciar profissionais de saúde e consultas, com JWT, PostgreSQL, Docker e CI no GitHub Actions. Desafio técnico da Lacrei Saúde: código é cuidado.
 
 ## Stack e versões
-Definidas no `plan.md` da spec 001: Python 3.13 · Django 5.2 LTS · DRF 3.18 · psycopg 3 · gunicorn · PostgreSQL 17 (`postgres:17-alpine`) · imagem `python:3.13-slim` · Poetry 2.0 · Ruff (versão fixa) · coverage 7. O `manage.py` lê o `.env` local e usa `config.settings.test` automaticamente no subcomando `test`.
+Definidas no `plan.md` da spec 001: Python 3.13 · Django 5.2 LTS · DRF 3.18 · psycopg 3 · gunicorn · PostgreSQL 17 (`postgres:17-alpine`) · imagem `python:3.13-slim` · Poetry 2.0 · Ruff (versão fixa) · coverage 7. A spec 002 (`plan.md`) acrescenta djangorestframework-simplejwt 5.5 (JWT) e django-cors-headers 4.9 (CORS). O `manage.py` lê o `.env` local e usa `config.settings.test` automaticamente no subcomando `test`.
 
 ## Fontes de verdade (nesta ordem)
 1. `.specify/memory/constitution.md` — princípios inegociáveis.
@@ -21,7 +21,7 @@ Se algo conflitar, pare e pergunte. Não resolva conflito por conta própria.
 - Testes de uma app: `poetry run python manage.py test apps.consultas`
 - Lint: `poetry run ruff check .` · Formatação: `poetry run ruff format .`
 - Schema OpenAPI: `poetry run python manage.py spectacular --validate --fail-on-warn --file schema.yml`
-- Checagem de produção: `DJANGO_SETTINGS_MODULE=config.settings.production poetry run python manage.py check --deploy`
+- Checagem de produção: `poetry run python manage.py check --deploy --fail-level WARNING` com as variáveis de produção definidas no ambiente (comando completo em `specs/002-seguranca-auth-logs/contracts/configuracao.md`; o `.env` local tem `APP_ENV=development`, que as settings de produção recusam). Sem `--fail-level WARNING`, alertas não mudam o código de saída.
 - Criar usuário da API: `docker compose exec web python manage.py createsuperuser`
 - Logs: `docker compose logs -f web`
 
@@ -31,7 +31,7 @@ Antes de dizer que uma tarefa terminou, rode SEMPRE: ruff check, ruff format --c
 Estrutura-alvo: as pastas abaixo são criadas ao longo das specs (ver `docs/ROADMAP.md`); a ausência de uma delas antes da spec correspondente não é erro.
 
 - `config/` — settings (`base`, `development`, `test`, `production`), urls, wsgi/asgi
-- `apps/core/` — health, exceptions (envelope de erro), middleware (request id, access log), sanitizers, fields, constants, schema helpers
+- `apps/core/` — health, exceptions (envelope de erro), middleware (request id, access log), autenticação JWT (`autenticacao.py`: views e serializers de token), sanitizers, fields, logging (formatter JSON), constants, schema helpers
 - `apps/profissionais/` — modelo, serializers, viewset, filtros, testes
 - `apps/consultas/` — modelo, regras (`services.py`), viewset, busca por profissional, testes
 - `apps/pagamentos/` — gateway Asaas (porta + mock + real), webhook, testes

@@ -5,17 +5,25 @@ Desafio técnico da Lacrei Saúde.
 
 ## O que esta versão entrega
 
-Esta é a **fundação** do serviço (spec `001-fundacao`). Ainda não há profissionais, consultas nem
-login; isso chega nas próximas specs (ver [docs/ROADMAP.md](docs/ROADMAP.md)). Hoje o serviço já
-tem:
+Esta versão reúne a **fundação** (spec `001-fundacao`) e a camada de **segurança, autenticação e
+logs** (spec `002-seguranca-auth-logs`). Ainda não há profissionais nem consultas; isso chega nas
+próximas specs (ver [docs/ROADMAP.md](docs/ROADMAP.md)). Hoje o serviço já tem:
 
 - subida completa (banco PostgreSQL 17 + API) com **um comando**;
 - `GET /api/v1/health/`, público, que informa se a API e o banco estão respondendo;
 - **toda** resposta em JSON, inclusive erros fora do DRF (rota inexistente, método não permitido,
   host inválido, falha interna), sempre no mesmo formato de erro;
 - identificador de requisição `X-Request-ID` em toda resposta, no corpo dos erros e nos logs;
-- verificação automática (GitHub Actions) de lint, formatação, testes com cobertura e build da
-  imagem em todo push e pull request.
+- **autenticação JWT**: obter e renovar token; toda rota, exceto token e health, exige
+  `Authorization: Bearer <token>` e responde 401 sem ele;
+- **limites de requisição** (5 pedidos de token por minuto por IP, por exemplo), com 429;
+- **CORS** só para as origens listadas em `CORS_ALLOWED_ORIGINS`;
+- **regra única de texto** de entrada: recusa HTML e caracteres de controle e limita o tamanho;
+- **logs em JSON**, uma linha por registro, sem senha, token, corpo nem dado pessoal;
+- **produção endurecida**: HTTPS obrigatório, HSTS e cookies seguros, conferidos pela checagem de
+  segurança do Django na CI;
+- verificação automática (GitHub Actions) de lint, formatação, checagem de produção, testes com
+  cobertura e build da imagem em todo push e pull request.
 
 ## Pré-requisitos
 
@@ -60,11 +68,23 @@ Cada variável está descrita no [.env.example](.env.example).
 | `WEB_CONCURRENCY` | Número de workers do gunicorn | `2` | não |
 | `WEB_HOST_PORT` | Porta da API publicada no computador (só compose) | `8000` | — |
 | `POSTGRES_HOST_PORT` | Porta do banco publicada no computador (só compose) | `5432` | — |
+| `CORS_ALLOWED_ORIGINS` | Origens de navegador autorizadas, separadas por vírgula ([CORS](#cors)) | vazio (nenhuma) | não |
+| `JWT_ACCESS_TOKEN_MINUTES` | Validade do token de acesso, em minutos | `15` | não |
+| `JWT_REFRESH_TOKEN_HOURS` | Validade do token de renovação, em horas | `24` | não |
+| `THROTTLE_RATE_TOKEN` | Limite de pedidos de token por IP | `5/min` | não |
+| `THROTTLE_RATE_ANON` | Limite de requisições anônimas por IP | `60/hour` | não |
+| `THROTTLE_RATE_USER` | Limite de requisições autenticadas por conta | `1000/hour` | não |
+| `THROTTLE_NUM_PROXIES` | Proxies confiáveis na frente do serviço, para achar o IP real | `0` | não (a spec 005 define o valor da plataforma) |
+| `DJANGO_SECURE_HSTS_SECONDS` | Duração do HSTS em segundos (só produção) | `31536000` (1 ano) | não |
 
 Com as settings de produção (`config.settings.production`), faltar qualquer variável obrigatória
 (ou deixá-la vazia) impede a inicialização, com uma mensagem que lista só os nomes, por exemplo:
 `Variáveis de ambiente obrigatórias ausentes: DJANGO_ALLOWED_HOSTS, DJANGO_SECRET_KEY`. A imagem
 Docker usa as settings de produção por padrão; o `docker-compose.yml` troca para development.
+
+Em qualquer ambiente, um valor inválido nas variáveis novas da spec 002 (por exemplo
+`CORS_ALLOWED_ORIGINS=*`, `THROTTLE_RATE_TOKEN=muitos` ou `JWT_ACCESS_TOKEN_MINUTES=0`) também
+impede a inicialização, com uma mensagem que diz o nome da variável e a regra.
 
 ## Conferir a saúde
 
@@ -112,8 +132,128 @@ curl -i -H "X-Request-ID: avaliacao-001" http://localhost:8000/api/v1/nao-existe
   `internal_error` etc.); `message` é o texto para pessoas, em português.
 - O `X-Request-ID` enviado é reaproveitado se tiver de 1 a 128 caracteres entre letras, números,
   `.`, `_` e `-`. Ausente ou inválido, a API gera um UUID4. O valor final volta no cabeçalho
-  `X-Request-ID`, em `error.request_id` e em todo log da requisição (`request_id=...`), o que
+  `X-Request-ID`, em `error.request_id` e na chave `request_id` de todo log da requisição, o que
   liga uma reclamação ao registro exato no log.
+
+Códigos que a spec 002 fez aparecer:
+
+| Código | Status | Quando |
+| --- | --- | --- |
+| `not_authenticated` | 401 | rota protegida sem `Authorization` (ou com outro esquema, como `Basic`). **Antes da spec 002 era 403.** |
+| `authentication_failed` | 401 | usuário ou senha errados, conta inativa ou apagada, `Bearer` sem token |
+| `token_not_valid` | 401 | token expirado, adulterado, malformado ou do tipo errado (novo na 002) |
+| `throttled` | 429 | limite de requisições excedido; o cabeçalho `Retry-After` diz em quantos segundos tentar de novo |
+| `validation_error` | 400 | campo inválido, inclusive texto com HTML ou caractere de controle |
+
+Toda resposta 401 traz `WWW-Authenticate: Bearer realm="api"`. A mensagem é sempre a da tabela
+do projeto, em português, sem o motivo técnico da biblioteca de JWT.
+
+## Autenticação
+
+Não há cadastro público: as contas são criadas pela equipe de operação. Com o serviço no ar:
+
+```bash
+docker compose exec web python manage.py createsuperuser --username equipe --email ""
+```
+
+**Obter tokens** (`POST /api/v1/auth/token/`, público):
+
+```bash
+curl -s -X POST http://localhost:8000/api/v1/auth/token/ \
+  -H "Content-Type: application/json" \
+  -d '{"username": "equipe", "password": "<senha criada>"}'
+# {"refresh": "<jwt>", "access": "<jwt>"}
+```
+
+O `access` vale 15 min e vai em toda chamada a rota protegida; o `refresh` vale 24 h e serve só
+para pedir um novo `access`. Usuário inexistente, senha errada e conta inativa respondem o mesmo
+401 `authentication_failed`, sem revelar qual foi o caso.
+
+**Renovar o token de acesso** (`POST /api/v1/auth/token/refresh/`, público):
+
+```bash
+curl -s -X POST http://localhost:8000/api/v1/auth/token/refresh/ \
+  -H "Content-Type: application/json" -d '{"refresh": "<refresh>"}'
+# {"access": "<jwt novo>"}
+```
+
+Não há rotação: a renovação devolve só um novo `access`, e o mesmo `refresh` vale até expirar.
+Também não há logout nem revogação de token nesta versão (melhoria M-001).
+
+**Chamar uma rota protegida**: envie o `access` no cabeçalho `Authorization`:
+
+```bash
+curl -i -H "Authorization: Bearer <access>" http://localhost:8000/api/v1/<rota>/
+```
+
+As primeiras rotas protegidas de domínio (profissionais) chegam na spec 003; até lá, o uso do
+token é provado pelos testes automatizados. Sem o cabeçalho, qualquer rota protegida responde
+401 `not_authenticated`. O health ignora o cabeçalho: um token inválido enviado a ele continua
+recebendo 200.
+
+## Limites de requisição
+
+| Onde | Contado por | Padrão | Variável |
+| --- | --- | --- | --- |
+| `POST /api/v1/auth/token/` | IP | 5 por minuto | `THROTTLE_RATE_TOKEN` |
+| Requisições anônimas (na prática, a renovação de token) | IP | 60 por hora | `THROTTLE_RATE_ANON` |
+| Requisições autenticadas | conta | 1000 por hora | `THROTTLE_RATE_USER` |
+| `GET /api/v1/health/` | — | sem limite | — |
+
+Ao exceder, a resposta é `429` com `code` `throttled` e o cabeçalho `Retry-After` em segundos.
+Pedidos de token com senha errada também contam, para frear tentativas de adivinhar senhas. A
+contagem fica na memória de cada worker do gunicorn: com `WEB_CONCURRENCY=2`, o limite efetivo
+pode chegar ao dobro, e reiniciar o serviço zera a contagem (ADR 0013).
+
+## CORS
+
+Só as origens listadas em `CORS_ALLOWED_ORIGINS` recebem autorização do navegador (o padrão do
+`.env.example` é `http://localhost:3000`). Cada origem é `esquema://host[:porta]`, sem barra
+final. `*` ou uma origem em formato inválido impedem o serviço de iniciar; lista vazia significa
+nenhuma origem. O navegador pode enviar `Authorization` e `X-Request-ID` e ler o `X-Request-ID`
+da resposta; cookies entre origens não são aceitos.
+
+```bash
+curl -i -X OPTIONS http://localhost:8000/api/v1/auth/token/refresh/ \
+  -H "Origin: http://localhost:3000" -H "Access-Control-Request-Method: POST"
+# 200, sem corpo, com access-control-allow-origin: http://localhost:3000
+```
+
+## Logs
+
+Toda saída de log vai para o `stdout`, **um objeto JSON por linha** (`docker compose logs -f web`).
+Cada requisição gera exatamente um registro de acesso no logger `api.access`:
+
+```json
+{"timestamp": "2026-12-09T14:03:12.481Z", "level": "INFO", "logger": "api.access", "message": "Requisição atendida.", "request_id": "3f0c9a2e-1b7d-4c55-9e1a-6d2f8b0c4a17", "method": "GET", "path": "/api/v1/health/", "status": 200, "duration_ms": 12}
+```
+
+- Nível pelo status: `INFO` abaixo de 400, `WARNING` de 400 a 499, `ERROR` a partir de 500.
+- Toda resposta 401 gera também um aviso em `api.auth` com o código do erro.
+- Erros inesperados trazem a chave `exception` com o tipo, a sequência de chamadas
+  (`arquivo:linha em função`) e os tipos das causas, **sem a mensagem da exceção**, que pode
+  conter dados enviados pela pessoa.
+- **Nunca aparecem**: corpo da requisição ou da resposta, cabeçalho `Authorization` ou `Cookie`,
+  senha, token, query string, nome de usuário, id da conta, e-mail ou outro dado pessoal.
+- Exceção conhecida: as linhas de início e parada dos workers do gunicorn continuam em texto
+  (não trazem dados de requisição).
+
+## Checagem de produção
+
+Em produção (`config.settings.production`, com `APP_ENV` `staging` ou `production`), o serviço
+redireciona HTTP para HTTPS com 301 (exceto o health, que responde pelos dois), envia HSTS de 1
+ano e marca os cookies como seguros. A checagem de segurança do Django confere isso:
+
+```bash
+DJANGO_SETTINGS_MODULE=config.settings.production APP_ENV=production \
+DJANGO_ALLOWED_HOSTS=api.exemplo.org DJANGO_SECRET_KEY="<50+ caracteres aleatórios>" \
+POSTGRES_DB=x POSTGRES_USER=x POSTGRES_PASSWORD=x POSTGRES_HOST=x \
+poetry run python manage.py check --deploy --fail-level WARNING
+# System check identified no issues (0 silenced).
+```
+
+O `--fail-level WARNING` é obrigatório: sem ele, o comando termina com código 0 mesmo com
+alertas. A checagem não conecta ao banco, por isso os valores `POSTGRES_*` podem ser fictícios.
 
 ## Testes, cobertura e lint
 
@@ -127,7 +267,7 @@ poetry run ruff format --check .
 
 Os testes rodam sempre contra PostgreSQL (nunca SQLite). O `manage.py` usa as settings de teste
 automaticamente no subcomando `test`. A cobertura mínima é 70% (o relatório reprova abaixo
-disso); a fundação está em 98%.
+disso); ao fim da spec 002, a cobertura total está em 99%.
 
 ## O que a CI verifica
 
@@ -136,7 +276,7 @@ com três jobs independentes que precisam passar:
 
 | Job | O que faz | Reprova quando |
 | --- | --- | --- |
-| `lint` | `ruff check` e `ruff format --check` | erro de lint ou arquivo fora do formato |
+| `lint` | `ruff check`, `ruff format --check` e a [checagem de produção](#checagem-de-produção) (`check --deploy --fail-level WARNING` com as settings de produção) | erro de lint, arquivo fora do formato ou qualquer alerta de segurança de produção |
 | `test` | testes com cobertura contra PostgreSQL 17 | teste falhando ou cobertura abaixo de 70% |
 | `build` | `docker build` da imagem, sem publicar | Dockerfile quebrado |
 
@@ -146,4 +286,6 @@ com três jobs independentes que precisam passar:
 - [docs/DECISOES_E_ERROS.md](docs/DECISOES_E_ERROS.md): índice das decisões, erros encontrados,
   melhorias e dependências.
 - [docs/adr/](docs/adr/): uma decisão técnica por arquivo, com o que abrimos mão.
-- [specs/001-fundacao/](specs/001-fundacao/): especificação, plano e contratos desta versão.
+- [specs/001-fundacao/](specs/001-fundacao/) e
+  [specs/002-seguranca-auth-logs/](specs/002-seguranca-auth-logs/): especificação, plano e
+  contratos desta versão.
