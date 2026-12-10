@@ -24,6 +24,7 @@ MENSAGENS: dict[str, str] = {
     "parse_error": "Não foi possível ler o corpo da requisição.",
     "not_authenticated": "Autenticação necessária.",
     "authentication_failed": "Não foi possível autenticar com as credenciais informadas.",
+    "token_not_valid": "Token inválido ou expirado.",
     "permission_denied": "Você não tem permissão para esta ação.",
     "not_found": "Recurso não encontrado.",
     "method_not_allowed": "Método não permitido para este endereço.",
