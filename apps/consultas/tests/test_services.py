@@ -2,11 +2,14 @@
 
 import uuid
 from datetime import datetime, timedelta
+from types import SimpleNamespace
+from unittest import mock
 
 from django.test import TestCase
 from django.utils import timezone
 from rest_framework.exceptions import NotFound, ValidationError
 
+from apps.consultas import services
 from apps.consultas.models import Consulta
 from apps.consultas.services import (
     MENSAGEM_CONSULTA_CANCELADA,
@@ -257,3 +260,83 @@ class CancelarConsultaTests(TestCase):
     def test_cancelar_inexistente_levanta_not_found(self):
         with self.assertRaises(NotFound):
             cancelar_consulta(uuid.uuid4(), AGORA)
+
+
+class RelogioDepoisDasTravasTests(TestCase):
+    """O momento de referência é lido depois de esperar as travas (E-018).
+
+    Sem `agora` injetado, o serviço lê o relógio. O teste troca o relógio do serviço por um falso
+    e faz a trava "esperar" 2 s (outro pedido a segurava): a consulta, que começa 1 s depois de
+    AGORA, começa durante a espera e não pode mais ser alterada nem cancelada.
+    """
+
+    def setUp(self):
+        self.profissional = criar_no_banco()
+        self.relogio = AGORA
+        relogio_falso = SimpleNamespace(now=lambda: self.relogio)
+        patcher = mock.patch.object(services, "timezone", relogio_falso)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def esperar_na_trava(self, nome: str) -> None:
+        """A trava `nome` do serviço passa a levar 2 s do relógio falso para ser obtida."""
+        original = getattr(services, nome)
+
+        def trava_com_espera(*args):
+            self.relogio = AGORA + timedelta(seconds=2)
+            return original(*args)
+
+        patcher = mock.patch.object(services, nome, trava_com_espera)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def consulta_que_comeca_durante_a_espera(self) -> Consulta:
+        return consulta_no_banco(
+            profissional=self.profissional, inicio=AGORA + timedelta(seconds=1)
+        )
+
+    def test_cancelar_depois_de_esperar_a_trava_da_consulta_ja_iniciada_levanta_conflict(self):
+        consulta = self.consulta_que_comeca_durante_a_espera()
+        self.esperar_na_trava("_travar_consulta")
+        with self.assertRaises(ConflictError) as contexto:
+            cancelar_consulta(consulta.pk)
+        self.assertEqual(
+            contexto.exception.details, {"non_field_errors": [MENSAGEM_CONSULTA_INICIADA]}
+        )
+        consulta.refresh_from_db()
+        self.assertEqual(consulta.situacao, "agendada")
+
+    def test_remarcar_depois_de_esperar_alguma_trava_com_consulta_iniciada_levanta_conflict(self):
+        for trava in ("_travar_consulta", "_travar_profissional"):
+            with self.subTest(trava=trava):
+                self.relogio = AGORA
+                consulta = self.consulta_que_comeca_durante_a_espera()
+                original = getattr(services, trava)
+
+                def trava_com_espera(*args, original=original):
+                    self.relogio = AGORA + timedelta(seconds=2)
+                    return original(*args)
+
+                with (
+                    mock.patch.object(services, trava, trava_com_espera),
+                    self.assertRaises(ConflictError) as contexto,
+                ):
+                    remarcar_consulta(consulta.pk, {"nome_social_pessoa_atendida": "Outra"})
+                self.assertEqual(
+                    contexto.exception.details, {"non_field_errors": [MENSAGEM_CONSULTA_INICIADA]}
+                )
+                consulta.refresh_from_db()
+                self.assertEqual(consulta.nome_social_pessoa_atendida, "Bruno Lima")
+
+    def test_agendar_depois_de_esperar_a_trava_confere_a_janela_com_o_relogio_novo(self):
+        # 61 s à frente passava na janela antes da espera; depois de 2 s, faltam 59 s.
+        self.esperar_na_trava("_travar_profissional")
+        dados = {
+            "profissional_id": self.profissional.pk,
+            "inicio": AGORA + timedelta(seconds=61),
+            "nome_social_pessoa_atendida": "Bruno Lima",
+        }
+        with self.assertRaises(ValidationError) as contexto:
+            agendar_consulta(dados)
+        self.assertEqual(contexto.exception.detail, {"inicio": [MENSAGEM_INICIO_NO_PASSADO]})
+        self.assertFalse(Consulta.objects.exists())

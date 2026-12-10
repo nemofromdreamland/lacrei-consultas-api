@@ -285,6 +285,31 @@ exata do Python.
   somar ou subtrair tempo de uma entrada validada, testar a menor e a maior data aceitas.
 - **Origem:** Claude Code (código da 004), encontrado pelo Claude Code na revisão do PR
 
+### E-018 — Consulta podia ser cancelada ou remarcada depois de começar, se o pedido esperasse uma trava
+- **Data / spec:** 2026-12-10 · 004
+- **Sintoma:** na revisão do PR #5 (`/code-review high`): um `DELETE` que chega às 09:59:59,9
+  para uma consulta das 10:00, enquanto outro pedido segura a trava da consulta até 10:00:01,
+  cancelava a consulta já iniciada, contra o FR-009 (esperado: 409). O mesmo valia para
+  `PUT`/`PATCH` (espera na trava da consulta ou da pessoa profissional) e, no agendamento, a
+  janela de 1 minuto era conferida com o relógio de antes da espera. Os testes passavam porque
+  as corridas com threads não envolvem a hora de início.
+- **Causa raiz:** `agendar_consulta`, `remarcar_consulta` e `cancelar_consulta` liam
+  `timezone.now()` na entrada, antes de `select_for_update()` esperar a trava, e comparavam a
+  linha travada com esse momento antigo.
+- **Correção:** sem `agora` injetado, o relógio é lido depois de todas as travas do pedido. Para
+  manter a ordem dos erros do contrato (404, 409 de estado, 400 da pessoa profissional), o helper
+  `_travar_profissional_ativo` virou `_travar_profissional` (trava e devolve `None` se
+  inexistente ou inativa) mais `_exigir_profissional` (400); o remarcar trava a consulta e a
+  pessoa profissional de destino, lê o relógio e só então confere estado e pessoa profissional
+  (commit `fix(consultas): relógio lido depois das travas`). A ordem das travas (consulta antes
+  da pessoa profissional, ADR 0021) não mudou. O `tasks.md` (T007) cita o nome antigo do helper.
+- **Como evitar:** `RelogioDepoisDasTravasTests` em `apps/consultas/tests/test_services.py` troca
+  o relógio do serviço por um falso que avança 2 s enquanto a trava "espera"; os casos de
+  cancelar e de remarcar com espera na trava da consulta falham no código antigo (os de espera na
+  trava da pessoa profissional usam o helper novo). Regra: ler o relógio depois de obter as
+  travas, nunca antes.
+- **Origem:** Claude Code (código da 004), encontrado pelo Claude Code na revisão do PR
+
 ### Desvios do `tasks.md` na spec 002
 1. **Contrato `texto.md`:** citava "Este campo não pode ser em branco." como a mensagem do DRF
    para campo vazio, mas a tradução pt-BR do DRF 3.18 é "Este campo pode não estar em branco."

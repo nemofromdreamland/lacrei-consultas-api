@@ -46,15 +46,17 @@ def validar_inicio(inicio: datetime, agora: datetime | None = None) -> None:
         raise ValidationError({"inicio": [MENSAGEM_INICIO_MUITO_DISTANTE]})
 
 
-def _travar_profissional_ativo(profissional_id: uuid.UUID) -> Profissional:
-    """Trava a linha da pessoa profissional ativa; inexistente ou inativa → 400 (FR-007).
+def _travar_profissional(profissional_id: uuid.UUID) -> Profissional | None:
+    """Trava a linha da pessoa profissional ativa; inexistente ou inativa → `None`.
 
     No *read committed*, depois de esperar a trava, o PostgreSQL reavalia `ativo=True` na versão
     nova da linha: um cadastro excluído enquanto este pedido esperava vira `None`.
     """
-    profissional = (
-        Profissional.objects.select_for_update().filter(pk=profissional_id, ativo=True).first()
-    )
+    return Profissional.objects.select_for_update().filter(pk=profissional_id, ativo=True).first()
+
+
+def _exigir_profissional(profissional: Profissional | None) -> Profissional:
+    """Pessoa profissional inexistente, fora do formato ou inativa → 400 (FR-007)."""
     if profissional is None:
         raise ValidationError({"profissional": [MENSAGEM_PROFISSIONAL_INVALIDO]})
     return profissional
@@ -92,11 +94,11 @@ def agendar_consulta(dados: dict[str, Any], agora: datetime | None = None) -> Co
 
     Ordem dos erros (contracts/erros.md): pessoa profissional (400), janela (400), horário (409).
     A trava na pessoa profissional serializa agendamentos da mesma pessoa e a exclusão do
-    cadastro (R2).
+    cadastro (R2). O relógio é lido depois da trava: a espera por ela não conta a favor (E-018).
     """
-    agora = agora or timezone.now()
     with transaction.atomic():
-        profissional = _travar_profissional_ativo(dados["profissional_id"])
+        profissional = _exigir_profissional(_travar_profissional(dados["profissional_id"]))
+        agora = agora or timezone.now()
         inicio = dados["inicio"]
         validar_inicio(inicio, agora)
         # Um PUT ou POST sem duração não traz o padrão do modelo em validated_data.
@@ -140,14 +142,16 @@ def remarcar_consulta(
     Ordem: 404, 409 de estado, 400 da pessoa profissional, 400 da janela (só se `inicio` veio:
     corrigir o nome de uma consulta a 30 s do início não pode falhar pela janela), 409 de
     horário, sem contar a própria consulta. Só as colunas enviadas (e `fim`) são gravadas.
+
+    As duas travas vêm antes do relógio: uma consulta que começa enquanto o pedido espera por
+    qualquer uma delas já conta como iniciada (E-018).
     """
-    agora = agora or timezone.now()
     with transaction.atomic():
         consulta = _travar_consulta(consulta_id)
+        destino = _travar_profissional(dados.get("profissional_id", consulta.profissional_id))
+        agora = agora or timezone.now()
         _verificar_alteravel(consulta, agora)
-        profissional = _travar_profissional_ativo(
-            dados.get("profissional_id", consulta.profissional_id)
-        )
+        profissional = _exigir_profissional(destino)
         if "inicio" in dados:
             validar_inicio(dados["inicio"], agora)
         inicio = dados.get("inicio", consulta.inicio)
@@ -167,11 +171,12 @@ def remarcar_consulta(
 def cancelar_consulta(consulta_id: uuid.UUID, agora: datetime | None = None) -> None:
     """Cancelamento lógico (FR-009, FR-010): a consulta fica `cancelada` e continua visível.
 
-    Trava só a linha da consulta. Já iniciada ou já cancelada → 409; inexistente → 404.
+    Trava só a linha da consulta. Já iniciada ou já cancelada → 409; inexistente → 404. O
+    relógio é lido depois da trava (E-018).
     """
-    agora = agora or timezone.now()
     with transaction.atomic():
         consulta = _travar_consulta(consulta_id)
+        agora = agora or timezone.now()
         _verificar_alteravel(consulta, agora)
         consulta.situacao = SituacaoConsulta.CANCELADA
         consulta.save(update_fields=["situacao", "atualizado_em"])
