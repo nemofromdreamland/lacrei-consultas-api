@@ -292,6 +292,22 @@ com a exclusão de profissionais na fase da US6.
 
 ---
 
+## Phase 11: Revisão do PR #5 (acrescentada depois do T026)
+
+Tarefas que saíram das duas rodadas de `/code-review high` no PR #5, feitas a pedido da pessoa
+responsável, cada uma com teste que falha no código antigo (exceto T031, só de testes) e registro
+em `docs/DECISOES_E_ERROS.md`.
+
+- [X] T027 [US3] `?inicio_ate=9999-12-31` respondia 500; sem limite superior na maior data (E-017, `766c636`).
+- [X] T028 [US4] [US5] Relógio lido depois das travas em agendar, remarcar e cancelar (E-018, `4cc295f`).
+- [X] T029 [US4] `PUT` com o mesmo início não confere a janela (M-018, ADR 0024, `e937161`).
+- [X] T030 [US3] Parâmetro de lista repetido → 400 e só com espaços → ignorado, em `apps/core/parametros.py`, usado pelas listas de consultas **e de profissionais** (M-019, M-020, ADR 0025, `a556bd7`). Muda o comportamento da lista da spec 003, por pedido explícito da pessoa responsável; contrato da 003 anotado.
+- [X] T031 `AGORA` dos testes de serviço relativo a `timezone.now()` (M-021, `24435e4`).
+- [X] T032 [US4] Trocar de pessoa profissional perto do início confere a janela (E-019, ADR 0024 ajustado, `84a2554`).
+- [X] T033 [US6] Mensagem do 409 na exclusão cobre consulta em andamento (E-020, `ede7277`).
+
+---
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies
@@ -400,6 +416,7 @@ converge → PR. Cada fase termina com a suíte verde e pode ser o ponto de pass
 | Quickstart 1–13 | T024 |
 | `/speckit-converge` | T025 |
 | Handoff, PR com o que mudou, curl e Definição de Pronto | T026 |
+| Revisão do PR #5: E-017 a E-020, M-018 a M-021, ADRs 0024 e 0025 | T027–T033 |
 
 ---
 
