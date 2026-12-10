@@ -34,6 +34,7 @@ INSTALLED_APPS = [
     "rest_framework_simplejwt",
     "corsheaders",
     "apps.core",
+    "apps.profissionais",
 ]
 
 MIDDLEWARE = [

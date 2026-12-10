@@ -94,7 +94,7 @@ atualização, US4 a exclusão; US5 prova o 409 pela API e com concorrência rea
 - [X] T002 Criar o esqueleto da app: `apps/profissionais/__init__.py` (vazio), `apps/profissionais/apps.py` com `ProfissionaisConfig(AppConfig)` (`name = "apps.profissionais"`, `verbose_name = "Profissionais"`), `apps/profissionais/migrations/__init__.py` e `apps/profissionais/tests/__init__.py` (vazios). Nada de modelo ainda.
   - Cobre: plan.md (Structure Decision). Verificação: suíte verde (a app ainda não está instalada).
   - Commit: `feat(profissionais): esqueleto da app`
-- [ ] T003 [compartilhado] Em `config/settings/base.py`, acrescentar `"apps.profissionais"` ao fim de `INSTALLED_APPS` (depois de `"apps.core"`). Nada mais.
+- [X] T003 [compartilhado] Em `config/settings/base.py`, acrescentar `"apps.profissionais"` ao fim de `INSTALLED_APPS` (depois de `"apps.core"`). Nada mais.
   - Cobre: plan.md (Arquivos compartilhados). Verificação: `poetry run python manage.py check` sem problemas; suíte verde.
   - Commit: `build(config): instala a app profissionais`
 
