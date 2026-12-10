@@ -410,7 +410,7 @@ testes (SC-005, parte local); o `docs/ROLLBACK.md` responde os quatro cenários 
   - Seção "Ensaio" com o tempo `a medir (T037)` (FR-031).
   - Cobre: US4-AS1 a AS4; FR-030; edge case "segredo exposto".
   - Commit: `docs(rollback): procedimento de rollback de código, migration e banco`
-- [ ] T030 [P] [US5] Atualizar `README.md` (FR-032, P7), mantendo o que já existe das specs 001 a 004:
+- [X] T030 [P] [US5] Atualizar `README.md` (FR-032, P7), mantendo o que já existe das specs 001 a 004:
   - o que a API faz (um parágrafo); endereços de produção, da documentação (`/api/v1/docs/`) e do schema (`/api/v1/schema/`), com o domínio `a definir (T037)`;
   - execução local com contêiner e testes (conferir que continua completo sem outro arquivo, US5-AS2), incluindo a página de documentação local;
   - tabela de variáveis de ambiente com nome e propósito, **sem valor secreto**, incluindo `DATABASE_URL`, `RUN_MIGRATIONS_ON_START`, `RENDER_GIT_COMMIT` (lida, não definida) e as do Render de [configuracao.md](contracts/configuracao.md#produção-render) (`PORT=8000`, `WEB_CONCURRENCY=2`, `THROTTLE_NUM_PROXIES` `a medir (T037)`), e CORS de produção vazio até a spec 007;

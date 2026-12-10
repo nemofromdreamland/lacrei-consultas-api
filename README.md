@@ -3,11 +3,23 @@
 API REST (Django 5.2 + Django REST Framework) para gerenciar profissionais de saúde e consultas.
 Desafio técnico da Lacrei Saúde.
 
+A API cadastra pessoas profissionais de saúde (identificadas pelo nome social) e agenda consultas
+com elas, sem horários sobrepostos. Quem usa a API obtém um token com usuário e senha e envia esse
+token em cada chamada. Todas as respostas são JSON, e todo erro sai no mesmo formato.
+
+| O quê | Endereço |
+| --- | --- |
+| API em produção | `https://<serviço>.onrender.com/api/v1/` (domínio a definir na T037 da spec 005) |
+| Documentação interativa (Swagger UI) | `/api/v1/docs/` |
+| Schema OpenAPI 3 em JSON | `/api/v1/schema/` |
+| Saúde do serviço | `/api/v1/health/` |
+
 ## O que esta versão entrega
 
 Esta versão reúne a **fundação** (spec `001-fundacao`), a camada de **segurança, autenticação e
 logs** (spec `002-seguranca-auth-logs`), o **cadastro de profissionais** (spec
-`003-profissionais`) e o **agendamento de consultas** (spec `004-consultas`). Próximos passos em
+`003-profissionais`), o **agendamento de consultas** (spec `004-consultas`) e a **entrega
+contínua, o deploy e a documentação da API** (spec `005-cicd-docs`). Próximos passos em
 [docs/ROADMAP.md](docs/ROADMAP.md). Hoje o serviço já tem:
 
 - subida completa (banco PostgreSQL 17 + API) com **um comando**;
@@ -15,8 +27,8 @@ logs** (spec `002-seguranca-auth-logs`), o **cadastro de profissionais** (spec
 - **toda** resposta em JSON, inclusive erros fora do DRF (rota inexistente, método não permitido,
   host inválido, falha interna), sempre no mesmo formato de erro;
 - identificador de requisição `X-Request-ID` em toda resposta, no corpo dos erros e nos logs;
-- **autenticação JWT**: obter e renovar token; toda rota, exceto token e health, exige
-  `Authorization: Bearer <token>` e responde 401 sem ele;
+- **autenticação JWT**: obter e renovar token; toda rota, exceto token, health e documentação da
+  API, exige `Authorization: Bearer <token>` e responde 401 sem ele;
 - **limites de requisição** (5 pedidos de token por minuto por IP, por exemplo), com 429;
 - **CORS** só para as origens listadas em `CORS_ALLOWED_ORIGINS`;
 - **regra única de texto** de entrada: recusa HTML e caracteres de controle e limita o tamanho;
@@ -30,8 +42,14 @@ logs** (spec `002-seguranca-auth-logs`), o **cadastro de profissionais** (spec
   a exclusão de uma pessoa profissional com consulta agendada passa a responder 409;
 - **produção endurecida**: HTTPS obrigatório, HSTS e cookies seguros, conferidos pela checagem de
   segurança do Django na CI;
-- verificação automática (GitHub Actions) de lint, formatação, checagem de produção, testes com
-  cobertura e build da imagem em todo push e pull request.
+- verificação automática (GitHub Actions) de lint, formatação, schema OpenAPI, checagem de
+  produção, testes com cobertura e build da imagem em todo push e pull request;
+- **documentação da API** gerada do código: schema OpenAPI 3 e página Swagger UI, públicas, com
+  todas as rotas e respostas de erro;
+- **deploy contínuo**: cada merge na `main` com a CI verde aplica as migrations no banco de
+  produção e publica o mesmo commit no Render, conferindo o health no fim
+  ([Deploy](#deploy-e-produção));
+- **rollback** documentado em [docs/ROLLBACK.md](docs/ROLLBACK.md).
 
 ## Pré-requisitos
 
@@ -53,8 +71,15 @@ Medido num clone limpo: 43 s do comando até o health responder 200, com as imag
 Python e do PostgreSQL já baixadas; na primeira vez, some o download delas (algumas centenas de MB). A aplicação espera o banco responder (nova tentativa a cada
 1 s, por até 60 s), aplica as migrations e sobe o gunicorn em `http://localhost:8000`.
 
+As migrations rodam na subida porque o `docker-compose.yml` define
+`RUN_MIGRATIONS_ON_START=true`. A imagem sozinha (como em produção) não migra ao subir: lá, quem
+migra é o job `deploy` da CI.
+
 Os valores do `.env.example` funcionam localmente sem edição. O `.env` nunca vai para o Git nem
 para a imagem Docker.
+
+Com o serviço no ar, a documentação interativa fica em `http://localhost:8000/api/v1/docs/`
+([Documentação da API](#documentação-da-api)).
 
 ## Variáveis de ambiente
 
@@ -66,12 +91,15 @@ Cada variável está descrita no [.env.example](.env.example).
 | `DJANGO_DEBUG` | Páginas de depuração em HTML (deixe `False`) | `False` | ignorada (`False` fixo) |
 | `DJANGO_ALLOWED_HOSTS` | Hosts aceitos, separados por vírgula | `localhost,127.0.0.1` | sim |
 | `APP_ENV` | Código do ambiente: `development`, `staging` ou `production` | `development` | sim (`staging` ou `production`) |
-| `APP_VERSION` | Versão exibida no health; definida no build da imagem | `dev` | não |
-| `POSTGRES_DB` | Nome do banco | — | sim |
-| `POSTGRES_USER` | Usuário do banco | — | sim |
-| `POSTGRES_PASSWORD` | Senha do banco | — | sim |
-| `POSTGRES_HOST` | Host do banco (o compose usa `db`) | — | sim |
+| `APP_VERSION` | Versão exibida no health; definida no build da imagem pela CI | vazia: vale `RENDER_GIT_COMMIT`; sem ela, `dev` | não |
+| `RENDER_GIT_COMMIT` | Commit publicado, definido pelo próprio Render; o projeto só lê | — | não (o Render define) |
+| `DATABASE_URL` | Conexão com o banco numa URL (`postgres://usuario:senha@host:porta/banco?sslmode=require`); se definida, prevalece sobre as `POSTGRES_*`. **Segredo** | — | **sim**, com `sslmode` `require`, `verify-ca` ou `verify-full` |
+| `POSTGRES_DB` | Nome do banco | — | não (produção usa `DATABASE_URL`) |
+| `POSTGRES_USER` | Usuário do banco | — | não |
+| `POSTGRES_PASSWORD` | Senha do banco | — | não |
+| `POSTGRES_HOST` | Host do banco (o compose usa `db`) | — | não |
 | `POSTGRES_PORT` | Porta do banco | `5432` | não |
+| `RUN_MIGRATIONS_ON_START` | `true` faz o contêiner aplicar as migrations ao subir; o compose já define | não migra | não (produção nunca migra ao subir) |
 | `DB_WAIT_TIMEOUT` | Segundos de espera pelo banco na inicialização | `60` | não |
 | `WEB_CONCURRENCY` | Número de workers do gunicorn | `2` | não |
 | `WEB_HOST_PORT` | Porta da API publicada no computador (só compose) | `8000` | — |
@@ -82,13 +110,16 @@ Cada variável está descrita no [.env.example](.env.example).
 | `THROTTLE_RATE_TOKEN` | Limite de pedidos de token por IP | `5/min` | não |
 | `THROTTLE_RATE_ANON` | Limite de requisições anônimas por IP | `60/hour` | não |
 | `THROTTLE_RATE_USER` | Limite de requisições autenticadas por conta | `1000/hour` | não |
-| `THROTTLE_NUM_PROXIES` | Proxies confiáveis na frente do serviço, para achar o IP real | `0` | não (a spec 005 define o valor da plataforma) |
+| `THROTTLE_NUM_PROXIES` | Proxies confiáveis na frente do serviço, para achar o IP real | `0` | não (no Render: valor medido no primeiro deploy, a medir na T037) |
 | `DJANGO_SECURE_HSTS_SECONDS` | Duração do HSTS em segundos (só produção) | `31536000` (1 ano) | não |
 
 Com as settings de produção (`config.settings.production`), faltar qualquer variável obrigatória
 (ou deixá-la vazia) impede a inicialização, com uma mensagem que lista só os nomes, por exemplo:
-`Variáveis de ambiente obrigatórias ausentes: DJANGO_ALLOWED_HOSTS, DJANGO_SECRET_KEY`. A imagem
-Docker usa as settings de produção por padrão; o `docker-compose.yml` troca para development.
+`Variáveis de ambiente obrigatórias ausentes: DATABASE_URL, DJANGO_SECRET_KEY`. Uma
+`DATABASE_URL` sem `sslmode` seguro também impede, com a mensagem
+`DATABASE_URL precisa de sslmode=require, verify-ca ou verify-full em produção.` Nenhuma mensagem
+repete o valor da URL, que contém a senha. A imagem Docker usa as settings de produção por
+padrão; o `docker-compose.yml` troca para development.
 
 Em qualquer ambiente, um valor inválido nas variáveis novas da spec 002 (por exemplo
 `CORS_ALLOWED_ORIGINS=*`, `THROTTLE_RATE_TOKEN=muitos` ou `JWT_ACCESS_TOKEN_MINUTES=0`) também
@@ -415,9 +446,16 @@ Roteiro completo de validação em
 | `GET /api/v1/health/` | — | sem limite | — |
 
 Ao exceder, a resposta é `429` com `code` `throttled` e o cabeçalho `Retry-After` em segundos.
-Pedidos de token com senha errada também contam, para frear tentativas de adivinhar senhas. A
-contagem fica na memória de cada worker do gunicorn: com `WEB_CONCURRENCY=2`, o limite efetivo
-pode chegar ao dobro, e reiniciar o serviço zera a contagem (ADR 0013).
+Pedidos de token com senha errada também contam, para frear tentativas de adivinhar senhas.
+
+Onde a contagem fica:
+
+- **Produção**: numa tabela do PostgreSQL (`cache_limites`, criada pelo job `deploy`), igual para
+  todos os workers e preservada entre deploys. Pedidos em sequência são contados exatamente;
+  pedidos simultâneos do mesmo cliente podem passar alguns a mais, limitação dos limites nativos
+  do DRF.
+- **Desenvolvimento**: na memória de cada worker do gunicorn. Com `WEB_CONCURRENCY=2`, o limite
+  efetivo pode chegar ao dobro, e reiniciar o serviço zera a contagem (ADR 0013).
 
 ## CORS
 
@@ -426,6 +464,9 @@ Só as origens listadas em `CORS_ALLOWED_ORIGINS` recebem autorização do naveg
 final. `*` ou uma origem em formato inválido impedem o serviço de iniciar; lista vazia significa
 nenhuma origem. O navegador pode enviar `Authorization` e `X-Request-ID` e ler o `X-Request-ID`
 da resposta; cookies entre origens não são aceitos.
+
+Em produção, `CORS_ALLOWED_ORIGINS` fica **vazia** até a spec 007 (nenhum site chama a API pelo
+navegador ainda). A página de documentação não precisa de CORS, porque é servida pela própria API.
 
 ```bash
 curl -i -X OPTIONS http://localhost:8000/api/v1/auth/token/refresh/ \
@@ -461,13 +502,14 @@ ano e marca os cookies como seguros. A checagem de segurança do Django confere 
 ```bash
 DJANGO_SETTINGS_MODULE=config.settings.production APP_ENV=production \
 DJANGO_ALLOWED_HOSTS=api.exemplo.org DJANGO_SECRET_KEY="<50+ caracteres aleatórios>" \
-POSTGRES_DB=x POSTGRES_USER=x POSTGRES_PASSWORD=x POSTGRES_HOST=x \
+DATABASE_URL="postgres://checagem:checagem@checagem/checagem?sslmode=require" \
 poetry run python manage.py check --deploy --fail-level WARNING
 # System check identified no issues (0 silenced).
 ```
 
 O `--fail-level WARNING` é obrigatório: sem ele, o comando termina com código 0 mesmo com
-alertas. A checagem não conecta ao banco, por isso os valores `POSTGRES_*` podem ser fictícios.
+alertas. A checagem não conecta ao banco, por isso a `DATABASE_URL` pode ser fictícia (mas
+precisa ter `sslmode`). A checagem também gera o schema OpenAPI e reprova os avisos do gerador.
 
 ## Testes, cobertura e lint
 
@@ -485,14 +527,121 @@ disso); ao fim da spec 004, são 425 testes e a cobertura total está em 99%.
 
 ## O que a CI verifica
 
-O workflow [.github/workflows/ci.yml](.github/workflows/ci.yml) roda em todo push e pull request,
-com três jobs independentes que precisam passar:
+O workflow [.github/workflows/ci.yml](.github/workflows/ci.yml) roda em todo push e pull request.
+Os três primeiros jobs são independentes e precisam passar; o quarto só existe na `main`:
 
-| Job | O que faz | Reprova quando |
-| --- | --- | --- |
-| `lint` | `ruff check`, `ruff format --check` e a [checagem de produção](#checagem-de-produção) (`check --deploy --fail-level WARNING` com as settings de produção) | erro de lint, arquivo fora do formato ou qualquer alerta de segurança de produção |
-| `test` | testes com cobertura contra PostgreSQL 17 | teste falhando ou cobertura abaixo de 70% |
-| `build` | `docker build` da imagem, sem publicar | Dockerfile quebrado |
+| Job | Quando | O que faz | Reprova quando |
+| --- | --- | --- | --- |
+| `lint` | sempre | `ruff check`, `ruff format --check`, schema OpenAPI com `spectacular --validate --fail-on-warn` e a [checagem de produção](#checagem-de-produção) | erro de lint, arquivo fora do formato, aviso do gerador do schema ou qualquer alerta de segurança de produção |
+| `test` | sempre | testes com cobertura contra PostgreSQL 17 | teste falhando ou cobertura abaixo de 70% |
+| `build` | sempre | `docker build` da imagem, sem publicar | Dockerfile quebrado |
+| `deploy` | só em push na `main`, com os três acima verdes | publica em produção ([Deploy e produção](#deploy-e-produção)) | migration com erro, collation ausente, gancho recusado ou health sem o commit novo em 12 min |
+
+Fora da `main`, um push novo cancela a execução anterior da mesma branch. Na `main`, nada é
+cancelado, para não interromper um deploy no meio das migrations.
+
+## Documentação da API
+
+- `GET /api/v1/docs/`: página Swagger UI para ler e experimentar a API no navegador.
+- `GET /api/v1/schema/`: schema OpenAPI 3 em JSON, gerado do código a cada chamada.
+
+As duas são públicas (não pedem token) e só aceitam `GET`; outro método responde 405 no envelope
+de erro. O schema descreve todas as rotas, os filtros das listas, a paginação e as respostas de
+erro de cada operação, com exemplos.
+
+Para experimentar uma rota protegida pela página:
+
+1. Abra `http://localhost:8000/api/v1/docs/` (ou o endereço de produção).
+2. Em `POST /api/v1/auth/token/`, clique em **Try it out**, preencha usuário e senha e execute.
+3. Copie o valor de `access` da resposta, clique em **Authorize** e cole o token.
+4. Execute qualquer rota, por exemplo `GET /api/v1/consultas/`.
+
+O token colado na página não fica guardado no navegador: ao recarregar, é preciso autorizar de
+novo. Os arquivos da página (Swagger UI 5.33.1) vêm do CDN jsDelivr, com a versão fixa.
+
+Gerar o schema em arquivo, como a CI faz (o arquivo não é versionado):
+
+```bash
+poetry run python manage.py spectacular --validate --fail-on-warn --format openapi-json --file schema.json
+```
+
+## Deploy e produção
+
+Produção roda no **Render** (plano gratuito, 1 instância, imagem do `Dockerfile`) com banco
+**PostgreSQL 17 no Neon** (plano gratuito), sempre por HTTPS. O deploy automático do Render fica
+desligado: quem publica é a CI.
+
+### Fluxo de um merge na `main`
+
+1. A CI roda `lint`, `test` e `build`. Qualquer um vermelho: nada é publicado.
+2. O job `deploy`, com a conexão do Neon, roda `migrate`, `createcachetable` (tabela dos limites
+   de requisição) e `conferir_banco` (confere a collation `pt-BR-x-icu` da lista por nome). Erro
+   em qualquer passo: o job para e a produção continua na versão anterior.
+3. O job chama o gancho de deploy do Render com o commit exato que passou na CI (`ref=<sha>`).
+4. O Render constrói a imagem e só põe a versão nova no ar quando o health dela responde. Se não
+   responder, a versão anterior continua.
+5. O job consulta `GET /api/v1/health/` a cada 15 s, por até 12 min, até o `version` ser o commit
+   do merge. Passou disso: job vermelho.
+
+Tempo do merge até a produção: a medir (T037).
+
+O job `deploy` usa só duas credenciais, guardadas no ambiente `producao` do GitHub (restrito à
+`main`): `RENDER_DEPLOY_HOOK_URL` (gancho do Render) e `DATABASE_URL` (conexão direta do Neon). A
+variável `PRODUCAO_URL` (não secreta) guarda o endereço público.
+
+### Regra para migrations
+
+Entre o `migrate` e o fim do deploy (alguns minutos), a versão **anterior** do código atende com o
+banco **novo**. Por isso, toda migration precisa funcionar com o código anterior:
+
+- coluna nova entra com valor padrão ou como opcional;
+- remover coluna ou tabela só num deploy seguinte, quando nenhuma versão no ar a usa mais.
+
+A mesma regra torna o [rollback](docs/ROLLBACK.md) de código seguro.
+
+### Variáveis do serviço no Render
+
+Definidas no painel do Render; nenhum valor secreto vai para o Git, a imagem ou o log.
+
+| Variável | Valor |
+| --- | --- |
+| `APP_ENV` | `production` |
+| `DJANGO_SECRET_KEY` | 50+ caracteres aleatórios (**segredo**) |
+| `DJANGO_ALLOWED_HOSTS` | o domínio `<serviço>.onrender.com` |
+| `DATABASE_URL` | conexão direta do Neon (sem `-pooler`), com `sslmode=require` ou mais forte (**segredo**); `sslmode` usado: a medir (T037) |
+| `CORS_ALLOWED_ORIGINS` | vazia |
+| `THROTTLE_NUM_PROXIES` | a medir no primeiro deploy (T037); começa em `1` |
+| `THROTTLE_RATE_TOKEN`, `THROTTLE_RATE_ANON`, `THROTTLE_RATE_USER` | `5/min`, `60/hour`, `1000/hour` |
+| `PORT` | `8000` (porta do gunicorn na imagem) |
+| `WEB_CONCURRENCY` | `2` (o Render injeta um valor próprio se não for definida) |
+
+Não definidas no Render: `DJANGO_SETTINGS_MODULE` (a imagem já usa produção), `APP_VERSION` (vale
+o `RENDER_GIT_COMMIT`), `RUN_MIGRATIONS_ON_START` e `DJANGO_DEBUG`. O Render confere a saúde em
+`/api/v1/health/` (com barra final).
+
+### Primeira conta da API em produção
+
+O plano gratuito não tem shell no servidor. A conta é criada do computador da pessoa responsável,
+com o repositório clonado e as dependências instaladas, apontando para o Neon só naquele terminal:
+
+```bash
+read -rs DATABASE_URL && export DATABASE_URL   # cole a conexão direta do Neon; não ecoa, não vai para o histórico
+poetry run python manage.py createsuperuser    # a senha é digitada sem eco
+unset DATABASE_URL
+```
+
+Funciona porque a `DATABASE_URL` prevalece sobre as `POSTGRES_*` do `.env`.
+
+### O que esperar do plano gratuito
+
+- O serviço do Render **suspende depois de 15 min sem tráfego**; a primeira chamada depois disso
+  leva cerca de 1 min para responder. Medido: a medir (T037).
+- O banco do Neon **suspende depois de 5 min sem uso** e volta sozinho na conexão seguinte.
+  Primeira chamada ao health depois de 6 min parado: a medir (T037).
+- Com o banco fora do ar, o health responde 503. Se isso durar mais de 15 s, o Render tira a
+  instância do tráfego, e quem chama recebe a página de erro do Render, não o 503 da API.
+- Rollback pelo painel só alcança os **2 deploys anteriores**; restauração do banco só até **6 h**
+  para trás. Procedimento completo em [docs/ROLLBACK.md](docs/ROLLBACK.md).
 
 ## Documentação
 
@@ -500,7 +649,9 @@ com três jobs independentes que precisam passar:
 - [docs/DECISOES_E_ERROS.md](docs/DECISOES_E_ERROS.md): índice das decisões, erros encontrados,
   melhorias e dependências.
 - [docs/adr/](docs/adr/): uma decisão técnica por arquivo, com o que abrimos mão.
+- [docs/ROLLBACK.md](docs/ROLLBACK.md): como voltar a produção para uma versão boa.
 - [specs/001-fundacao/](specs/001-fundacao/),
   [specs/002-seguranca-auth-logs/](specs/002-seguranca-auth-logs/),
-  [specs/003-profissionais/](specs/003-profissionais/) e
-  [specs/004-consultas/](specs/004-consultas/): especificação, plano e contratos desta versão.
+  [specs/003-profissionais/](specs/003-profissionais/),
+  [specs/004-consultas/](specs/004-consultas/) e
+  [specs/005-cicd-docs/](specs/005-cicd-docs/): especificação, plano e contratos desta versão.
