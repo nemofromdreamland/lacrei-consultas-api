@@ -176,7 +176,7 @@ token pela própria página, autorizar e criar uma consulta; gerar o schema com
   - Verificação: `poetry run python manage.py check` sem problemas; suíte inteira verde. O `check --deploy` falha com avisos do schema até a T011 (armadilha 7).
   - Cobre: FR-020, FR-027 (título e descrição), FR-029 (sem origem nova), R10, R11.
   - Commit: `build(config): drf-spectacular, templates e settings do schema`
-- [ ] T004 [US2] Em `apps/core/views.py`, criar as views das rotas de documentação (armadilha 6):
+- [X] T004 [US2] Em `apps/core/views.py`, criar as views das rotas de documentação (armadilha 6):
   - `ErrosEmJsonMixin`: sobrescreve `handle_exception(self, exc)`: chama o `super()` e, na resposta de erro, define `self.request.accepted_renderer = JSONRenderer()` e `self.request.accepted_media_type = "application/json"`, para 405, 429 e qualquer outro erro saírem no envelope JSON (o handler de exceções já monta o envelope). Docstring explicando por quê.
   - `SchemaView(ErrosEmJsonMixin, SpectacularJSONAPIView)` e `DocumentacaoView(ErrosEmJsonMixin, SpectacularSwaggerView)`, ambas com `http_method_names = ["get"]` (como o health) e docstring citando a exceção "documentação da API" da P3. Sem `permission_classes` nem `authentication_classes` próprios (vêm de `SERVE_PERMISSIONS` e `SERVE_AUTHENTICATION`).
   - **T004 só fica pronta junto com T005** (a rota precisa estar ligada para os testes HTTP da T006); a verificação desta tarefa é `manage.py check` e a suíte verde (mesmo padrão da T007/T008 da spec 004).
