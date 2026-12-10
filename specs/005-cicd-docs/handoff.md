@@ -1,12 +1,13 @@
 # Handoff da spec 005-cicd-docs
 
-- **Agente e data/hora:** Claude Code (Opus 5.5), 2026-12-10, noite (terceira sessão do dia,
-  T033 e T034; a primeira fez T001 a T012 e a segunda, T013 a T032).
-- **Branch e último commit:** `005-cicd-docs`, `chore(handoff): 005 após tarefa T034` (commit
-  deste arquivo; o anterior é `303ba7c chore(handoff): 005 após tarefa T033`). Branch **não
-  publicada** (sem push).
-- **Concluído (IDs de tasks.md):** T001 a T034 (fases 1 a 5 inteiras e T033 e T034 da fase 6).
-  T001 a T012 na primeira sessão; T013 a T032 na segunda; T033 e T034 na terceira.
+- **Agente e data/hora:** Claude Code (Opus 5.5), 2026-12-10, noite (quarta sessão do dia,
+  fase 7: T038 a T048; a primeira fez T001 a T012, a segunda T013 a T032 e a terceira T033 e T034).
+- **Branch e último commit:** `005-cicd-docs`, `docs(roadmap): spec 005 em revisão` (commit
+  deste arquivo, junto do `docs/ROADMAP.md`). Publicação da branch e PR: só com confirmação da
+  pessoa responsável (T045).
+- **Concluído (IDs de tasks.md):** T001 a T034, T038 a T048 (T046 a T048 são a fase 8, acrescentada
+  pelo `/speckit-converge` da T044). **Abertas: T035, T036 e T037**, que pela opção (b) ficam para
+  depois do merge. T045 marcada neste commit; o push, o PR e a CI verde estão no fim deste arquivo.
 
   | Tarefa | Commit |
   | --- | --- |
@@ -46,7 +47,19 @@
   | T032 (correção) | `f3bba02` fix(core): conferir_banco não acusa falha de conexão como collation ausente (E-023) |
   | T032 | marcada em `8608e2a` chore(handoff): 005 após tarefa T032 (a tarefa não tem commit próprio) |
   | T033 | marcada em `303ba7c` chore(handoff): 005 após tarefa T033 (ação externa no Neon) |
-  | T034 | marcada no commit deste handoff (ação externa no Render e no GitHub) |
+  | T034 | marcada em `0370af1` chore(handoff): 005 após tarefa T034 (ação externa no Render e no GitHub) |
+  | T038 | `c0b2490` docs(adr): 0026 deploy pela CI e 0027 conexão por DATABASE_URL |
+  | T039 | `371a6c7` docs(adr): 0028 limites em cache no banco e 0029 health no Render |
+  | T040 | `5662706` docs(adr): 0030 versão pelo commit, 0031 schema OpenAPI e 0032 Swagger UI |
+  | T041 | `4471765` docs(adr): notas de encerramento das pendências da 005 nos ADRs 0003 a 0019 |
+  | T042 | `fa09237` docs(decisoes): ADRs 0026 a 0032, melhorias resolvidas e novas da spec 005 |
+  | T043 | `61c56a9` docs(agents): estrutura e comandos da spec 005 |
+  | (T044, converge) | `eaa85fb` docs(tasks): tarefas da convergência da spec 005 (T046 a T048) |
+  | T046 | `74f5dc8` docs(cicd): valores de produção marcados para o primeiro deploy pela main |
+  | T047 | `6ff6b83` docs(readme): número de testes e cobertura ao fim da spec 005 |
+  | T048 | `b9efd17` build(config): aviso da DATABASE_URL com localhost no compose no .env.example |
+  | T044 | `ec808a7` docs(tasks): converge da spec 005 concluído com T046 a T048 |
+  | T045 | commit deste handoff, `docs(roadmap): spec 005 em revisão` |
 
 - **Resultado da T033 (Neon, feito pela pessoa responsável no console em 2026-12-10, conferido
   pelo agente com prints e texto das consultas; nenhum segredo registrado):**
@@ -90,12 +103,26 @@
     imagem (contra o FR-006). O serviço fica "Deploy failed" até o job `deploy` da `main` publicar
     o merge desta spec. **Não usar "Manual Deploy"** antes do merge.
 
+- **Resultado do converge (T044):** 0 CRITICAL, 0 HIGH, 1 MEDIUM, 2 LOW, todos `partial` e já
+  feitos: marcadores "a medir (T037)" do README e do `docs/ROLLBACK.md` trocados por "a medir no
+  primeiro deploy pela main" (o `ROLLBACK.md` dizia que o ensaio já tinha sido feito; agora diz
+  que será); número de testes do README (493, 99%); aviso no `.env.example` sobre `DATABASE_URL`
+  com `localhost` no compose (a armadilha anotada na terceira sessão). O código atende spec e plan.
+- **Busca de segredos (SC-007, parte do repositório):** `git log -p origin/main..HEAD` e a árvore,
+  por `onrender.com/deploy`, `neon.tech`, `postgres://` com senha, `key=`, `npg_` e hosts `ep-...`
+  do Neon: só exemplos fictícios (`exemplo.org`, `checagem`, `senha-secreta-de-teste`,
+  `senha-local-de-exemplo`) e links da documentação pública do Neon. Os logs dos jobs `deploy`
+  (C25) ficam para a T036. O endereço `lacrei-consultas-api.onrender.com` aparece só neste handoff
+  (não é segredo); README e `ROLLBACK.md` continuam com `<serviço>` até a pessoa responsável
+  confirmar o preenchimento (escopo da T037).
+- **Rebase:** `origin/main` (`7d0c434`, merge do PR #5) já é ancestral da branch; o rebase não
+  muda nada.
 - **Em andamento (o que ficou pela metade e onde):** nada. Árvore limpa depois deste commit.
-- **Próxima tarefa:** pela opção (b), T035 a T037 só depois do merge. Antes do PR vêm as tarefas
-  da fase 7 que não dependem de produção: **T038** em diante (ADRs, notas, `DECISOES_E_ERROS.md`,
-  AGENTS.md, ROADMAP, converge), com os valores medidos marcados "a medir no primeiro deploy pela
-  main". Depois, T045 (publicar a branch e abrir o PR), **só com confirmação da pessoa
-  responsável**.
+- **Próxima tarefa:** T045, parte externa: push da branch, PR para a `main` (número previsto: #6,
+  já escrito no ROADMAP; se o GitHub der outro, corrigir em commit próprio) e CI verde, **cada passo
+  com confirmação da pessoa responsável**. Depois do merge: T035 (primeiro deploy pelo job `deploy`
+  e primeira conta), T036 (medições) e T037 (valores nos documentos, num PR de acompanhamento),
+  e o ROADMAP "concluída".
 - **Decisão da fase 6 (tomada pela pessoa responsável em 2026-12-10): opção (b), primeiro deploy
   depois do merge**, pelo job `deploy` da `main`. Consequências para quem continuar:
   - ordem: T033 (Neon) → T034 (Render e GitHub, com Auto-Deploy Off e o ambiente `producao`) →
@@ -109,7 +136,10 @@
     "a medir no primeiro deploy pela main" onde faltar valor e registrar a pendência aqui);
   - o Render aponta para a `main` desde o início, como diz o `contracts/deploy.md`; não há deploy
     pelo painel antes do merge.
-- **Estado de testes e lint:** suíte inteira verde com **493 testes** (463 ao fim da fase 2;
+- **Estado de testes e lint:** na quarta sessão (fase 7, só documentação e `.env.example`),
+  suíte conferida ao assumir e de novo com cobertura na T047: **493 testes, OK, código de saída 0,
+  cobertura 99%** (4883 linhas, 21 sem cobertura); Ruff check e format limpos a cada commit.
+  Histórico: suíte inteira verde com **493 testes** (463 ao fim da fase 2;
   +30 nesta sessão: 14 em `test_database_url.py`, 8 em `test_configuracao.py`, 4 em
   `test_conferir_banco.py`, 4 em `test_entrypoint.py`). **Cobertura total 99%**
   (4883 linhas, 21 sem cobertura; `config/env.py` 98%, `conferir_banco.py` 100%,
@@ -139,10 +169,12 @@
   código de app, exceto as exceções autorizadas):**
   - primeira sessão: `pyproject.toml` e `poetry.lock` (T001); `config/settings/base.py` (T003,
     T008, `cf4e698`); `config/urls.py` (T005); `.github/workflows/ci.yml` (T012);
-  - esta sessão: `config/env.py` (T013); `config/settings/base.py` (T015, T019, T022);
+  - segunda sessão: `config/env.py` (T013); `config/settings/base.py` (T015, T019, T022);
     `config/settings/production.py` (T015, T022, T023); `.github/workflows/ci.yml` (T017, T028);
     `.env.example` (T018, T031); `Dockerfile` (T020); `docker/entrypoint.sh` e
     `docker-compose.yml` (T026, juntos, como a tarefa pede).
+  - quarta sessão: `.env.example` (T048, commit próprio `b9efd17`). Nenhum outro arquivo
+    compartilhado; nenhuma dependência nova.
   - Exceções à separação: T005 (teste de rotas públicas junto de `config/urls.py`, autorizado) e
     T015 (`test_configuracao.py` e `test_seguranca_producao.py` junto das settings, autorizado
     pelo tasks.md).
@@ -152,7 +184,10 @@
   mudança. Ponto de partida da T001: 0 avisos e 4 erros do gerador (1 único: `HealthView`
   "unable to guess serializer"), schema válido com as 7 rotas: compatível com o DRF 3.18.3.
   Nenhuma dependência nova nesta sessão.
-- **Decisões tomadas que ainda não viraram ADR (para "Desvios" da T042):**
+- **Decisões tomadas que ainda não viraram ADR:** nenhuma nova na quarta sessão. As dez abaixo
+  foram registradas na seção "Desvios do `tasks.md` na spec 005" de `docs/DECISOES_E_ERROS.md`
+  (T042), junto da opção (b) e do deploy automático do Render na criação do serviço. Lista
+  original, mantida para referência:
   1. **T005**: o teste de guarda da 002 que lista as rotas públicas
      (`apps/core/tests/test_autenticacao.py`) ganhou `schema` e `docs` em `ROTAS_PUBLICAS` e foi
      renomeado de `test_apenas_tres_rotas_sao_publicas` para
@@ -210,7 +245,7 @@
     mensagem; `OperationalError` (conexão, senha) sai com o próprio erro e código 1, sem a senha.
     Teste novo: `test_falha_de_conexao_nao_e_acusada_como_collation_ausente`. Desvio do texto da
     T025 ("`DatabaseError`").
-  - Próximo erro: **E-024**.
+  - E-021 a E-023 registrados em `docs/DECISOES_E_ERROS.md` na T042. Próximo erro: **E-024**.
 - **Problemas abertos e armadilhas:**
   - O DRF acrescenta `head` ao mapa de ações do viewset na primeira requisição à rota; o teste de
     cobertura de rotas (`test_schema.py`) filtra pelos métodos HTTP. Sem isso, o resultado
@@ -228,10 +263,9 @@
     `DATABASE_URL` do `.env.example` com `localhost`, o contêiner tenta o banco em `localhost`
     dele mesmo e não sobe, porque a URL prevalece sobre o `POSTGRES_HOST: db` do compose. Fora do
     contêiner funciona. Vale citar no README na fase 7, se a pessoa responsável quiser.
-  - README: a frase "ao fim da spec 004, são 425 testes e a cobertura total está em 99%"
-    (seção "Testes, cobertura e lint") não foi atualizada; atualizar na fase 7 com o número final.
-    Os valores "a medir (T037)" e o domínio "a definir" do README e do `docs/ROLLBACK.md` são
-    preenchidos na T037.
+  - README: número de testes atualizado na T047. Os valores "a medir no primeiro deploy pela
+    main" do README, do `docs/ROLLBACK.md` e dos ADRs 0026 a 0029 e o endereço `<serviço>` são
+    preenchidos na T037 (o endereço, só com confirmação da pessoa responsável).
   - Ferramentas no Windows (Git Bash): `python -c` com várias linhas não chega inteiro ao Python
     (use um arquivo `.py`); um caminho `C:/...` no `PATH` quebra no `:` da unidade (use
     `/c/...`); o `jq` não existe localmente (o `ubuntu-latest` da CI tem).
