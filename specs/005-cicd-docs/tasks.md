@@ -400,7 +400,7 @@ completa. Os valores que só existem depois do deploy ficam marcados como `a med
 **Independent Test**: uma pessoa sem contexto segue só o README e sobe a API localmente e roda os
 testes (SC-005, parte local); o `docs/ROLLBACK.md` responde os quatro cenários da US4.
 
-- [ ] T029 [P] [US4] Criar `docs/ROLLBACK.md` (R12, FR-030), em pt-BR, passos numerados, para quem não acompanhou o projeto:
+- [X] T029 [P] [US4] Criar `docs/ROLLBACK.md` (R12, FR-030), em pt-BR, passos numerados, para quem não acompanhou o projeto:
   - **Antes de tudo**: como identificar a última versão boa (`version` do health, página Deploys do Render, `git log` da `main`).
   - **Caminho 1, só código** (caso comum): rollback pelo painel do Render (só os 2 deploys anteriores no plano gratuito; reaproveita o build); mais antigo que isso: gancho com `ref=<sha bom>` (reconstrói, mais lento), sem colar a URL do gancho em lugar nenhum; conferir pelo `version` do health.
   - **Caminho 2, com migration já aplicada**: pela regra de compatibilidade do FR-006 (coluna nova com padrão ou opcional; remoção só no deploy seguinte), voltar só o código e corrigir para a frente; reverter a migration (`migrate <app> <anterior>` do computador da pessoa responsável, como na primeira conta) só se ela destruir ou corromper dados, e depois da restauração; como escolher.
