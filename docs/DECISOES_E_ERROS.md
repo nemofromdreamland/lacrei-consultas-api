@@ -220,6 +220,24 @@ exata do Python.
   validação do quickstart no Windows usa arquivo.
 - **Origem:** ambiente (Git Bash no Windows), encontrado pelo Claude Code
 
+### E-014 — Atualização podia reativar um cadastro excluído
+- **Data / spec:** 2026-12-10 · 003
+- **Sintoma:** na revisão do PR #4 (`/code-review high`): se um DELETE acontecesse entre a
+  leitura do cadastro pela view (`get_object`) e o `save()` de um PUT/PATCH, o cadastro voltava
+  a ficar ativo e a aparecer na lista, contra o FR-012. Dois PATCHes simultâneos em campos
+  diferentes também desfaziam um ao outro. Os 308 testes passavam, porque nenhum simulava a
+  gravação de outro pedido nesse intervalo.
+- **Causa raiz:** `atualizar_profissional` chamava `profissional.save()` sem `update_fields` e
+  sem trava; o `UPDATE` gravava todas as colunas com os valores lidos antes, inclusive
+  `ativo=True`.
+- **Correção:** o serviço relê a linha com `select_for_update()` filtrando `ativo=True` (senão,
+  404) e grava só os campos enviados mais `atualizado_em` (commit
+  `fix(profissionais): atualização não reativa cadastro excluído`).
+- **Como evitar:** dois testes em `apps/profissionais/tests/test_services.py` simulam a exclusão
+  e a gravação de outro pedido entre a leitura e a atualização; os dois falham no código
+  antigo. Na spec 004, atualização de consulta segue o mesmo padrão (trava + `update_fields`).
+- **Origem:** Claude Code (código da 003), encontrado pelo Claude Code na revisão do PR
+
 ### Desvios do `tasks.md` na spec 002
 1. **Contrato `texto.md`:** citava "Este campo não pode ser em branco." como a mensagem do DRF
    para campo vazio, mas a tradução pt-BR do DRF 3.18 é "Este campo pode não estar em branco."
