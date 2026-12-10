@@ -164,6 +164,19 @@ def remarcar_consulta(
     return consulta
 
 
+def cancelar_consulta(consulta_id: uuid.UUID, agora: datetime | None = None) -> None:
+    """Cancelamento lógico (FR-009, FR-010): a consulta fica `cancelada` e continua visível.
+
+    Trava só a linha da consulta. Já iniciada ou já cancelada → 409; inexistente → 404.
+    """
+    agora = agora or timezone.now()
+    with transaction.atomic():
+        consulta = _travar_consulta(consulta_id)
+        _verificar_alteravel(consulta, agora)
+        consulta.situacao = SituacaoConsulta.CANCELADA
+        consulta.save(update_fields=["situacao", "atualizado_em"])
+
+
 def tem_consulta_que_impede_exclusao(
     profissional_id: uuid.UUID, agora: datetime | None = None
 ) -> bool:

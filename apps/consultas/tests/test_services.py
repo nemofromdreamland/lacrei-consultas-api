@@ -16,6 +16,7 @@ from apps.consultas.services import (
     MENSAGEM_INICIO_NO_PASSADO,
     MENSAGEM_PROFISSIONAL_INVALIDO,
     agendar_consulta,
+    cancelar_consulta,
     remarcar_consulta,
     tem_consulta_que_impede_exclusao,
     validar_inicio,
@@ -225,3 +226,34 @@ class RemarcarConsultaTests(TestCase):
     def test_remarcar_inexistente_levanta_not_found(self):
         with self.assertRaises(NotFound):
             remarcar_consulta(uuid.uuid4(), {"nome_social_pessoa_atendida": "X"}, AGORA)
+
+
+class CancelarConsultaTests(TestCase):
+    def setUp(self):
+        self.profissional = criar_no_banco()
+
+    def test_cancelar_marca_cancelada(self):
+        consulta = consulta_no_banco(profissional=self.profissional, inicio=DEZ_HORAS)
+        cancelar_consulta(consulta.pk, AGORA)
+        consulta.refresh_from_db()
+        self.assertEqual(consulta.situacao, "cancelada")
+        self.assertEqual(consulta.inicio, DEZ_HORAS)
+
+    def test_cancelar_iniciada_ou_cancelada_levanta_conflict_error(self):
+        casos = {
+            "iniciada": (AGORA - timedelta(minutes=10), "agendada", MENSAGEM_CONSULTA_INICIADA),
+            "cancelada": (DEZ_HORAS, "cancelada", MENSAGEM_CONSULTA_CANCELADA),
+        }
+        for nome, (inicio, situacao, mensagem) in casos.items():
+            consulta = consulta_no_banco(
+                profissional=self.profissional, inicio=inicio, situacao=situacao
+            )
+            with self.subTest(caso=nome), self.assertRaises(ConflictError) as contexto:
+                cancelar_consulta(consulta.pk, AGORA)
+            self.assertEqual(contexto.exception.details, {"non_field_errors": [mensagem]})
+            consulta.refresh_from_db()
+            self.assertEqual(consulta.situacao, situacao)
+
+    def test_cancelar_inexistente_levanta_not_found(self):
+        with self.assertRaises(NotFound):
+            cancelar_consulta(uuid.uuid4(), AGORA)
