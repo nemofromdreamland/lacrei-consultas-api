@@ -60,7 +60,7 @@ Na atualização, a janela de `inicio` só é conferida quando `inicio` é envia
 | `profissional` | fora do formato, inexistente ou inativo | `Pessoa profissional não encontrada ou inativa.` |
 | `inicio` | antes de `agora + 1 min` | `O início da consulta precisa estar no futuro.` |
 | `inicio` | depois de `agora + 365 dias` | `O início da consulta pode ser no máximo 365 dias à frente.` |
-| `duracao_minutos` | fora de 15–240 | mensagens padrão do DRF (`Certifique-se de que este valor seja maior ou igual a 15.` / `menor ou igual a 240.`) |
+| `duracao_minutos` | fora de 15–240 | mensagens padrão do DRF 3.18, com a grafia da tradução pt-BR dele (`Certifque-se de que este valor seja maior ou igual a 15.` / `menor ou igual a 240.`) |
 
 Formato de data inválido e data impossível usam a mensagem do DRF (`Formato inválido para data e
 hora. Use um dos formatos a seguir: ...`).

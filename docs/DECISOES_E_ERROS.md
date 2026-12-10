@@ -324,6 +324,10 @@ exata do Python.
    `test_remarcar_para_o_passado_levanta_validation_error`), T015
    (`test_cancelar_inexistente_levanta_not_found`) e T016
    (`test_cancelar_a_consulta_destrava_a_exclusao`, o teste independente da US6).
+6. **T024:** o contrato `consultas.md` citava "Certifique-se de que este valor seja maior ou igual
+   a 15." para duração fora da faixa, mas a tradução pt-BR do DRF 3.18.3 escreve "Certifque-se"
+   (visto na resposta da API no quickstart). Os testes conferem o campo em `details`, não o texto;
+   a citação foi corrigida no contrato.
 
 ## Melhorias propostas
 
