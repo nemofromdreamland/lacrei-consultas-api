@@ -40,6 +40,25 @@ jobs:
         run: poetry run ruff check .
       - name: Ruff (formatação)
         run: poetry run ruff format --check .
+      # O W009 do check --deploy recusa chaves curtas: 50+ caracteres aleatórios, mascarados.
+      - name: Gerar DJANGO_SECRET_KEY descartável
+        run: |
+          chave="$(python -c 'import secrets; print(secrets.token_urlsafe(50))')"
+          echo "::add-mask::${chave}"
+          echo "DJANGO_SECRET_KEY=${chave}" >> "$GITHUB_ENV"
+      # --fail-level WARNING é obrigatório: sem ele o comando sai com 0 mesmo com alertas e o
+      # passo nunca reprovaria (ADR 0015).
+      - name: Checagem de segurança de produção
+        run: poetry run python manage.py check --deploy --fail-level WARNING
+        env:
+          DJANGO_SETTINGS_MODULE: config.settings.production
+          APP_ENV: production
+          DJANGO_ALLOWED_HOSTS: api.exemplo.org
+          # Valores fictícios: a checagem não conecta ao banco, só exige as variáveis.
+          POSTGRES_DB: checagem
+          POSTGRES_USER: checagem
+          POSTGRES_PASSWORD: checagem
+          POSTGRES_HOST: checagem
 
   test:
     runs-on: ubuntu-latest
