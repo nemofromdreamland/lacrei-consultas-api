@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain
+- [x] No [NEEDS CLARIFICATION] markers remain
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
@@ -31,9 +31,8 @@
 
 ## Notes
 
-- Restam 3 marcadores [NEEDS CLARIFICATION] (FR-005 campos, FR-008 unicidade, FR-012 exclusão) e
-  a seção "Pontos a fechar no clarify" (paginação, ordem e filtros). O pedido da spec reserva essas
-  decisões para a pessoa responsável, então elas vão para o `/speckit-clarify`, sem valor padrão.
+- Os 3 marcadores [NEEDS CLARIFICATION] e os pontos em aberto (paginação, ordem e filtros) foram
+  fechados no `/speckit-clarify` de 2026-12-09 (5 perguntas, seção Clarifications da spec).
 - Rotas (`/api/v1/profissionais/`), formato UUID do identificador e envelope de erro aparecem na
   spec como na 002: são contrato externo exigido pela constituição e pelo AGENTS.md, não escolha
   de implementação.

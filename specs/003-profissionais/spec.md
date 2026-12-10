@@ -20,6 +20,35 @@ spec 004 (consultas) vai ligar cada consulta a uma pessoa profissional deste cad
 a pessoa profissional é identificada pelo nome social, o nome civil nunca é pedido e só entram os
 dados que o atendimento precisa (constituição P5, LGPD).
 
+## Clarifications
+
+### Session 2026-12-09
+
+- Q: Que campos o cadastro tem, além do nome social obrigatório? → A: Cadastro estruturado:
+  pronomes (opcional), profissão em lista fechada, registro no conselho profissional, endereço
+  dividido (logradouro, número, complemento opcional, bairro, cidade, UF, CEP), e-mail obrigatório
+  e telefone opcional (detalhe em FR-005).
+- Q: Algum dado impede um segundo cadastro igual (409)? → A: Registro profissional e e-mail, cada
+  um único entre os cadastros ativos (a restrição a ativos veio com a resposta sobre exclusão). O
+  registro é comparado sem diferença de maiúsculas, minúsculas e
+  espaços; o e-mail, sem diferença de maiúsculas e minúsculas (detalhe em FR-008).
+- Q: Como a lista é dividida em páginas e em que ordem? → A: Por número de página (`page`), 20
+  por página, com `page_size` escolhido pela pessoa cliente até 100; página inexistente responde
+  404. Ordem padrão por nome social A→Z, com desempate pelo identificador; `ordering` aceita
+  `nome_social`, `criado_em` e `atualizado_em`, crescente ou decrescente (`-`), e campo fora da
+  lista responde 400 (detalhe em FR-009).
+- Q: Que filtros e busca a lista aceita? → A: Filtros exatos por `profissao`, `uf` e `cidade`
+  (cidade sem diferença de maiúsculas e minúsculas) e busca `q` por trecho do nome social (sem
+  diferença de maiúsculas e minúsculas), todos combináveis; profissão ou UF fora da lista
+  responde 400. E-mail, telefone e registro não são filtros (detalhe em FR-010).
+- Q: A exclusão apaga o registro de vez ou só o desativa? → A: Exclusão lógica: o cadastro fica
+  inativo, some de todas as rotas (404) e os dados ficam guardados para o histórico de consultas;
+  registro e e-mail só precisam ser únicos entre cadastros ativos, então a pessoa pode ser
+  recadastrada; não há rota de reativação (detalhe em FR-012).
+- Q: O que acontece com as consultas futuras de quem é excluído? → A: A exclusão é recusada com
+  409 enquanto houver consulta futura ligada; a equipe cancela ou remarca antes. A regra é aplicada
+  pela spec 004, quando as consultas existirem (detalhe em FR-013).
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Cadastrar e consultar uma pessoa profissional (Priority: P1)
@@ -58,7 +87,7 @@ remoção de espaços nas pontas).
 ### User Story 2 - Listar profissionais (Priority: P1)
 
 A pessoa cliente lista os cadastros de profissionais para escolher quem vai atender uma consulta,
-podendo restringir a lista pelos critérios definidos no clarify.
+podendo restringir a lista por profissão, UF, cidade e trecho do nome social (FR-010).
 
 **Why this priority**: a escolha da pessoa profissional numa consulta (spec 004) depende de achar
 o cadastro sem saber o identificador.
@@ -68,14 +97,19 @@ definida; aplicar cada filtro e conferir que só os cadastros correspondentes ap
 
 **Acceptance Scenarios**:
 
-1. **Given** cadastros existentes, **When** a pessoa lista os profissionais, **Then** recebe 200
-   com os cadastros, na ordem e com a divisão em páginas definidas em FR-009.
-2. **Given** nenhum cadastro, **When** a pessoa lista, **Then** recebe 200 com uma lista vazia.
-3. **Given** cadastros de profissões diferentes, **When** a pessoa aplica um filtro previsto em
-   FR-010, **Then** só os cadastros correspondentes aparecem.
-4. **Given** um valor de filtro ou de página inválido, **When** a pessoa lista, **Then** recebe
-   resposta prevista em FR-011, nunca 500.
-5. **Given** nenhuma credencial, **When** a pessoa lista, **Then** recebe 401 no envelope de erro.
+1. **Given** 25 cadastros, **When** a pessoa lista os profissionais, **Then** recebe 200 com o
+   total 25, os 20 primeiros em ordem alfabética de nome social e o endereço da página 2 (FR-009,
+   FR-009a).
+2. **Given** nenhum cadastro, **When** a pessoa lista, **Then** recebe 200 com total 0 e lista
+   vazia.
+3. **Given** cadastros existentes, **When** a pessoa pede `ordering=-criado_em`, **Then** recebe
+   os mais recentes primeiro.
+4. **Given** cadastros de psicologia em SP e de nutrição em RJ, **When** a pessoa lista com
+   `profissao=psicologia&uf=sp`, **Then** só os de psicologia em SP aparecem; com `q=ANA`, só os
+   que têm "ana" no nome social.
+5. **Given** `profissao=astrologia`, `uf=XX` ou `ordering=cpf`, **When** a pessoa lista, **Then**
+   recebe 400 no envelope; com `page=999`, recebe 404; nunca 500.
+6. **Given** nenhuma credencial, **When** a pessoa lista, **Then** recebe 401 no envelope de erro.
 
 ---
 
@@ -98,7 +132,8 @@ e que só aquele campo mudou; repetir com atualização completa.
    recebe 200, só esses campos mudam e os outros ficam como estavam.
 3. **Given** uma atualização com dado inválido, **When** a pessoa a envia, **Then** recebe 400 no
    envelope e o cadastro fica como estava.
-4. **Given** um identificador inexistente, **When** a pessoa tenta atualizar, **Then** recebe 404.
+4. **Given** um identificador inexistente ou de cadastro excluído, **When** a pessoa tenta
+   atualizar, **Then** recebe 404.
 5. **Given** nenhuma credencial, **When** a pessoa tenta atualizar, **Then** recebe 401.
 6. **Given** uma atualização que tentaria trocar o identificador ou as datas de controle, **When**
    a pessoa a envia, **Then** esses campos não mudam.
@@ -108,45 +143,53 @@ e que só aquele campo mudou; repetir com atualização completa.
 ### User Story 4 - Excluir um cadastro (Priority: P2)
 
 A pessoa cliente retira do cadastro uma pessoa profissional que deixou de atender pela Lacrei
-Saúde, conforme a forma de exclusão definida em FR-012.
+Saúde. A exclusão é lógica: o cadastro fica inativo e some de todas as rotas, mas os dados ficam
+guardados para o histórico de consultas (FR-012).
 
-**Why this priority**: manter quem não atende mais expõe dados pessoais sem necessidade (LGPD) e
-permite marcar consultas com quem não atende.
+**Why this priority**: quem não atende mais não pode continuar aparecendo para receber consultas.
 
-**Independent Test**: criar um cadastro, excluí-lo, conferir o 204 e que ele não aparece mais na
-busca por identificador nem na lista.
+**Independent Test**: criar um cadastro, excluí-lo, conferir o 204, que ele não aparece mais na
+busca, na lista nem na atualização, que continua guardado como inativo, e que um cadastro novo com
+o mesmo registro e e-mail é aceito.
 
 **Acceptance Scenarios**:
 
-1. **Given** um cadastro existente, **When** a pessoa o exclui, **Then** recebe 204 sem corpo, e
-   o cadastro deixa de aparecer na busca (404) e na lista.
-2. **Given** um identificador inexistente ou já excluído, **When** a pessoa tenta excluir,
-   **Then** recebe 404.
-3. **Given** nenhuma credencial, **When** a pessoa tenta excluir, **Then** recebe 401 e nada é
-   excluído.
+1. **Given** um cadastro ativo, **When** a pessoa o exclui, **Then** recebe 204 sem corpo; o
+   cadastro deixa de aparecer na lista e responde 404 na busca e na atualização, e continua
+   guardado como inativo.
+2. **Given** um identificador inexistente ou de cadastro já excluído, **When** a pessoa tenta
+   excluir, **Then** recebe 404.
+3. **Given** um cadastro excluído, **When** a pessoa cria um cadastro novo com o mesmo registro e
+   e-mail, **Then** recebe 201.
+4. **Given** nenhuma credencial, **When** a pessoa tenta excluir, **Then** recebe 401 e nada muda.
 
 ---
 
-### User Story 5 - Recusar cadastro duplicado (Priority: P3)
+### User Story 5 - Recusar cadastro duplicado (Priority: P2)
 
-Se o clarify definir uma regra de unicidade (FR-008), a pessoa cliente que tenta cadastrar ou
-atualizar para dados que já pertencem a outra pessoa profissional recebe um conflito claro, em vez
-de criar um cadastro repetido.
+A pessoa cliente que tenta cadastrar, ou atualizar um cadastro, com registro profissional ou
+e-mail que já pertencem a outra pessoa profissional recebe um conflito claro, em vez de criar um
+cadastro repetido (FR-008).
 
-**Why this priority**: duplicidade espalha consultas da mesma pessoa em dois cadastros; depende da
-regra que o clarify fechar.
+**Why this priority**: duplicidade espalharia as consultas da mesma pessoa em dois cadastros.
 
-**Independent Test**: criar um cadastro, tentar criar outro com o mesmo dado único e conferir o
-409; tentar atualizar um segundo cadastro para o dado do primeiro e conferir o 409.
+**Independent Test**: criar um cadastro, tentar criar outro com o mesmo registro (com outra
+grafia de maiúsculas e espaços) e conferir o 409; repetir com o mesmo e-mail em maiúsculas;
+tentar atualizar um segundo cadastro para o registro do primeiro e conferir o 409.
 
 **Acceptance Scenarios**:
 
-1. **Given** um cadastro existente, **When** a pessoa cria outro com o mesmo dado único, **Then**
-   recebe 409 no envelope de erro, e nada é gravado.
-2. **Given** dois cadastros, **When** a pessoa atualiza o segundo com o dado único do primeiro,
-   **Then** recebe 409, e o segundo fica como estava.
-3. **Given** dois pedidos simultâneos com o mesmo dado único, **When** chegam ao serviço, **Then**
-   um recebe 201 e o outro 409, nunca dois cadastros e nunca 500.
+1. **Given** um cadastro com registro `CRP 06/12345`, **When** a pessoa cria outro com registro
+   `crp06/12345`, **Then** recebe 409 no envelope de erro com o campo de registro em `details`, e
+   nada é gravado.
+2. **Given** um cadastro com e-mail `ana@exemplo.org`, **When** a pessoa cria outro com
+   `ANA@exemplo.org`, **Then** recebe 409 com o campo de e-mail em `details`.
+3. **Given** dois cadastros, **When** a pessoa atualiza o segundo com o registro ou o e-mail do
+   primeiro, **Then** recebe 409, e o segundo fica como estava.
+4. **Given** um cadastro, **When** a pessoa o atualiza mantendo o próprio registro e e-mail,
+   **Then** recebe 200, sem conflito.
+5. **Given** dois pedidos simultâneos com o mesmo registro, **When** chegam ao serviço, **Then** um
+   recebe 201 e o outro 409, nunca dois cadastros e nunca 500.
 
 ---
 
@@ -161,8 +204,10 @@ regra que o clarify fechar.
   nunca gravados.
 - Método não previsto na rota (ex.: `PUT` na lista): 405 no envelope.
 - Rota sem barra final: 404 no envelope, como no resto da API (ADR 0004).
-- Profissional com consultas ligadas: comportamento definido em FR-013, a aplicar quando a spec 004
-  criar as consultas.
+- Profissional com consultas futuras: exclusão recusada com 409 (FR-013), a aplicar quando a spec
+  004 criar as consultas; nesta spec toda exclusão de cadastro ativo responde 204.
+- Dois pedidos simultâneos de exclusão do mesmo cadastro: um recebe 204 e o outro 204 ou 404,
+  nunca 500; o cadastro termina inativo.
 - Excesso de requisições: 429 no envelope, pelo limite de pessoas autenticadas da spec 002.
 
 ## Requirements *(mandatory)*
@@ -183,11 +228,28 @@ regra que o clarify fechar.
 
 - **FR-004**: O cadastro DEVE ter o nome social como campo principal de identificação, obrigatório,
   e NÃO DEVE ter campo de nome civil (constituição P5).
-- **FR-005**: O cadastro DEVE ter os campos de profissão, endereço e contato
-  [NEEDS CLARIFICATION: quais campos exatos, quais são obrigatórios, tamanhos máximos e formato: a
-  profissão é texto livre ou lista fechada? o endereço é um texto único ou dividido (logradouro,
-  cidade, UF, CEP)? o contato é telefone, e-mail ou os dois? entra registro profissional
-  (ex.: CRM, CRP) ou pronomes?].
+- **FR-005**: O cadastro DEVE ter exatamente estes campos de dados, além do identificador e das
+  datas de controle:
+
+  | Campo | Obrigatório | Regra |
+  | --- | --- | --- |
+  | nome social | sim | texto, até 120 caracteres |
+  | pronomes | não | texto, até 30 caracteres (ex.: `ela/dela`) |
+  | profissão | sim | um valor da lista fechada: medicina, psicologia, enfermagem, nutrição, fisioterapia, odontologia, fonoaudiologia, terapia ocupacional, serviço social, outra |
+  | registro profissional | sim | texto, até 30 caracteres (ex.: `CRP 06/12345`) |
+  | logradouro | sim | texto, até 200 caracteres |
+  | número | sim | texto, até 20 caracteres (aceita `s/n`) |
+  | complemento | não | texto, até 100 caracteres |
+  | bairro | sim | texto, até 100 caracteres |
+  | cidade | sim | texto, até 100 caracteres |
+  | UF | sim | sigla de uma das 27 unidades da federação |
+  | CEP | sim | 8 dígitos |
+  | e-mail | sim | formato de e-mail, até 254 caracteres |
+  | telefone | não | 10 ou 11 dígitos (DDD + número) |
+
+  Profissão fora da lista, UF inexistente, CEP ou telefone fora do formato e e-mail inválido
+  DEVEM resultar em 400 no envelope, com o campo em `details`. Campos opcionais podem ser omitidos
+  ou enviados vazios.
 - **FR-006**: Todo campo de texto do cadastro DEVE passar pela regra de texto da spec 002 (remove
   espaços nas pontas; recusa HTML, caracteres de controle e excesso de tamanho com 400) e ter
   tamanho máximo definido.
@@ -196,29 +258,55 @@ regra que o clarify fechar.
 
 **Regras de negócio**
 
-- **FR-008**: O serviço DEVE aplicar a regra de unicidade
-  [NEEDS CLARIFICATION: existe dado que não pode se repetir entre profissionais (ex.: e-mail,
-  registro profissional, nenhum)? se existir, a comparação ignora maiúsculas e minúsculas?]; se
-  houver regra, a violação DEVE responder 409 no envelope de erro, inclusive com pedidos
-  simultâneos.
+- **FR-008**: O registro profissional e o e-mail DEVEM ser únicos entre os cadastros ativos
+  (cadastros excluídos não contam, ver FR-012). O registro é comparado sem diferença de
+  maiúsculas, minúsculas e espaços (`crp 06/12345`, `CRP 06/12345` e `CRP06/12345` são o mesmo
+  registro); o e-mail, sem diferença de maiúsculas e minúsculas. Os
+  valores são guardados e devolvidos como foram enviados (depois da remoção de espaços nas
+  pontas). Criar ou atualizar um cadastro com registro ou e-mail de outro cadastro ativo DEVE responder
+  409 no envelope de erro, indicando o campo em conflito em `details`, sem gravar nada, inclusive
+  com pedidos simultâneos. Atualizar um cadastro mantendo o próprio registro ou e-mail NÃO é
+  conflito.
 
 **Lista**
 
-- **FR-009**: A lista DEVE seguir a ordem e a divisão em páginas definidas no clarify (ver
-  "Pontos a fechar no clarify", itens 3 e 4).
-- **FR-010**: A lista DEVE aceitar os filtros definidos no clarify (item 5).
-- **FR-011**: Parâmetro de lista inválido (página inexistente, valor de filtro fora do formato)
-  DEVE ter resposta definida no plano a partir das escolhas do clarify, sempre no envelope de erro
-  ou com lista vazia, nunca 500.
+- **FR-009**: A lista DEVE ser dividida em páginas por número (`page`, a partir de 1), com 20
+  cadastros por página. A pessoa cliente PODE pedir outro tamanho com `page_size`, de 1 a 100;
+  valor acima de 100 é tratado como 100 e valor que não é número inteiro positivo é ignorado (vale
+  o padrão de 20). A resposta DEVE trazer o total de cadastros que atendem aos filtros, os
+  endereços da página seguinte e da anterior (ou nulo) e a lista da página. Página inexistente ou
+  fora do formato DEVE responder 404 no envelope (`not_found`).
+- **FR-009a**: A ordem padrão da lista DEVE ser por nome social em ordem alfabética crescente,
+  com desempate pelo identificador, para que a paginação nunca repita nem pule cadastros. A pessoa
+  cliente PODE escolher a ordem com `ordering`, aceitando só `nome_social`, `criado_em` e
+  `atualizado_em`, cada um crescente ou decrescente (prefixo `-`); campo fora dessa lista DEVE
+  responder 400 no envelope (`validation_error`), com o parâmetro em `details`.
+- **FR-010**: A lista DEVE aceitar, combináveis entre si (todos precisam ser atendidos):
+  - `profissao`: valor exato da lista fechada de FR-005;
+  - `uf`: sigla exata de UF (sem diferença de maiúsculas e minúsculas: `sp` vale `SP`);
+  - `cidade`: nome exato da cidade, sem diferença de maiúsculas e minúsculas (acentos contam:
+    `São Paulo` não casa com `Sao Paulo`);
+  - `q`: trecho do nome social, sem diferença de maiúsculas e minúsculas (acentos contam).
+  Parâmetro vazio é ignorado. E-mail, telefone, registro e endereço detalhado NÃO DEVEM ser
+  filtros, para não levar dado de contato à URL.
+- **FR-011**: `profissao` fora da lista fechada ou `uf` inexistente DEVEM responder 400 no
+  envelope (`validation_error`), com o parâmetro em `details`. Busca e cidade sem resultado
+  devolvem 200 com lista vazia. Nenhum parâmetro de lista PODE resultar em 500. `cidade` e `q`
+  passam pela regra de texto da spec 002 e têm tamanho máximo (100 e 120 caracteres).
 
 **Exclusão**
 
-- **FR-012**: A exclusão DEVE responder 204 e o cadastro excluído DEVE deixar de aparecer na busca
-  e na lista [NEEDS CLARIFICATION: a exclusão apaga o registro de vez (física) ou só o marca como
-  inativo e o esconde (lógica)? e o que acontece com as consultas futuras de quem é excluído: a
-  exclusão é recusada com 409, as consultas são canceladas ou ficam como estão?].
-- **FR-013**: A regra sobre consultas ligadas, definida em FR-012, DEVE ficar registrada nesta
-  spec e num ADR, para a spec 004 aplicar; nesta spec não existem consultas.
+- **FR-012**: A exclusão DEVE ser lógica: responde 204 sem corpo e marca o cadastro como inativo,
+  sem apagar os dados. Um cadastro inativo DEVE ser tratado como inexistente em todas as rotas de
+  profissionais: não aparece na lista e responde 404 na busca, na atualização e numa nova
+  exclusão. Os dados do cadastro inativo ficam guardados para que consultas passadas (spec 004)
+  continuem indicando quem atendeu. Não há rota de reativação nesta spec: quem volta a atender
+  ganha um cadastro novo, o que FR-008 permite.
+- **FR-013**: Quando a spec 004 criar as consultas, a exclusão DEVE ser recusada com 409 no
+  envelope enquanto houver consulta futura ligada ao cadastro (a equipe cancela ou remarca antes),
+  e um cadastro inativo NÃO DEVE poder receber consulta nova. Nesta spec não existem consultas: a
+  regra fica registrada aqui e num ADR, e a camada de serviços da exclusão DEVE ter um ponto único
+  onde a 004 acrescenta a verificação.
 
 **Erros, registros e organização**
 
@@ -230,25 +318,15 @@ regra que o clarify fechar.
 - **FR-016**: As regras de negócio (unicidade, exclusão) DEVEM ficar numa camada de serviços
   separada das rotas, testável sem requisição HTTP.
 
-### Pontos a fechar no clarify
-
-O pedido desta spec reserva estas decisões para a pessoa responsável. Nenhuma tem valor padrão
-nesta versão da spec:
-
-1. Campos exatos do cadastro, obrigatoriedade, tamanhos e formato (FR-005).
-2. Regra de unicidade e resposta 409 (FR-008).
-3. Divisão da lista em páginas: com ou sem paginação, tamanho da página e se a pessoa cliente pode
-   escolher o tamanho (FR-009).
-4. Ordem padrão da lista e se a pessoa cliente pode escolher outra (FR-009).
-5. Filtros e busca da lista (FR-010).
-6. Exclusão física ou lógica, e o que acontece com consultas futuras de quem é excluído (FR-012).
-
 ### Key Entities
 
 - **Profissional**: pessoa profissional de saúde que atende pela Lacrei Saúde. Identificador
-  UUID gerado pelo serviço; nome social (identificação principal, obrigatório); profissão;
-  endereço; contato; datas de criação e de última alteração. Não tem nome civil. Na spec 004, cada
-  consulta vai apontar para um Profissional.
+  UUID gerado pelo serviço; nome social (identificação principal, obrigatório); pronomes;
+  profissão (lista fechada); registro profissional; endereço (logradouro, número, complemento,
+  bairro, cidade, UF, CEP); e-mail; telefone; situação ativo/inativo, que só a exclusão muda e
+  que não é exibida nem enviada pela pessoa cliente (FR-012); datas de criação e de última
+  alteração (FR-005). Não tem nome civil. Na spec 004, cada consulta vai apontar para um
+  Profissional.
 
 ## Success Criteria *(mandatory)*
 
@@ -264,8 +342,8 @@ nesta versão da spec:
   teste que envia esses campos e confere a resposta e o banco.
 - **SC-005**: 0 ocorrências de nome social, endereço ou contato de teste nos registros gerados
   pelos testes de profissionais, verificado por busca automática nos registros capturados.
-- **SC-006**: Se houver regra de unicidade, 2 pedidos simultâneos com o mesmo dado único resultam
-  em exatamente 1 cadastro, verificado por teste.
+- **SC-006**: 2 pedidos simultâneos com o mesmo registro profissional (ou o mesmo e-mail)
+  resultam em exatamente 1 cadastro e 1 resposta 409, verificado por teste.
 - **SC-007**: Cobertura de testes total continua igual ou acima de 70% (meta: 85%).
 
 ## Assumptions
