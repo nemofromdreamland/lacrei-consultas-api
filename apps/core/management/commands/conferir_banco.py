@@ -5,8 +5,7 @@ Render (spec 005: FR-005, M-010, research.md R3 e R4). Só pelo ORM, sem SQL pr�
 """
 
 from django.core.management.base import BaseCommand, CommandError
-from django.db import Error as DatabaseError
-from django.db import transaction
+from django.db import ProgrammingError, transaction
 from django.db.models import F
 from django.db.models.functions import Collate
 
@@ -29,8 +28,10 @@ class Command(BaseCommand):
                         Collate(F("nome_social"), COLLATION_DOS_NOMES)
                     ).values_list("pk", flat=True)[:1]
                 )
-        except DatabaseError:
-            # A mensagem do banco não é repetida: basta saber que a collation falta.
+        except ProgrammingError:
+            # Collation inexistente chega como ProgrammingError. Falha de conexão ou de senha
+            # (OperationalError) não é capturada: sai com o próprio erro, para não ser lida como
+            # collation ausente (E-023). A mensagem do banco não é repetida.
             raise CommandError(
                 f"A collation {COLLATION_DOS_NOMES} não existe no banco. A lista de "
                 "profissionais ordenada por nome falharia. Veja research.md R4 da spec 005."

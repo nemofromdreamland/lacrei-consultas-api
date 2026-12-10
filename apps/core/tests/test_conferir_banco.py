@@ -5,6 +5,7 @@ from unittest import mock
 
 from django.core.management import call_command
 from django.core.management.base import CommandError
+from django.db import OperationalError
 from rest_framework.test import APITestCase
 
 from apps.profissionais.models import Profissional
@@ -46,3 +47,14 @@ class ConferirBancoTests(APITestCase):
         )
         # A transação do teste continua utilizável: a falha ficou no ponto de salvamento.
         self.assertEqual(Profissional.objects.count(), 1)
+
+    def test_falha_de_conexao_nao_e_acusada_como_collation_ausente(self):
+        # Senha errada ou banco fora do ar: o erro original sobe, sem a mensagem da collation.
+        with (
+            mock.patch(
+                "apps.core.management.commands.conferir_banco.Profissional.objects.order_by",
+                side_effect=OperationalError("falha de conexão simulada"),
+            ),
+            self.assertRaises(OperationalError),
+        ):
+            conferir()
