@@ -163,6 +163,8 @@ SPECTACULAR_SETTINGS = {
     "SERVE_PERMISSIONS": ["rest_framework.permissions.AllowAny"],
     "SERVE_AUTHENTICATION": [],
     "COMPONENT_SPLIT_REQUEST": True,
+    # `status` e `database` do health têm os mesmos valores; um nome só para o enum.
+    "ENUM_NAME_OVERRIDES": {"EstadoDaSaudeEnum": ["ok", "unavailable"]},
     # Swagger UI do CDN com versão fixa (R11); o sidecar exigiria servir estáticos (M-022).
     "SWAGGER_UI_DIST": "https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.33.1",
     "SWAGGER_UI_FAVICON_HREF": (
