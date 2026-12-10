@@ -369,7 +369,7 @@ primeiro merge com o job `deploy` verde (fase 6).
   - Verificação: `docker compose up --build` → o log do `web` mostra o `migrate`; quickstart A5 (imagem sozinha → sem `migrate`).
   - Cobre: FR-006 (a imagem não migra), M-005; US3-AS5.
   - Commit: `build(docker): migrations na subida só com RUN_MIGRATIONS_ON_START`
-- [ ] T027 [US3] Testes em `apps/core/tests/test_entrypoint.py` (`APITestCase`, só lendo arquivos, sem Docker):
+- [X] T027 [US3] Testes em `apps/core/tests/test_entrypoint.py` (`APITestCase`, só lendo arquivos, sem Docker):
   - `test_entrypoint_so_migra_com_run_migrations_on_start` (a linha do `migrate` está dentro do `if` que compara `RUN_MIGRATIONS_ON_START` com `true`, e não há `migrate` fora dele);
   - `test_entrypoint_sempre_espera_o_banco_e_entrega_para_o_cmd` (`wait_for_db` fora do `if`; última linha `exec "$@"`);
   - `test_entrypoint_tem_fim_de_linha_lf` (nenhum `\r`, E-016);
