@@ -108,7 +108,10 @@ Todos os motivos de 409 estão em [erros.md](erros.md).
 - `inicio_de` depois de `inicio_ate`: 400, `details.inicio_ate` (`A data final precisa ser igual
   ou posterior à data inicial.`).
 - `profissional` que não existe: 200 com lista vazia (não revela quais cadastros existem).
-- Parâmetro vazio (`?situacao=`) é ignorado. Parâmetros desconhecidos são ignorados.
+- Parâmetro vazio ou só com espaços (`?situacao=`, `?situacao=%20`) é ignorado. Parâmetros
+  desconhecidos são ignorados. Filtro ou `ordering` repetido (`?situacao=agendada&situacao=cancelada`)
+  responde 400 com `{"situacao": ["Informe este parâmetro uma única vez."]}` em `details`
+  (ADR 0025).
 - O nome da pessoa atendida não é filtro (dado de saúde fora da URL).
 - Os parâmetros de lista só valem em `GET /consultas/`; nas rotas `/consultas/<id>/` são
   ignorados.

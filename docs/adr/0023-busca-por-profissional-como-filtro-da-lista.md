@@ -22,7 +22,8 @@ vazio com 400, mas a spec manda ignorar parâmetro vazio (`?situacao=`).
 `FiltrosConsultasSerializer`: `profissional` (UUID), `inicio_de` e `inicio_ate` (datas
 `AAAA-MM-DD`), `situacao` (`agendada` ou `cancelada`) e `ordering` (`inicio`, `criado_em`,
 `atualizado_em`, com `-`); `inicio_de` depois de `inicio_ate` → 400. Parâmetros vazios são
-descartados antes da validação. `profissional` filtra por `profissional_id` sem olhar `ativo`
+descartados antes da validação (refinado pelo ADR 0025: também os só com espaços; repetido →
+400). `profissional` filtra por `profissional_id` sem olhar `ativo`
 (histórico visível; inexistente → lista vazia). O período vai de 00:00 de `inicio_de` até antes de
 00:00 do dia seguinte a `inicio_ate`, no horário de Brasília. Ordem padrão `inicio`, sempre
 terminando em `id`; paginação `PaginacaoPadrao` (20, até 100); `select_related` da pessoa

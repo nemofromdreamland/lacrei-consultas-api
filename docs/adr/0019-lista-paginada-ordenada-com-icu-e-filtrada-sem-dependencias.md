@@ -27,7 +27,8 @@ com `FiltrosProfissionaisSerializer`: `profissao` (`ChoiceField`), `uf` (mesmo c
 `nome_social` ordena com `Collate("nome_social", "pt-BR-x-icu")` (`Álvaro ana Ana Bruno carla
 Zé`), e toda ordem termina em `id`. O filtro só vale na ação `list`. **Leitura da P3 para a query
 string:** filtros e ordem passam por serializer; `page` e `page_size` são convertidos para inteiro
-pelo paginador do DRF e nunca usados como texto; parâmetros desconhecidos são ignorados.
+pelo paginador do DRF e nunca usados como texto; parâmetros desconhecidos são ignorados
+(refinado na 004 pelo ADR 0025: filtro repetido → 400, só com espaços → ignorado).
 
 ## Do que abrimos mão
 - **`COUNT(*)` por página:** cada pedido conta todos os cadastros filtrados. Mitigação: na escala

@@ -33,7 +33,7 @@ Antes de dizer que uma tarefa terminou, rode SEMPRE: ruff check, ruff format --c
 Estrutura-alvo: as pastas abaixo são criadas ao longo das specs (ver `docs/ROADMAP.md`); a ausência de uma delas antes da spec correspondente não é erro.
 
 - `config/` — settings (`base`, `development`, `test`, `production`), urls, wsgi/asgi
-- `apps/core/` — health, exceptions (envelope de erro, `ConflictError` para 409), paginação (`paginacao.py`), middleware (request id, access log), autenticação JWT (`autenticacao.py`: views e serializers de token), sanitizers, fields, logging (formatter JSON), constants, schema helpers
+- `apps/core/` — health, exceptions (envelope de erro, `ConflictError` para 409), paginação (`paginacao.py`), parâmetros das listas (`parametros.py`: repetido → 400, vazio ignorado), middleware (request id, access log), autenticação JWT (`autenticacao.py`: views e serializers de token), sanitizers, fields, logging (formatter JSON), constants, schema helpers
 - `apps/profissionais/` — modelo, serializers, regras (`services.py`: unicidade e exclusão lógica, recusada com 409 se houver consulta agendada), viewset, filtros (`filtros.py`), testes
 - `apps/consultas/` — modelo (`Consulta`, situação `agendada`/`cancelada`), regras (`services.py`: janela de horário, sobreposição, remarcação, cancelamento lógico e a consulta que impede a exclusão de profissional, chamada por `apps/profissionais/services.py`), serializer, viewset, filtros e busca por profissional (`filtros.py`), testes
 - `apps/pagamentos/` — gateway Asaas (porta + mock + real), webhook, testes

@@ -321,10 +321,10 @@ e conferir o 409; cancelar a consulta e conferir que a exclusão passa a respond
   - `inicio_de` e `inicio_ate`: datas (sem hora) no horário de Brasília, incluídas, que limitam o
     início da consulta;
   - `situacao`: `agendada` ou `cancelada`.
-  Parâmetro vazio é ignorado. O nome da pessoa atendida NÃO DEVE ser filtro, para não levar dado
+  Parâmetro vazio ou só com espaços é ignorado (ADR 0025). O nome da pessoa atendida NÃO DEVE ser filtro, para não levar dado
   de saúde à URL.
 - **FR-014**: `profissional` fora do formato de identificador, data inválida, `inicio_de` depois de
-  `inicio_ate` ou `situacao` fora da lista DEVEM responder 400 com o parâmetro em `details`. Nenhum
+  `inicio_ate`, `situacao` fora da lista ou parâmetro de lista repetido (ADR 0025) DEVEM responder 400 com o parâmetro em `details`. Nenhum
   parâmetro de lista PODE resultar em 500. Os parâmetros de lista só valem na lista; na busca, na
   atualização e no cancelamento de uma consulta são ignorados.
 

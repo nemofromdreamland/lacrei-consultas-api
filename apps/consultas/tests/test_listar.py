@@ -10,6 +10,7 @@ from rest_framework.test import APITestCase
 from apps.consultas.filtros import MENSAGEM_ORDEM_INVALIDA, MENSAGEM_PERIODO_INVALIDO
 from apps.consultas.models import Consulta
 from apps.consultas.tests.utils import URL_LISTA, amanha_as, consulta_no_banco
+from apps.core.parametros import MENSAGEM_PARAMETRO_REPETIDO
 from apps.core.tests.utils import EnvelopeAssertionsMixin
 from apps.profissionais.models import Profissional
 from apps.profissionais.tests.utils import ClienteAutenticadoMixin, criar_no_banco
@@ -195,6 +196,37 @@ class ListarConsultasTests(ClienteAutenticadoMixin, EnvelopeAssertionsMixin, API
                 response = self.listar(**{parametro: valor})
                 self.assertEqual(response.status_code, 200)
                 self.assertEqual(response.json()["count"], total)
+
+    def test_parametro_so_com_espacos_e_ignorado(self):
+        # M-020: espaços contam como vazio, como em `?situacao=`.
+        criar_varias(2)
+        for parametro in ("profissional", "inicio_de", "inicio_ate", "situacao", "ordering"):
+            with self.subTest(parametro=parametro):
+                response = self.listar(**{parametro: "  "})
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json()["count"], 2)
+
+    def test_parametro_repetido_retorna_400_com_o_parametro_em_details(self):
+        # M-019: antes valia o último valor, em silêncio.
+        casos = {
+            "profissional": [str(uuid.uuid4()), str(uuid.uuid4())],
+            "inicio_de": ["2027-01-01", "2027-01-02"],
+            "inicio_ate": ["2027-01-01", "2027-01-02"],
+            "situacao": ["agendada", "cancelada"],
+            "ordering": ["inicio", "-inicio"],
+        }
+        for parametro, valores in casos.items():
+            with self.subTest(parametro=parametro):
+                erro = self.assertEnvelope(
+                    self.listar(**{parametro: valores}), 400, "validation_error"
+                )
+                self.assertEqual(erro["details"], {parametro: [MENSAGEM_PARAMETRO_REPETIDO]})
+
+    def test_parametro_desconhecido_repetido_e_ignorado(self):
+        criar_varias(2)
+        response = self.listar(outro=["a", "b"])
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["count"], 2)
 
     def test_parametro_vazio_e_ignorado(self):
         criar_varias(2)

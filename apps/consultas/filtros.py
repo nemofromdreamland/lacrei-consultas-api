@@ -17,6 +17,7 @@ from rest_framework.request import Request
 
 from apps.consultas.models import SituacaoConsulta
 from apps.core.fields import SanitizedCharField
+from apps.core.parametros import validar_parametros_da_lista
 
 CAMPOS_DE_ORDEM: dict[str, Combinable] = {
     "inicio": F("inicio"),
@@ -66,17 +67,14 @@ class FiltroConsultas(BaseFilterBackend):
     """Valida a query string e aplica filtros e ordem.
 
     Só vale na lista: o `get_object` do DRF também passa pelos filtros, e na busca, atualização
-    e cancelamento os parâmetros da lista são ignorados. Parâmetro vazio é ignorado antes da
-    validação, porque `UUIDField` e `DateField` recusam texto vazio com 400 (R6).
+    e cancelamento os parâmetros da lista são ignorados. Parâmetro vazio ou só com espaços é
+    ignorado e parâmetro repetido dá 400, antes da validação (R6, ADR 0025).
     """
 
     def filter_queryset(self, request: Request, queryset: QuerySet, view: Any) -> QuerySet:
         if getattr(view, "action", None) != "list":
             return queryset
-        preenchidos = {chave: valor for chave, valor in request.query_params.items() if valor != ""}
-        filtros = FiltrosConsultasSerializer(data=preenchidos)
-        filtros.is_valid(raise_exception=True)
-        dados = filtros.validated_data
+        dados = validar_parametros_da_lista(FiltrosConsultasSerializer, request.query_params)
 
         if "profissional" in dados:
             # Sem olhar `ativo`: o histórico de quem saiu continua disponível; inexistente → vazio.

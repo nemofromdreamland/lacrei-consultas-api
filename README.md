@@ -279,7 +279,9 @@ existe ou de cadastro excluído responde 404.
 A ordem padrão é por nome social em ordem alfabética do português (`Álvaro`, `ana`, `Ana`,
 `Bruno`), usando a collation ICU `pt-BR-x-icu` do PostgreSQL; toda ordem termina pelo `id`, para a
 paginação não repetir nem pular cadastros. A resposta traz `count`, `next`, `previous` e
-`results`. E-mail, telefone e registro não são filtros, para não levar dado de contato à URL.
+`results`. E-mail, telefone e registro não são filtros, para não levar dado de contato à URL. Parâmetro
+vazio ou só com espaços e desconhecido são ignorados; filtro ou `ordering` repetido
+(`?uf=SP&uf=RJ`) responde 400 com o parâmetro em `details` (ADR 0025).
 
 **Exemplos** (shell POSIX, como o Git Bash; o token vem da seção Autenticação). No Windows, o
 `curl` do Git Bash não envia em UTF-8 os acentos de um `-d` (a API responde 400 `parse_error`):
@@ -367,7 +369,8 @@ cancelada **não** é 404: a busca responde 200 com `situacao: "cancelada"`.
 | `ordering` | `inicio`, `criado_em`, `atualizado_em`, com `-` para decrescente | 400 |
 
 A ordem padrão é por início crescente (a mais próxima primeiro), sempre terminando pelo `id`.
-Parâmetro vazio (`?situacao=`) e desconhecido são ignorados. O nome da pessoa atendida não é
+Parâmetro vazio ou só com espaços (`?situacao=`) e desconhecido são ignorados; filtro ou
+`ordering` repetido responde 400 (ADR 0025). O nome da pessoa atendida não é
 filtro, para não levar dado de saúde à URL. Os parâmetros da lista são ignorados nas rotas
 `/consultas/<id>/`.
 
