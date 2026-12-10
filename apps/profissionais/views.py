@@ -10,13 +10,14 @@ from apps.core.paginacao import PaginacaoPadrao
 from apps.profissionais.filtros import FiltroProfissionais
 from apps.profissionais.models import Profissional
 from apps.profissionais.serializers import ProfissionalSerializer
-from apps.profissionais.services import criar_profissional
+from apps.profissionais.services import atualizar_profissional, criar_profissional
 
 
 class ProfissionalViewSet(
     mixins.CreateModelMixin,
     mixins.RetrieveModelMixin,
     mixins.ListModelMixin,
+    mixins.UpdateModelMixin,
     viewsets.GenericViewSet,
 ):
     serializer_class = ProfissionalSerializer
@@ -28,3 +29,6 @@ class ProfissionalViewSet(
 
     def perform_create(self, serializer):
         serializer.instance = criar_profissional(serializer.validated_data)
+
+    def perform_update(self, serializer):
+        serializer.instance = atualizar_profissional(serializer.instance, serializer.validated_data)
