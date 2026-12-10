@@ -484,7 +484,7 @@ branch (`git push`) também é ação externa e exige confirmação.
 - [X] T041 [P] Notas de encerramento nos ADRs antigos (FR-033), uma linha cada no fim do arquivo, apontando o ADR que fechou a pendência: `docs/adr/0003-...` (versão pelo `RENDER_GIT_COMMIT` → ADR 0030), `0006-...` (503 medido com o Neon → ADR 0029; se o host do Neon resolver para mais de um endereço, o pior caso calculado), `0007-...` (migrations fora do entrypoint → ADR 0026), `0013-...` (cache em banco e `THROTTLE_NUM_PROXIES` → ADR 0028), `0015-...` (exceção do health mantida → ADR 0029), `0019-...` (collation conferida no Neon e a cada deploy → ADR 0026). Não reescrever o conteúdo histórico.
   - Cobre: FR-033.
   - Commit: `docs(adr): notas de encerramento das pendências da 005 nos ADRs 0003 a 0019`
-- [ ] T042 Atualizar `docs/DECISOES_E_ERROS.md`:
+- [X] T042 Atualizar `docs/DECISOES_E_ERROS.md`:
   - índice dos ADRs com as linhas 0026 a 0032;
   - M-004, M-005, M-007, M-008, M-009, M-010, M-011 e M-016 com "**Resolvida na 005**" e o ADR de cada uma;
   - melhorias novas M-022 (Swagger UI servida pela própria API, sem script de terceiro), M-023 (limitador com contagem atômica por `F()`), M-024 (pooler do Neon e `CONN_MAX_AGE` com mais instâncias ou workers), M-025 (separar "viva" de "pronta" no health), com o texto do plan;
