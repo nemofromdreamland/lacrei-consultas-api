@@ -319,7 +319,7 @@ quickstart C12 a C15.
   - Verificação: `docker build -t lacrei:versao .` e `docker run --rm --entrypoint python lacrei:versao -c "import os; print(repr(os.environ['APP_VERSION']))"` → `''`; `docker build --build-arg APP_VERSION=abc123 ...` → `'abc123'`. E-016.
   - Cobre: FR-010, FR-017 (a imagem do Render não fixa `dev`).
   - Commit: `build(docker): APP_VERSION vazia por padrão na imagem`
-- [ ] T021 [US1] Testes em `apps/core/tests/test_configuracao.py`, nova classe `VersaoTests` (com `importar_settings`):
+- [X] T021 [US1] Testes em `apps/core/tests/test_configuracao.py`, nova classe `VersaoTests` (com `importar_settings`):
   - `test_versao_usa_app_version_quando_definida` (com `RENDER_GIT_COMMIT` também definida: vale `APP_VERSION`);
   - `test_versao_usa_render_git_commit_sem_app_version` (subTest ausente e vazia, armadilha 11);
   - `test_versao_e_dev_sem_app_version_nem_render_git_commit`;

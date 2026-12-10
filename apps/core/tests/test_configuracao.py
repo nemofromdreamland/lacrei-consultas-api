@@ -264,3 +264,31 @@ class BancoETestesTests(APITestCase):
 
     def test_testes_rodam_com_settings_de_teste(self):
         self.assertEqual(settings.SETTINGS_MODULE, "config.settings.test")
+
+
+class VersaoTests(APITestCase):
+    """Ordem do `version` do health (spec 005, R8): APP_VERSION, RENDER_GIT_COMMIT, dev."""
+
+    def _versao(self, ambiente: dict[str, str]) -> str:
+        return importar_settings(self, "config.settings.base", ambiente).APP_VERSION
+
+    def test_versao_usa_app_version_quando_definida(self):
+        versao = self._versao({"APP_VERSION": "sha-da-ci", "RENDER_GIT_COMMIT": "sha-do-render"})
+        self.assertEqual(versao, "sha-da-ci")
+
+    def test_versao_usa_render_git_commit_sem_app_version(self):
+        casos = {"ausente": {}, "vazia": {"APP_VERSION": ""}}
+        for nome, ambiente in casos.items():
+            with self.subTest(nome):
+                versao = self._versao({**ambiente, "RENDER_GIT_COMMIT": "sha-do-render"})
+                self.assertEqual(versao, "sha-do-render")
+
+    def test_versao_e_dev_sem_app_version_nem_render_git_commit(self):
+        self.assertEqual(self._versao({}), "dev")
+        self.assertEqual(self._versao({"APP_VERSION": "", "RENDER_GIT_COMMIT": ""}), "dev")
+
+    def test_dockerfile_nao_fixa_versao_dev(self):
+        dockerfile = Path(settings.BASE_DIR) / "Dockerfile"
+        linhas = [linha.strip() for linha in dockerfile.read_text(encoding="utf-8").splitlines()]
+        self.assertIn("ARG APP_VERSION=", linhas)
+        self.assertNotIn("ARG APP_VERSION=dev", linhas)
