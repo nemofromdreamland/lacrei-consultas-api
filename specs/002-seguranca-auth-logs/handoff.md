@@ -1,66 +1,51 @@
 # Handoff — spec 002-seguranca-auth-logs
 
-- **Agente e data/hora:** Claude Code (Opus 5.5) · 2026-12-10 01:25 UTC
-- **Branch e último commit:** `002-seguranca-auth-logs` · `b74037a docs(decisoes): dependências,
-  erros e melhorias da spec 002; M-006 resolvida` (mais o commit deste handoff). Nada enviado ao
-  remoto ainda.
-- **Concluído (IDs de tasks.md):** T001 a T034 marcadas `[X]`. Nesta sessão: T026 a T034, um
-  commit por tarefa (`a51269c` a `b74037a`); a T033 foi registrada em `7230b52` e a T034 neste
-  commit.
-- **Resultado do `/speckit-converge` (T034):** convergido, 0 achados (29 FR, 8 SC, 30 cenários
-  de aceitação, 13 edge cases, R1–R12 e P1–P8 conferidos). Nenhuma fase de convergência
-  acrescentada ao `tasks.md`.
-- **Arquivos compartilhados alterados nesta sessão:** `.env.example` (T026, commit próprio
-  `a51269c`, previsto no plan.md). O `.env` local (fora do Git) ganhou só as 8 variáveis novas,
-  acrescentadas ao fim, sem mudar as existentes.
-- **Em andamento (o que ficou pela metade e onde):** nada pela metade; árvore limpa.
-- **Próxima tarefa:** T035 (ROADMAP "em revisão", rebase, push e PR) **só quando a pessoa
-  responsável pedir**.
-- **Resultado da validação pelo quickstart (T033, 2026-12-10, `docker compose up --build`):**
-  1. Testes, lint e cobertura: `ruff check` e `ruff format --check` limpos; 183 testes verdes;
-     cobertura total **99%** (1894 linhas, 13 sem cobertura; SC-008 ≥ 70% ok).
-  2. Conta e token: `createsuperuser --noinput --username equipe` criou a conta; pedido de token
-     200 com `access` e `refresh`; renovação 200 só com `access`; `GET /auth/token/` 405
-     `method_not_allowed`; health com `Authorization: Bearer invalido` 200.
-  3. Credenciais erradas: senha errada e usuário inexistente, os dois 401
-     `authentication_failed` com a mesma mensagem.
-  4. Limite do token: 12 pedidos com senha errada deram 10 × 401 e depois 429 (5 por worker, com
-     `WEB_CONCURRENCY=2`, como documentado no ADR 0013); pedido com a senha correta na mesma
-     janela recebeu 429 `throttled` com `Retry-After: 57`; liberou (200) 49 s depois.
-  5. Texto com HTML: 400 `validation_error`, `details.username` =
-     `["Este campo não pode conter HTML."]` (lista, formato padrão do DRF).
-  6. CORS: preflight de `http://localhost:3000` 200, `content-length: 0`,
-     `access-control-allow-origin` da origem e `authorization` nos cabeçalhos permitidos; origem
-     `https://outra.exemplo` 200 sem `access-control-allow-origin`. Com `CORS_ALLOWED_ORIGINS=*`
-     no `.env`, o `web` saiu com código 1 e `ImproperlyConfigured: CORS_ALLOWED_ORIGINS não
-     aceita '*'. Liste as origens.`; valor desfeito e serviço de volta (health 200).
-  7. Registros: só linhas JSON nos registros de requisição (`api.access` e `api.auth`), chaves
-     dentro da lista fechada; `request_id` do log igual ao `X-Request-ID` das respostas
-     (conferido nos 401, 400, 405 e num health com `?email=...`); `path` sem query string;
-     avisos `api.auth` nos dois 401; **0 ocorrências** de `Bearer`, dos tokens, da senha,
-     `"equipe"`, `errada`, `invalido` e do e-mail da query no log inteiro do `web`.
-  8. Checagem de produção local com `--fail-level WARNING`: `System check identified no issues
-     (0 silenced).`, código 0. O passo da CI só fica verde de verdade no primeiro push (T035).
-- **Estado de testes e lint:** 183 testes verdes na suíte inteira; `ruff check` e
-  `ruff format --check` limpos.
-- **Decisões tomadas que ainda não viraram ADR:** nenhuma. ADRs 0010 a 0015 escritos (T029–T031)
-  e indexados; nota no ADR 0008.
-- **Desvios do tasks.md:** os 5 do handoff anterior estão em `docs/DECISOES_E_ERROS.md`
-  ("Desvios do `tasks.md` na spec 002"), com a citação do `contracts/texto.md` corrigida. Nesta
-  sessão: T028 mudou uma linha do `AGENTS.md` (a lista de `apps/core/` passou a citar
-  `autenticacao.py` e `logging.py`), em vez de "nenhuma mudança"; T032 também restaurou o título
-  "Melhorias propostas" de `docs/DECISOES_E_ERROS.md`, apagado por engano na 001 (E-012).
+- **Agente e data/hora:** Claude Code (Opus 5.5) · 2026-12-10 01:16 UTC
+- **Branch e último commit:** `002-seguranca-auth-logs` · `60c7775 docs(roadmap): spec 002 em
+  revisão` (mais o commit deste handoff). Branch enviada ao remoto; PR aberto:
+  <https://github.com/nemofromdreamland/lacrei-consultas-api/pull/3> (para `main`, **sem merge**).
+- **Concluído (IDs de tasks.md):** T001 a T035, todas marcadas `[X]`. Nesta sessão: T035.
+  - Rotina de assumir conferida: árvore limpa, `79cff15`, só a T035 aberta, 183 testes verdes.
+  - Rebase na `origin/main` (`e987a25`): nada a reaplicar, a branch já a continha. Depois dele:
+    `ruff check` e `ruff format --check` limpos, 183 testes verdes.
+  - `docs/ROADMAP.md`: 002 "em revisão", coluna "Branch / PR" com
+    `` `002-seguranca-auth-logs` · [PR #3](…/pull/3) `` (mesmo formato da 001), no commit
+    `60c7775`, junto com a T035 marcada.
+  - PR #3, título `feat(seguranca): autenticação JWT, CORS, limites, logs em JSON e endurecimento
+    de produção (spec 002)`. A descrição traz: o que mudou (ADRs 0010–0015, E-006 a E-012, M-007 a
+    M-009), a mudança de 403 para 401 em destaque (E-010), os curl do quickstart (passos 2 a 6 e
+    o passo de logs), o comando de checagem de produção com `--fail-level WARNING`, o checklist da
+    Definição de Pronto (todos os itens marcados) e o rodapé do Claude Code.
+- **CI do PR no `60c7775`:** verde nos eventos push (execução `48446750419`) e pull_request
+  (`48446757636`): `lint` 16–17 s, `test` 32–39 s, `build` 21–25 s. O passo "Checagem de
+  segurança de produção" do job `lint` rodou pela primeira vez e deu `System check identified no
+  issues (0 silenced).`. Nenhuma falha, nenhum erro novo em `docs/DECISOES_E_ERROS.md`.
+- **Em andamento (o que ficou pela metade e onde):** nada; árvore limpa.
+- **Próxima tarefa:** nenhuma da 002. Falta só a revisão e o merge do PR #3, que é decisão da
+  pessoa responsável (agente não faz merge). Antes do merge, pela regra do `docs/ROADMAP.md`, o
+  último commit da branch muda o status da 002 para "concluída" (commit
+  `docs(roadmap): spec 002 concluída`, como `5e9ba09` na 001), **só quando a pessoa responsável
+  pedir**. Comentários de revisão no PR viram commits próprios (Conventional Commits) e, se forem
+  erros, entradas em `docs/DECISOES_E_ERROS.md` (como E-004 e E-005 na revisão do PR #2).
+- **Estado de testes e lint:** 183 testes verdes; `ruff check` e `ruff format --check` limpos;
+  cobertura total 99% (medida na T033); CI verde.
+- **Decisões tomadas que ainda não viraram ADR:** nenhuma.
+- **Desvios do tasks.md nesta sessão:** na T035, o rebase foi feito antes de editar o ROADMAP
+  (o rebase exige árvore limpa; resultado igual), e o link do PR entrou num segundo push, porque
+  o PR só existe depois do primeiro. Os desvios anteriores estão em `docs/DECISOES_E_ERROS.md`
+  ("Desvios do `tasks.md` na spec 002").
+- **Arquivos compartilhados alterados nesta sessão:** nenhum.
 - **Problemas abertos e armadilhas:**
-  - O banco local do compose agora tem a conta `equipe` (criada na validação); não afeta testes.
-  - O serviço `web` ficou no ar (`docker compose up -d`); pare com `docker compose stop` se
-    precisar. Nunca `docker compose down -v`.
+  - O banco local do compose tem a conta `equipe` (criada na T033); não afeta testes.
+  - O workflow tem `concurrency` por `github.ref`: push e pull_request rodam em separado (refs
+    diferentes), e um push novo cancela a execução anterior da mesma ref.
   - No Windows, gravar com LF (o repositório usa LF); conferir com `grep -c $'\r' <arquivo>`.
-  - Rota protegida sem credencial passou de 403 para 401 (citar no PR, T035; registrado em E-010).
-  - Duas execuções de `manage.py test` ao mesmo tempo colidem no banco de teste; rode uma por vez
-    (e use `--noinput` para não travar no prompt de apagar o banco).
+  - Duas execuções de `manage.py test` ao mesmo tempo colidem no banco de teste; rode uma por vez,
+    com `--noinput`. Nunca `docker compose down -v`.
 - **Comandos para retomar:**
   ```bash
-  git switch 002-seguranca-auth-logs && git status && git log --oneline -12
+  git switch 002-seguranca-auth-logs && git status && git log --oneline -5
+  gh pr view 3 && gh pr checks 3
   docker compose up -d db
   poetry run python manage.py test --noinput
   poetry run ruff check . && poetry run ruff format --check .
