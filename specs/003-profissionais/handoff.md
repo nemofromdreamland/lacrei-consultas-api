@@ -1,17 +1,20 @@
 # Handoff — spec 003-profissionais
 
-- **Agente e data/hora:** Claude Code (Opus 5.5) · 2026-12-09
+- **Agente e data/hora:** Claude Code (Opus 5.5) · 2026-12-09; revisão do PR em 2026-12-10
 - **Branch e último commit:** `003-profissionais`, publicada no GitHub ·
-  `chore(handoff): 003 após tarefa T025` (este commit). PR #4 para `main`:
+  `chore(handoff): 003 após revisão do PR #4` (este commit). PR #4 para `main`:
   <https://github.com/nemofromdreamland/lacrei-consultas-api/pull/4> (não fazer merge sem a pessoa
   responsável).
 - **Concluído nesta sessão (IDs de tasks.md):** correções do analyze (C1, C2, I1, I2, U1, G2) e
   T001–T025, todas `[X]`. `/speckit-converge` (T024) sem pendências: nenhuma fase de Convergence.
+  Revisão do PR #4 (`/code-review high`, 2026-12-10): 1 achado important corrigido (E-014,
+  `fix(profissionais): atualização não reativa cadastro excluído`) e 4 nits registrados como
+  comentário no PR.
 - **Em andamento (o que ficou pela metade e onde):** nada no código. Falta só a revisão e o
   merge do PR #4 pela pessoa responsável; depois, ROADMAP "concluída" no último commit da branch
   (regra do `docs/ROADMAP.md`).
 - **Próxima tarefa:** acompanhar o PR #4 (CI e revisão). Depois do merge, spec 004-consultas.
-- **Estado de testes e lint:** 308 testes verdes contra PostgreSQL 17, cobertura total de 99%;
+- **Estado de testes e lint:** 310 testes verdes contra PostgreSQL 17, cobertura total de 99%;
   `ruff check` e `ruff format --check` limpos; quickstart 1–11 validado com
   `docker compose up --build` (T023).
 - **Arquivos compartilhados alterados:** `config/settings/base.py` (T003, `0082c72`) e
@@ -36,7 +39,7 @@
   ```bash
   git switch 003-profissionais && git pull && git status && git log --oneline -10
   docker compose up -d db
-  poetry run python manage.py test --noinput   # esperado: 308 testes verdes
+  poetry run python manage.py test --noinput   # esperado: 310 testes verdes
   poetry run ruff check . && poetry run ruff format --check .
   gh pr checks 4
   ```
