@@ -1,13 +1,14 @@
 # Handoff da spec 005-cicd-docs
 
-- **Agente e data/hora:** Claude Code (Opus 5.5), 2026-12-10, noite (quarta sessão do dia,
-  fase 7: T038 a T048; a primeira fez T001 a T012, a segunda T013 a T032 e a terceira T033 e T034).
-- **Branch e último commit:** `005-cicd-docs`, `docs(roadmap): spec 005 em revisão` (commit
-  deste arquivo, junto do `docs/ROADMAP.md`). Publicação da branch e PR: só com confirmação da
-  pessoa responsável (T045).
-- **Concluído (IDs de tasks.md):** T001 a T034, T038 a T048 (T046 a T048 são a fase 8, acrescentada
-  pelo `/speckit-converge` da T044). **Abertas: T035, T036 e T037**, que pela opção (b) ficam para
-  depois do merge. T045 marcada neste commit; o push, o PR e a CI verde estão no fim deste arquivo.
+- **Agente e data/hora:** Claude Code (Opus 5.5), 2026-12-10, noite (quinta sessão do dia:
+  revisão e merge do PR #6; as anteriores fizeram T001 a T012, T013 a T032, T033, T034 e a fase 7).
+- **Branch e último commit:** `005-cicd-docs`, `chore(handoff): revisão do PR #6 da spec 005`
+  (commit deste arquivo). PR #6 aberto desde a quarta sessão; push, edição do PR e merge só com
+  confirmação da pessoa responsável.
+- **Concluído (IDs de tasks.md):** T001 a T034, T038 a T048. **Abertas: T035, T036 e T037**, de
+  propósito (opção (b): o primeiro deploy é o job `deploy` da `main` depois do merge). A parte
+  externa da T045 foi feita na quarta sessão: branch publicada, PR #6 aberto, CI verde (lint,
+  test, build; deploy pulado), ROADMAP "concluída" em `27eb796`.
 
   | Tarefa | Commit |
   | --- | --- |
@@ -59,7 +60,33 @@
   | T047 | `6ff6b83` docs(readme): número de testes e cobertura ao fim da spec 005 |
   | T048 | `b9efd17` build(config): aviso da DATABASE_URL com localhost no compose no .env.example |
   | T044 | `ec808a7` docs(tasks): converge da spec 005 concluído com T046 a T048 |
-  | T045 | commit deste handoff, `docs(roadmap): spec 005 em revisão` |
+  | T045 | `d722d40` docs(roadmap): spec 005 em revisão; `27eb796` docs(roadmap): spec 005 concluída |
+  | revisão | `558441f` fix(core): conferir_banco só acusa collation ausente com SQLSTATE 42704 (E-024) |
+  | revisão | `78ad907` docs(agents): workflows com o job deploy no ci.yml, sem deploy.yml (E-025) |
+  | revisão | `5a06a55` docs(adr): 0028 cita a dependência do banco nas rotas com limite |
+  | revisão | `d47662c` docs(decisoes): melhorias M-026 a M-029 da revisão do PR #6 |
+  | revisão | `0d618a4` docs(core): comentários do conferir_banco sobre a mensagem do banco e o teste do sqlstate |
+  | revisão | `68ab40c` docs(readme): 494 testes depois da revisão do PR #6 |
+
+- **Revisão do PR #6 (quinta sessão, `/code-review high`, duas rodadas; cada decisão tomada pela
+  pessoa responsável antes de corrigir):**
+  - Rodada 1, 9 achados, todos menores. Aplicados: `conferir_banco` acusava collation ausente
+    para qualquer `ProgrammingError` (permissão negada, tabela ausente) → só SQLSTATE `42704`,
+    com teste que falhava no código antigo (**E-024**); `AGENTS.md` citava um `deploy.yml`
+    inexistente (**E-025**, só documentação). Documentado: com o banco fora do ar, toda rota com
+    limite responde 500, inclusive a documentação (o health não tem limite e mantém o 503), no
+    "Do que abrimos mão" do ADR 0028. Melhorias: **M-026** (conferências de entrada do job
+    `deploy`: barra final da `PRODUCAO_URL` e segredo do gancho antes de migrar), **M-027**
+    (`DATABASE_URL` exportada alcançando `test`/`migrate` por engano), **M-028** (limites da
+    descrição do schema lidos das settings), **M-029** (`test_entrypoint.py` sem o PyYAML
+    transitivo). Descartado: arquivos compartilhados no mesmo commit que testes (T005 e T015, as
+    duas exceções já autorizadas).
+  - Rodada 2 (sobre `27eb796..HEAD`): nenhum bug. Aplicados dois comentários no `conferir_banco`
+    e no teste novo. Descartado: host do Neon e nome do papel podem aparecer no log público do job
+    numa falha de conexão (nunca a senha); risco já aceito na armadilha 9 do `tasks.md`.
+  - Job `deploy` conferido sem achado: ordem dos passos, segredos só no `env` dos passos que os
+    usam, nada impresso, concorrência na `main` sem cancelamento. Nenhuma rota, regra ou resposta
+    das specs 001 a 004 mudou (FR-034). Próximos números livres: **E-026**, **M-030**.
 
 - **Resultado da T033 (Neon, feito pela pessoa responsável no console em 2026-12-10, conferido
   pelo agente com prints e texto das consultas; nenhum segredo registrado):**
@@ -118,11 +145,11 @@
 - **Rebase:** `origin/main` (`7d0c434`, merge do PR #5) já é ancestral da branch; o rebase não
   muda nada.
 - **Em andamento (o que ficou pela metade e onde):** nada. Árvore limpa depois deste commit.
-- **Próxima tarefa:** T045, parte externa: push da branch, PR para a `main` (número previsto: #6,
-  já escrito no ROADMAP; se o GitHub der outro, corrigir em commit próprio) e CI verde, **cada passo
-  com confirmação da pessoa responsável**. Depois do merge: T035 (primeiro deploy pelo job `deploy`
-  e primeira conta), T036 (medições) e T037 (valores nos documentos, num PR de acompanhamento),
-  e o ROADMAP "concluída".
+- **Próxima tarefa:** push dos commits da revisão (com confirmação), CI verde no PR #6, merge
+  `gh pr merge 6 --merge` (com confirmação), e acompanhar o job `deploy` da `main` sem corrigir
+  nada. Depois, em outra sessão: T035 (primeiro deploy e primeira conta, conferindo o resultado do
+  job `deploy` do merge), T036 (medições) e T037 (valores nos documentos, num PR de
+  acompanhamento).
 - **Decisão da fase 6 (tomada pela pessoa responsável em 2026-12-10): opção (b), primeiro deploy
   depois do merge**, pelo job `deploy` da `main`. Consequências para quem continuar:
   - ordem: T033 (Neon) → T034 (Render e GitHub, com Auto-Deploy Off e o ambiente `producao`) →
@@ -136,7 +163,10 @@
     "a medir no primeiro deploy pela main" onde faltar valor e registrar a pendência aqui);
   - o Render aponta para a `main` desde o início, como diz o `contracts/deploy.md`; não há deploy
     pelo painel antes do merge.
-- **Estado de testes e lint:** na quarta sessão (fase 7, só documentação e `.env.example`),
+- **Estado de testes e lint:** na quinta sessão (revisão), suíte inteira com **494 testes, OK,
+  código de saída 0, cobertura 99%** (4895 linhas, 21 sem cobertura); +1 teste
+  (`test_outro_erro_de_programacao_nao_e_acusado_como_collation_ausente`). Ruff check e format
+  limpos. Antes, na quarta sessão (fase 7, só documentação e `.env.example`),
   suíte conferida ao assumir e de novo com cobertura na T047: **493 testes, OK, código de saída 0,
   cobertura 99%** (4883 linhas, 21 sem cobertura); Ruff check e format limpos a cada commit.
   Histórico: suíte inteira verde com **493 testes** (463 ao fim da fase 2;
@@ -245,7 +275,7 @@
     mensagem; `OperationalError` (conexão, senha) sai com o próprio erro e código 1, sem a senha.
     Teste novo: `test_falha_de_conexao_nao_e_acusada_como_collation_ausente`. Desvio do texto da
     T025 ("`DatabaseError`").
-  - E-021 a E-023 registrados em `docs/DECISOES_E_ERROS.md` na T042. Próximo erro: **E-024**.
+  - E-021 a E-023 registrados em `docs/DECISOES_E_ERROS.md` na T042. Próximo erro: **E-026** (E-024 e E-025 vieram da revisão do PR #6).
 - **Problemas abertos e armadilhas:**
   - O DRF acrescenta `head` ao mapa de ações do viewset na primeira requisição à rota; o teste de
     cobertura de rotas (`test_schema.py`) filtra pelos métodos HTTP. Sem isso, o resultado
@@ -274,6 +304,6 @@
   ```bash
   git switch 005-cicd-docs && git status && git log --oneline -3
   docker compose up -d db
-  poetry run python manage.py test --noinput            # esperado: 493 testes, OK
+  poetry run python manage.py test --noinput            # esperado: 494 testes, OK
   poetry run python manage.py spectacular --validate --fail-on-warn --format openapi-json --file schema.json; rm -f schema.json
   ```
