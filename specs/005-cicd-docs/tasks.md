@@ -214,7 +214,7 @@ token pela própria página, autorizar e criar uma consulta; gerar o schema com
   - Verificação: `poetry run python manage.py spectacular --validate --format openapi-json --file schema.json` sem erro (avisos de profissionais e consultas ainda podem aparecer; somem na T010 e T011); apagar o `schema.json`; suíte verde.
   - Cobre: FR-022, R10.
   - Commit: `build(config): AutoSchemaLacrei como gerador do schema`
-- [ ] T009 [US2] Testes em `apps/core/tests/test_schema.py` (`APITestCase`; o schema gerado em memória com `SchemaGenerator` de `drf_spectacular.generators`, uma vez por classe em `setUpClass`; helpers locais para percorrer operações):
+- [X] T009 [US2] Testes em `apps/core/tests/test_schema.py` (`APITestCase`; o schema gerado em memória com `SchemaGenerator` de `drf_spectacular.generators`, uma vez por classe em `setUpClass`; helpers locais para percorrer operações):
   - `test_toda_rota_da_api_aparece_no_schema_com_os_mesmos_metodos` (lê as rotas de `get_resolver()` sob `api/v1/`, exceto `schema/` e `docs/`; para cada uma, os métodos da view — `http_method_names` permitidos e ações do roteador — são exatamente as operações do schema, **sem contar `HEAD` e `OPTIONS`**, que o DRF aceita em toda rota e o schema não lista; uma rota nova sem documentação reprova: FR-028, SC-001);
   - `test_toda_operacao_protegida_declara_401_no_envelope` (operação com `security` não vazia → `401` com `$ref` para `ErroEnvelope`);
   - `test_toda_operacao_declara_500_no_envelope`;

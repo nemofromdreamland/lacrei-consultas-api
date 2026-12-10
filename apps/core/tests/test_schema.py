@@ -1,0 +1,177 @@
+"""Schema OpenAPI gerado do código (spec 005, FR-021 a FR-028, SC-001, contracts/openapi.md).
+
+O schema é gerado em memória uma vez por classe, como faz a rota /api/v1/schema/. Uma rota nova
+sem documentação, uma operação protegida sem 401 ou um erro fora do envelope reprovam aqui.
+"""
+
+import json
+import re
+from collections.abc import Iterator
+from typing import Any
+
+from django.urls import URLPattern, URLResolver, get_resolver
+from drf_spectacular.generators import SchemaGenerator
+from rest_framework.test import APITestCase
+
+from apps.core.exceptions import MENSAGENS
+
+PREFIXO = "api/v1/"
+ROTAS_FORA_DO_SCHEMA = {"schema", "docs"}
+METODOS_HTTP = ("get", "post", "put", "patch", "delete")
+REF_ENVELOPE = "#/components/schemas/ErroEnvelope"
+REF_SAUDE = "#/components/schemas/Saude"
+JWT = re.compile(r"[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}")
+EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+
+
+def _rotas(padroes, prefixo: str = "") -> Iterator[tuple[str, URLPattern]]:
+    for padrao in padroes:
+        caminho = prefixo + str(padrao.pattern)
+        if isinstance(padrao, URLResolver):
+            yield from _rotas(padrao.url_patterns, caminho)
+        elif isinstance(padrao, URLPattern):
+            yield caminho, padrao
+
+
+def _caminho_do_schema(rota: str) -> str:
+    """`api/v1/^profissionais/(?P<pk>[^/.]+)/$` → `/api/v1/profissionais/{id}/`."""
+    caminho = rota.replace("^", "").replace("$", "")
+    caminho = re.sub(r"\(\?P<(\w+)>[^)]*\)", r"{\1}", caminho)
+    caminho = re.sub(r"<(?:\w+:)?(\w+)>", r"{\1}", caminho)
+    return "/" + caminho.replace("{pk}", "{id}")
+
+
+def _metodos_da_view(padrao: URLPattern) -> set[str]:
+    """Métodos que a rota atende, sem HEAD e OPTIONS (o DRF aceita em toda rota)."""
+    acoes = getattr(padrao.callback, "actions", None)
+    if acoes:
+        # O DRF acrescenta "head" a este mapa na primeira requisição à rota.
+        return {m for m in acoes if m in METODOS_HTTP}
+    view = padrao.callback.cls
+    return {m for m in METODOS_HTTP if m in view.http_method_names and hasattr(view, m)}
+
+
+def _operacoes(schema: dict) -> Iterator[tuple[str, str, dict]]:
+    for caminho, operacoes in schema["paths"].items():
+        for metodo, operacao in operacoes.items():
+            if metodo in METODOS_HTTP:
+                yield caminho, metodo, operacao
+
+
+def _ref(resposta: dict) -> str | None:
+    return resposta.get("content", {}).get("application/json", {}).get("schema", {}).get("$ref")
+
+
+def _exemplos(no: Any) -> Iterator[Any]:
+    if isinstance(no, dict):
+        for chave, valor in no.items():
+            if chave == "examples" and isinstance(valor, dict):
+                yield from (exemplo.get("value") for exemplo in valor.values())
+            else:
+                yield from _exemplos(valor)
+    elif isinstance(no, list):
+        for item in no:
+            yield from _exemplos(item)
+
+
+class SchemaMixin:
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.schema = SchemaGenerator().get_schema(request=None, public=True)
+
+    def operacao(self, caminho: str, metodo: str) -> dict:
+        return self.schema["paths"][caminho][metodo]
+
+    def codes_dos_exemplos(self, resposta: dict) -> set[str]:
+        return {exemplo["error"]["code"] for exemplo in _exemplos(resposta)}
+
+
+class SchemaTests(SchemaMixin, APITestCase):
+    def test_toda_rota_da_api_aparece_no_schema_com_os_mesmos_metodos(self):
+        rotas = [
+            (rota, padrao)
+            for rota, padrao in _rotas(get_resolver().url_patterns)
+            if rota.startswith(PREFIXO) and padrao.name not in ROTAS_FORA_DO_SCHEMA
+        ]
+        self.assertGreaterEqual(len(rotas), 7)
+        for rota, padrao in rotas:
+            caminho = _caminho_do_schema(rota)
+            with self.subTest(rota=caminho):
+                self.assertIn(caminho, self.schema["paths"])
+                documentados = {m for m in self.schema["paths"][caminho] if m in METODOS_HTTP}
+                self.assertEqual(documentados, _metodos_da_view(padrao))
+
+    def test_toda_operacao_protegida_declara_401_no_envelope(self):
+        protegidas = [(c, m, o) for c, m, o in _operacoes(self.schema) if o.get("security")]
+        self.assertEqual(len(protegidas), 12)
+        for caminho, metodo, operacao in protegidas:
+            with self.subTest(operacao=f"{metodo.upper()} {caminho}"):
+                self.assertEqual(_ref(operacao["responses"]["401"]), REF_ENVELOPE)
+
+    def test_toda_operacao_declara_500_no_envelope(self):
+        for caminho, metodo, operacao in _operacoes(self.schema):
+            with self.subTest(operacao=f"{metodo.upper()} {caminho}"):
+                self.assertEqual(_ref(operacao["responses"]["500"]), REF_ENVELOPE)
+
+    def test_toda_resposta_de_erro_usa_o_envelope_exceto_o_503_do_health(self):
+        for caminho, metodo, operacao in _operacoes(self.schema):
+            for status, resposta in operacao["responses"].items():
+                if int(status) < 400 or (caminho, status) == ("/api/v1/health/", "503"):
+                    continue
+                with self.subTest(operacao=f"{metodo.upper()} {caminho}", status=status):
+                    self.assertEqual(_ref(resposta), REF_ENVELOPE)
+
+    def test_codes_do_envelope_sao_exatamente_os_de_mensagens(self):
+        code = self.schema["components"]["schemas"]["Erro"]["properties"]["code"]
+        # Com descrição, o gerador põe a referência dentro de allOf.
+        ref = code.get("$ref") or code["allOf"][0]["$ref"]
+        enum = self.schema["components"]["schemas"][ref.rsplit("/", 1)[1]]["enum"]
+        self.assertEqual(set(enum), set(MENSAGENS))
+
+    def test_health_tem_200_e_503_com_o_corpo_de_saude_e_sem_seguranca(self):
+        operacao = self.operacao("/api/v1/health/", "get")
+        self.assertFalse(operacao.get("security"))
+        self.assertEqual(_ref(operacao["responses"]["200"]), REF_SAUDE)
+        self.assertEqual(_ref(operacao["responses"]["503"]), REF_SAUDE)
+        exemplo = next(_exemplos(operacao["responses"]["503"]))
+        self.assertEqual(exemplo["database"], "unavailable")
+
+    def test_rotas_de_token_sem_seguranca_com_400_401_e_429(self):
+        esperados = {
+            "/api/v1/auth/token/": {"authentication_failed"},
+            "/api/v1/auth/token/refresh/": {"token_not_valid", "authentication_failed"},
+        }
+        for caminho, codes in esperados.items():
+            with self.subTest(rota=caminho):
+                operacao = self.operacao(caminho, "post")
+                self.assertFalse(operacao.get("security"))
+                for status in ("400", "401", "429"):
+                    self.assertEqual(_ref(operacao["responses"][status]), REF_ENVELOPE)
+                self.assertEqual(self.codes_dos_exemplos(operacao["responses"]["401"]), codes)
+
+    def test_rotas_protegidas_usam_o_esquema_bearer_jwt(self):
+        self.assertEqual(
+            self.schema["components"]["securitySchemes"]["jwtAuth"],
+            {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+        )
+        for caminho, metodo, operacao in _operacoes(self.schema):
+            if operacao.get("security"):
+                with self.subTest(operacao=f"{metodo.upper()} {caminho}"):
+                    self.assertEqual(operacao["security"], [{"jwtAuth": []}])
+
+    def test_titulo_e_descricao_em_portugues_citam_o_405_no_envelope(self):
+        info = self.schema["info"]
+        self.assertEqual(info["title"], "API de Consultas · Lacrei Saúde")
+        self.assertIn("pessoas profissionais", info["description"])
+        self.assertIn("405 `method_not_allowed`", info["description"])
+        self.assertIn("envelope", info["description"])
+
+    def test_exemplos_nao_trazem_token_nem_email_real(self):
+        exemplos = list(_exemplos(self.schema))
+        self.assertTrue(exemplos)
+        texto = json.dumps(exemplos, ensure_ascii=False)
+        self.assertIsNone(JWT.search(texto))
+        for email in EMAIL.findall(texto):
+            with self.subTest(email=email):
+                self.assertTrue(email.endswith("@exemplo.org"))
