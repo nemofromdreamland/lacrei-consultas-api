@@ -42,7 +42,7 @@ Estrutura-alvo: as pastas abaixo são criadas ao longo das specs (ver `docs/ROAD
 - `apps/consultas/` — modelo (`Consulta`, situação `agendada`/`cancelada`), regras (`services.py`: janela de horário, sobreposição, remarcação, cancelamento lógico e a consulta que impede a exclusão de profissional, chamada por `apps/profissionais/services.py`), serializer, viewset, filtros e busca por profissional (`filtros.py`), testes
 - `apps/pagamentos/` — gateway Asaas (porta + mock + real), webhook, testes
 - `docker/`, `Dockerfile`, `docker-compose*.yml`, `.env.example`
-- `.github/workflows/` — `ci.yml`, `deploy.yml`
+- `.github/workflows/` — `ci.yml`: jobs `lint`, `test` e `build` em todo push e PR, e o job `deploy` só em push na `main` (spec 005, ADR 0026; não há `deploy.yml`)
 - `docs/` — `adr/` (uma decisão por arquivo), `DECISOES_E_ERROS.md` (índice dos ADRs, erros e melhorias), `ROADMAP.md`, `ROLLBACK.md` (rollback de código, migration e banco; spec 005), `ASAAS.md`, `ARQUITETURA.md`
 - `specs/` e `.specify/` — artefatos do Spec Kit
 

@@ -411,6 +411,19 @@ exata do Python.
   a mensagem afirma uma causa, conferir o código do erro, não só a classe.
 - **Origem:** Claude Code (correção do E-023), encontrado pelo `/code-review` na revisão do PR #6
 
+### E-025 — AGENTS.md apontava para um `deploy.yml` que não existe
+- **Data / spec:** 2026-12-10 · 005
+- **Sintoma:** a seção Estrutura do `AGENTS.md` listava `.github/workflows/` com `ci.yml` e
+  `deploy.yml`; a spec 005 pôs o deploy como job `deploy` dentro do `ci.yml`, e nenhum
+  `deploy.yml` foi criado. O próximo agente procuraria o deploy num arquivo inexistente.
+- **Causa raiz:** a linha vinha da estrutura-alvo escrita antes da spec 005; a T043 conferiu
+  apps, comandos e `docs/`, mas não a linha dos workflows.
+- **Correção:** a linha passou a descrever o `ci.yml` com os quatro jobs. Achado na revisão do
+  PR #6. Só documentação, sem teste.
+- **Como evitar:** ao conferir o `AGENTS.md` no fim de uma spec, comparar cada arquivo citado na
+  Estrutura com a árvore (`git ls-files`).
+- **Origem:** Claude Code (T043), encontrado pelo `/code-review` na revisão do PR #6
+
 ### Desvios do `tasks.md` na spec 002
 1. **Contrato `texto.md`:** citava "Este campo não pode ser em branco." como a mensagem do DRF
    para campo vazio, mas a tradução pt-BR do DRF 3.18 é "Este campo pode não estar em branco."
