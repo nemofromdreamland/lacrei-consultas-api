@@ -295,7 +295,7 @@ quickstart C12 a C15.
   - Verificação: suíte inteira verde; `check --deploy` com `DATABASE_URL=postgres://checagem:checagem@checagem/checagem?sslmode=require` no lugar das `POSTGRES_*` sem alertas.
   - Cobre: FR-002, FR-003, FR-004; R5.
   - Commit: `build(config): DATABASE_URL nas settings, obrigatória com TLS em produção`
-- [ ] T016 [US1] Testes das settings em `apps/core/tests/test_database_url.py` (com `importar_settings` de `apps/core/tests/utils.py`):
+- [X] T016 [US1] Testes das settings em `apps/core/tests/test_database_url.py` (com `importar_settings` de `apps/core/tests/utils.py`):
   - `test_database_url_prevalece_sobre_postgres` (base com as duas: `HOST` e `NAME` vêm da URL);
   - `test_sem_database_url_valem_as_postgres` (desenvolvimento e compose não mudam);
   - `test_producao_exige_database_url` (produção só com `POSTGRES_*` → mensagem cita `DATABASE_URL`);
