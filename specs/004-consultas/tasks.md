@@ -266,7 +266,7 @@ com a exclusão de profissionais na fase da US6.
 
 **Purpose**: P7 (documentação viva), quickstart, converge e PR.
 
-- [ ] T019 [P] Atualizar `README.md`: "O que esta versão entrega" com a spec 004; nova seção "Consultas" com as 6 operações (tabela do [contrato](contracts/consultas.md)), campos (só o nome social da pessoa atendida), duração e sobreposição, consulta alterável só antes do início, cancelamento lógico, parâmetros da lista e busca por profissional, exemplos de curl do [quickstart.md](quickstart.md) (agendar, buscar a agenda, remarcar, cancelar); na seção de profissionais, a exclusão agora responde 409 com consulta agendada; motivos do 409 na tabela de erros.
+- [X] T019 [P] Atualizar `README.md`: "O que esta versão entrega" com a spec 004; nova seção "Consultas" com as 6 operações (tabela do [contrato](contracts/consultas.md)), campos (só o nome social da pessoa atendida), duração e sobreposição, consulta alterável só antes do início, cancelamento lógico, parâmetros da lista e busca por profissional, exemplos de curl do [quickstart.md](quickstart.md) (agendar, buscar a agenda, remarcar, cancelar); na seção de profissionais, a exclusão agora responde 409 com consulta agendada; motivos do 409 na tabela de erros.
   - Cobre: P7 (README na mesma branch que muda endpoints), SC-001.
   - Commit: `docs(readme): rotas de consultas e exclusão de profissional com 409`
 - [ ] T020 Conferir `AGENTS.md` contra o que foi implementado (stack da 004 entrou em `b5fd688`): acrescentar `filtros.py` em `apps/consultas/` na seção Estrutura e ajustar o que tiver mudado.
