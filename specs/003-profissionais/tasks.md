@@ -230,7 +230,7 @@ dá 409 com o campo em `details`; atualização para dado de outro dá 409; corr
 
 ## Phase 8: Transversal (rotas, envelope e logs)
 
-- [ ] T017 Testes em `apps/profissionais/tests/test_transversal.py` (`APITestCase`, `ClienteAutenticadoMixin`, `EnvelopeAssertionsMixin`, `CapturaJson` de `apps/core/tests/utils.py` presa aos loggers `api` e `django`):
+- [X] T017 Testes em `apps/profissionais/tests/test_transversal.py` (`APITestCase`, `ClienteAutenticadoMixin`, `EnvelopeAssertionsMixin`, `CapturaJson` de `apps/core/tests/utils.py` presa aos loggers `api` e `django`):
   - `test_metodos_nao_previstos_retornam_405` (subTest: `PUT`, `PATCH` e `DELETE` na lista; `POST` no detalhe; `assertEnvelope(..., 405, "method_not_allowed")`).
   - `test_todas_as_rotas_exigem_credencial` (SC-002: subTest pelos 6 pares método × rota, sem credencial → 401 no envelope).
   - `test_ciclo_completo_nao_registra_dados_do_cadastro_nos_logs` (SC-005, FR-015): criar, buscar, listar com `q` e `cidade`, atualizar, conflito 409, validação 400 e excluir, capturando os logs; o texto capturado não contém nome social, e-mail, telefone, logradouro, registro, `cidade` nem `q` de teste; cada requisição gerou exatamente um registro em `api.access`.
