@@ -3,9 +3,10 @@
 from io import StringIO
 from unittest import mock
 
+import psycopg
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.db import OperationalError
+from django.db import OperationalError, ProgrammingError
 from rest_framework.test import APITestCase
 
 from apps.profissionais.models import Profissional
@@ -58,3 +59,23 @@ class ConferirBancoTests(APITestCase):
             self.assertRaises(OperationalError),
         ):
             conferir()
+
+    def test_outro_erro_de_programacao_nao_e_acusado_como_collation_ausente(self):
+        # Permissão negada (42501) ou tabela ausente (42P01) também chegam como ProgrammingError;
+        # só o objeto inexistente (42704) é a collation ausente (E-024).
+        for causa in (
+            psycopg.errors.InsufficientPrivilege("permissão negada simulada"),
+            psycopg.errors.UndefinedTable("tabela ausente simulada"),
+        ):
+            erro = ProgrammingError(str(causa))
+            erro.__cause__ = causa
+            with self.subTest(sqlstate=causa.sqlstate):
+                with (
+                    mock.patch(
+                        "apps.core.management.commands.conferir_banco.Profissional.objects.order_by",
+                        side_effect=erro,
+                    ),
+                    self.assertRaises(ProgrammingError) as contexto,
+                ):
+                    conferir()
+                self.assertIs(contexto.exception, erro)

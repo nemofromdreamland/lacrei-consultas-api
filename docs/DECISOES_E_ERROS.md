@@ -397,6 +397,20 @@ exata do Python.
   exceção mais estreita que corresponde à causa que a mensagem afirma.
 - **Origem:** Claude Code (texto da T025 e implementação), encontrado pelo Claude Code no quickstart
 
+### E-024 — `conferir_banco` acusava collation ausente para qualquer erro de programação
+- **Data / spec:** 2026-12-10 · 005
+- **Sintoma:** depois do E-023, o comando ainda transformava todo `ProgrammingError` em "A
+  collation pt-BR-x-icu não existe no banco". Permissão negada na tabela de profissionais
+  (SQLSTATE `42501`) ou tabela ausente (`42P01`) também chegam como `ProgrammingError`, e o log do
+  job `deploy` mandaria investigar a ICU em vez da permissão ou da migration.
+- **Causa raiz:** a correção do E-023 estreitou a exceção pela classe, mas a classe ainda reúne
+  causas diferentes; a única que corresponde à mensagem é o objeto inexistente (`42704`).
+- **Correção:** só `ProgrammingError` com `__cause__.sqlstate == "42704"` vira a mensagem da
+  collation; os demais sobem como vieram. Achado na revisão do PR #6.
+- **Como evitar:** `test_outro_erro_de_programacao_nao_e_acusado_como_collation_ausente`. Quando
+  a mensagem afirma uma causa, conferir o código do erro, não só a classe.
+- **Origem:** Claude Code (correção do E-023), encontrado pelo `/code-review` na revisão do PR #6
+
 ### Desvios do `tasks.md` na spec 002
 1. **Contrato `texto.md`:** citava "Este campo não pode ser em branco." como a mensagem do DRF
    para campo vazio, mas a tradução pt-BR do DRF 3.18 é "Este campo pode não estar em branco."

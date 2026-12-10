@@ -13,6 +13,8 @@ from apps.profissionais.models import Profissional
 
 # A mesma collation da ordem por nome social em apps/profissionais/filtros.py (ADR 0019).
 COLLATION_DOS_NOMES = "pt-BR-x-icu"
+# Código do PostgreSQL para objeto inexistente (undefined_object), o da collation ausente.
+SQLSTATE_OBJETO_INEXISTENTE = "42704"
 
 
 class Command(BaseCommand):
@@ -28,10 +30,14 @@ class Command(BaseCommand):
                         Collate(F("nome_social"), COLLATION_DOS_NOMES)
                     ).values_list("pk", flat=True)[:1]
                 )
-        except ProgrammingError:
-            # Collation inexistente chega como ProgrammingError. Falha de conexão ou de senha
-            # (OperationalError) não é capturada: sai com o próprio erro, para não ser lida como
-            # collation ausente (E-023). A mensagem do banco não é repetida.
+        except ProgrammingError as erro:
+            # Collation inexistente chega como ProgrammingError com SQLSTATE 42704 (objeto
+            # inexistente). Falha de conexão ou de senha (OperationalError) não é capturada, e
+            # outro ProgrammingError (permissão negada, tabela ausente) sobe como veio: nenhum dos
+            # dois pode ser lido como collation ausente (E-023, E-024). A mensagem do banco não é
+            # repetida.
+            if getattr(erro.__cause__, "sqlstate", None) != SQLSTATE_OBJETO_INEXISTENTE:
+                raise
             raise CommandError(
                 f"A collation {COLLATION_DOS_NOMES} não existe no banco. A lista de "
                 "profissionais ordenada por nome falharia. Veja research.md R4 da spec 005."
