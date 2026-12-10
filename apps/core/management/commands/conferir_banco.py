@@ -34,8 +34,8 @@ class Command(BaseCommand):
             # Collation inexistente chega como ProgrammingError com SQLSTATE 42704 (objeto
             # inexistente). Falha de conexão ou de senha (OperationalError) não é capturada, e
             # outro ProgrammingError (permissão negada, tabela ausente) sobe como veio: nenhum dos
-            # dois pode ser lido como collation ausente (E-023, E-024). A mensagem do banco não é
-            # repetida.
+            # dois pode ser lido como collation ausente (E-023, E-024). Só a mensagem da collation
+            # esconde a do banco (from None); os outros erros sobem com a própria mensagem.
             if getattr(erro.__cause__, "sqlstate", None) != SQLSTATE_OBJETO_INEXISTENTE:
                 raise
             raise CommandError(

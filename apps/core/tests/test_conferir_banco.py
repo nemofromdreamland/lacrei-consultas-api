@@ -62,7 +62,10 @@ class ConferirBancoTests(APITestCase):
 
     def test_outro_erro_de_programacao_nao_e_acusado_como_collation_ausente(self):
         # Permissão negada (42501) ou tabela ausente (42P01) também chegam como ProgrammingError;
-        # só o objeto inexistente (42704) é a collation ausente (E-024).
+        # só o objeto inexistente (42704) é a collation ausente (E-024). O __cause__ montado à mão
+        # imita o DatabaseErrorWrapper do Django; o encadeamento real (erro do psycopg com
+        # sqlstate) é coberto por test_conferir_banco_falha_com_collation_inexistente, que roda
+        # no PostgreSQL e falharia se o __cause__ ou o sqlstate deixassem de existir.
         for causa in (
             psycopg.errors.InsufficientPrivilege("permissão negada simulada"),
             psycopg.errors.UndefinedTable("tabela ausente simulada"),
