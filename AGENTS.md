@@ -3,7 +3,7 @@
 API RESTful (Django 5.2 + DRF) para gerenciar profissionais de saúde e consultas, com JWT, PostgreSQL, Docker e CI no GitHub Actions. Desafio técnico da Lacrei Saúde: código é cuidado.
 
 ## Stack e versões
-Definidas no `plan.md` da spec 001: Python 3.13 · Django 5.2 LTS · DRF 3.18 · psycopg 3 · gunicorn · PostgreSQL 17 (`postgres:17-alpine`) · imagem `python:3.13-slim` · Poetry 2.0 · Ruff (versão fixa) · coverage 7. A spec 002 (`plan.md`) acrescenta djangorestframework-simplejwt 5.5 (JWT) e django-cors-headers 4.9 (CORS). O `manage.py` lê o `.env` local e usa `config.settings.test` automaticamente no subcomando `test`.
+Definidas no `plan.md` da spec 001: Python 3.13 · Django 5.2 LTS · DRF 3.18 · psycopg 3 · gunicorn · PostgreSQL 17 (`postgres:17-alpine`) · imagem `python:3.13-slim` · Poetry 2.0 · Ruff (versão fixa) · coverage 7. A spec 002 (`plan.md`) acrescenta djangorestframework-simplejwt 5.5 (JWT) e django-cors-headers 4.9 (CORS). A spec 003 não acrescenta dependência (filtros e paginação nativos do DRF, sem django-filter) e ordena nomes com a collation ICU `pt-BR-x-icu` do PostgreSQL. O `manage.py` lê o `.env` local e usa `config.settings.test` automaticamente no subcomando `test`.
 
 ## Fontes de verdade (nesta ordem)
 1. `.specify/memory/constitution.md` — princípios inegociáveis.
@@ -31,8 +31,8 @@ Antes de dizer que uma tarefa terminou, rode SEMPRE: ruff check, ruff format --c
 Estrutura-alvo: as pastas abaixo são criadas ao longo das specs (ver `docs/ROADMAP.md`); a ausência de uma delas antes da spec correspondente não é erro.
 
 - `config/` — settings (`base`, `development`, `test`, `production`), urls, wsgi/asgi
-- `apps/core/` — health, exceptions (envelope de erro), middleware (request id, access log), autenticação JWT (`autenticacao.py`: views e serializers de token), sanitizers, fields, logging (formatter JSON), constants, schema helpers
-- `apps/profissionais/` — modelo, serializers, viewset, filtros, testes
+- `apps/core/` — health, exceptions (envelope de erro, `ConflictError` para 409), paginação (`paginacao.py`), middleware (request id, access log), autenticação JWT (`autenticacao.py`: views e serializers de token), sanitizers, fields, logging (formatter JSON), constants, schema helpers
+- `apps/profissionais/` — modelo, serializers, regras (`services.py`: unicidade e exclusão lógica), viewset, filtros (`filtros.py`), testes
 - `apps/consultas/` — modelo, regras (`services.py`), viewset, busca por profissional, testes
 - `apps/pagamentos/` — gateway Asaas (porta + mock + real), webhook, testes
 - `docker/`, `Dockerfile`, `docker-compose*.yml`, `.env.example`

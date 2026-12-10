@@ -29,6 +29,7 @@ MENSAGENS: dict[str, str] = {
     "permission_denied": "Você não tem permissão para esta ação.",
     "not_found": "Recurso não encontrado.",
     "method_not_allowed": "Método não permitido para este endereço.",
+    "conflict": "Os dados informados conflitam com um cadastro existente.",
     "not_acceptable": "Formato de resposta não suportado.",
     "unsupported_media_type": "Tipo de conteúdo não suportado.",
     "throttled": "Muitas requisições. Tente novamente mais tarde.",
@@ -36,6 +37,22 @@ MENSAGENS: dict[str, str] = {
 }
 
 MENSAGEM_GENERICA_CLIENTE = "Não foi possível concluir a requisição."
+
+
+class ConflictError(exceptions.APIException):
+    """Conflito com uma regra de negócio (409 `conflict`), levantado pelos serviços.
+
+    `details` (campo → lista de mensagens) é escrito pelo serviço e vai para o envelope; nunca
+    deve ser copiado de uma exceção do banco (nome de restrição, SQL ou valor de outro registro).
+    """
+
+    status_code = 409
+    default_code = "conflict"
+    default_detail = "Conflito."
+
+    def __init__(self, details: dict[str, list[str]] | None = None) -> None:
+        super().__init__()
+        self.details = details
 
 
 def mensagem_para(code: str, status_code: int) -> str:
@@ -94,6 +111,8 @@ def api_exception_handler(exc: Exception, context: dict[str, Any]) -> Response:
         corpo = montar_envelope(
             "validation_error", exc.status_code, _detalhes_de_validacao(exc.detail)
         )
+    elif isinstance(exc, ConflictError):
+        corpo = montar_envelope(str(exc.default_code), exc.status_code, exc.details)
     else:
         corpo = montar_envelope(str(exc.default_code), exc.status_code)
 

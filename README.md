@@ -5,9 +5,10 @@ Desafio técnico da Lacrei Saúde.
 
 ## O que esta versão entrega
 
-Esta versão reúne a **fundação** (spec `001-fundacao`) e a camada de **segurança, autenticação e
-logs** (spec `002-seguranca-auth-logs`). Ainda não há profissionais nem consultas; isso chega nas
-próximas specs (ver [docs/ROADMAP.md](docs/ROADMAP.md)). Hoje o serviço já tem:
+Esta versão reúne a **fundação** (spec `001-fundacao`), a camada de **segurança, autenticação e
+logs** (spec `002-seguranca-auth-logs`) e o **cadastro de profissionais** (spec
+`003-profissionais`). As consultas chegam na próxima spec (ver [docs/ROADMAP.md](docs/ROADMAP.md)).
+Hoje o serviço já tem:
 
 - subida completa (banco PostgreSQL 17 + API) com **um comando**;
 - `GET /api/v1/health/`, público, que informa se a API e o banco estão respondendo;
@@ -20,6 +21,9 @@ próximas specs (ver [docs/ROADMAP.md](docs/ROADMAP.md)). Hoje o serviço já te
 - **CORS** só para as origens listadas em `CORS_ALLOWED_ORIGINS`;
 - **regra única de texto** de entrada: recusa HTML e caracteres de controle e limita o tamanho;
 - **logs em JSON**, uma linha por registro, sem senha, token, corpo nem dado pessoal;
+- **cadastro de profissionais de saúde** em `/api/v1/profissionais/`: criar, buscar, listar
+  (paginada, ordenada e com filtros), atualizar e excluir, com nome social como identificação
+  principal, sem nome civil, unicidade de registro e e-mail (409) e exclusão lógica;
 - **produção endurecida**: HTTPS obrigatório, HSTS e cookies seguros, conferidos pela checagem de
   segurança do Django na CI;
 - verificação automática (GitHub Actions) de lint, formatação, checagem de produção, testes com
@@ -145,6 +149,12 @@ Códigos que a spec 002 fez aparecer:
 | `throttled` | 429 | limite de requisições excedido; o cabeçalho `Retry-After` diz em quantos segundos tentar de novo |
 | `validation_error` | 400 | campo inválido, inclusive texto com HTML ou caractere de controle |
 
+Código que a spec 003 fez aparecer:
+
+| Código | Status | Quando |
+| --- | --- | --- |
+| `conflict` | 409 | o dado conflita com um cadastro existente (registro profissional ou e-mail de outro profissional ativo); `details` traz os campos em conflito |
+
 Toda resposta 401 traz `WWW-Authenticate: Bearer realm="api"`. A mensagem é sempre a da tabela
 do projeto, em português, sem o motivo técnico da biblioteca de JWT.
 
@@ -186,10 +196,103 @@ Também não há logout nem revogação de token nesta versão (melhoria M-001).
 curl -i -H "Authorization: Bearer <access>" http://localhost:8000/api/v1/<rota>/
 ```
 
-As primeiras rotas protegidas de domínio (profissionais) chegam na spec 003; até lá, o uso do
-token é provado pelos testes automatizados. Sem o cabeçalho, qualquer rota protegida responde
-401 `not_authenticated`. O health ignora o cabeçalho: um token inválido enviado a ele continua
-recebendo 200.
+As rotas de profissionais (seção abaixo) são as primeiras rotas protegidas de domínio. Sem o
+cabeçalho, qualquer rota protegida responde 401 `not_authenticated`. O health ignora o
+cabeçalho: um token inválido enviado a ele continua recebendo 200.
+
+## Profissionais
+
+Cadastro das pessoas profissionais de saúde que atendem pela Lacrei Saúde (spec
+`003-profissionais`). Todas as rotas exigem `Authorization: Bearer <access>`; sem ele, 401.
+
+| Método | Rota | Sucesso | Erros possíveis |
+| --- | --- | --- | --- |
+| `GET` | `/api/v1/profissionais/` | 200 lista paginada | 400, 401, 404 (página), 429 |
+| `POST` | `/api/v1/profissionais/` | 201 cadastro | 400, 401, 409, 429 |
+| `GET` | `/api/v1/profissionais/<id>/` | 200 cadastro | 401, 404, 429 |
+| `PUT` | `/api/v1/profissionais/<id>/` | 200 cadastro | 400, 401, 404, 409, 429 |
+| `PATCH` | `/api/v1/profissionais/<id>/` | 200 cadastro | 400, 401, 404, 409, 429 |
+| `DELETE` | `/api/v1/profissionais/<id>/` | 204 sem corpo | 401, 404, 429 |
+
+Outros métodos respondem 405. `<id>` é um UUID gerado pela API; um `<id>` que não é UUID, que não
+existe ou de cadastro excluído responde 404.
+
+**Campos** (contrato completo em
+[specs/003-profissionais/contracts/profissionais.md](specs/003-profissionais/contracts/profissionais.md)):
+
+| Campo | Obrigatório | Regra |
+| --- | --- | --- |
+| `nome_social` | sim | até 120 caracteres; é o campo principal de identificação |
+| `pronomes` | não | até 30 (ex.: `ela/dela`) |
+| `profissao` | sim | um código: `medicina`, `psicologia`, `enfermagem`, `nutricao`, `fisioterapia`, `odontologia`, `fonoaudiologia`, `terapia_ocupacional`, `servico_social`, `outra` |
+| `registro_profissional` | sim | até 30 (ex.: `CRP 06/12345`) |
+| `logradouro`, `numero`, `bairro`, `cidade` | sim | até 200, 20, 100 e 100 |
+| `complemento` | não | até 100 |
+| `uf` | sim | sigla de uma das 27 UFs, em qualquer caixa (guardada em maiúsculas) |
+| `cep` | sim | 8 dígitos, sem hífen |
+| `email` | sim | formato de e-mail, até 254 |
+| `telefone` | não | 10 ou 11 dígitos (DDD + número), só números |
+
+- **Não existe campo de nome civil**: enviado, ele é ignorado e não é gravado, como qualquer campo
+  desconhecido. `id`, `criado_em` e `atualizado_em` são só de leitura.
+- Todo texto passa pela regra de texto da spec 002 (espaços nas pontas removidos; HTML e
+  caracteres de controle recusados com 400). Opcionais não preenchidos voltam como `""`.
+- **Unicidade (409 `conflict`)**: registro profissional e e-mail são únicos entre os cadastros
+  ativos. O registro é comparado sem diferença de maiúsculas, minúsculas e espaços (`CRP 06/12345`
+  e `crp06/12345` são o mesmo); o e-mail, sem diferença de maiúsculas e minúsculas. O 409 traz em
+  `details` só os campos em conflito, sem dados do outro cadastro. Dois pedidos simultâneos com o
+  mesmo dado resultam em 1 cadastro e 1 resposta 409 (garantido por índice único no banco).
+- **Exclusão lógica**: `DELETE` marca o cadastro como inativo e responde 204. Ele some da lista e
+  responde 404 em todas as rotas, mas os dados ficam guardados para o histórico de consultas (spec
+  004). O mesmo registro e e-mail podem ser usados num cadastro novo. Não há reativação.
+
+**Lista**: `GET /api/v1/profissionais/` aceita, combináveis entre si:
+
+| Parâmetro | Efeito | Inválido |
+| --- | --- | --- |
+| `page` | número da página (a partir de 1) | 404 `not_found` |
+| `page_size` | itens por página, padrão 20, máximo 100 | acima de 100 vira 100; não inteiro positivo vira 20 |
+| `profissao` | código exato da lista | 400 |
+| `uf` | sigla, em qualquer caixa | 400 |
+| `cidade` | nome exato, sem diferença de caixa (acentos contam) | 400 se HTML ou acima de 100 |
+| `q` | trecho do nome social, sem diferença de caixa (acentos contam) | 400 se HTML ou acima de 120 |
+| `ordering` | `nome_social`, `criado_em`, `atualizado_em`, com `-` para decrescente, separados por vírgula | 400 |
+
+A ordem padrão é por nome social em ordem alfabética do português (`Álvaro`, `ana`, `Ana`,
+`Bruno`), usando a collation ICU `pt-BR-x-icu` do PostgreSQL; toda ordem termina pelo `id`, para a
+paginação não repetir nem pular cadastros. A resposta traz `count`, `next`, `previous` e
+`results`. E-mail, telefone e registro não são filtros, para não levar dado de contato à URL.
+
+**Exemplos** (shell POSIX, como o Git Bash; o token vem da seção Autenticação). No Windows, o
+`curl` do Git Bash não envia em UTF-8 os acentos de um `-d` (a API responde 400 `parse_error`):
+grave o corpo num arquivo UTF-8 e use `--data-binary @corpo.json` (erro E-013).
+
+```bash
+AUTH="Authorization: Bearer <access>"
+
+# Criar
+curl -s -X POST http://localhost:8000/api/v1/profissionais/ -H "$AUTH" \
+  -H "Content-Type: application/json" -d '{
+    "nome_social": "Ana Souza", "pronomes": "ela/dela", "profissao": "psicologia",
+    "registro_profissional": "CRP 06/12345", "logradouro": "Rua Augusta", "numero": "1500",
+    "bairro": "Consolação", "cidade": "São Paulo", "uf": "SP", "cep": "01310100",
+    "email": "ana@exemplo.org"
+  }'
+# 201 {"id": "<uuid>", "nome_social": "Ana Souza", ..., "complemento": "", "telefone": ""}
+
+# Listar com filtro e ordem
+curl -s "http://localhost:8000/api/v1/profissionais/?profissao=psicologia&uf=sp&ordering=-criado_em" -H "$AUTH"
+
+# Atualizar só o telefone
+curl -s -X PATCH http://localhost:8000/api/v1/profissionais/<id>/ -H "$AUTH" \
+  -H "Content-Type: application/json" -d '{"telefone": "11999990000"}'
+
+# Excluir (204 sem corpo)
+curl -i -X DELETE http://localhost:8000/api/v1/profissionais/<id>/ -H "$AUTH"
+```
+
+Roteiro completo de validação em
+[specs/003-profissionais/quickstart.md](specs/003-profissionais/quickstart.md).
 
 ## Limites de requisição
 
@@ -286,6 +389,7 @@ com três jobs independentes que precisam passar:
 - [docs/DECISOES_E_ERROS.md](docs/DECISOES_E_ERROS.md): índice das decisões, erros encontrados,
   melhorias e dependências.
 - [docs/adr/](docs/adr/): uma decisão técnica por arquivo, com o que abrimos mão.
-- [specs/001-fundacao/](specs/001-fundacao/) e
-  [specs/002-seguranca-auth-logs/](specs/002-seguranca-auth-logs/): especificação, plano e
-  contratos desta versão.
+- [specs/001-fundacao/](specs/001-fundacao/),
+  [specs/002-seguranca-auth-logs/](specs/002-seguranca-auth-logs/) e
+  [specs/003-profissionais/](specs/003-profissionais/): especificação, plano e contratos desta
+  versão.

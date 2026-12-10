@@ -23,6 +23,10 @@ Cada decisão tem um arquivo próprio em `docs/adr/`. Esta tabela é o índice.
 | [0013](adr/0013-limites-nativos-com-contagem-em-memoria.md) | Limites nativos do DRF com contagem em memória e proxies declarados | Limite multiplicado pelo número de workers e zerado ao reiniciar | 002 | aceita |
 | [0014](adr/0014-logs-json-com-excecao-sem-mensagem.md) | Logs em JSON com formatter próprio, lista fechada de chaves e exceções sem mensagem | Mensagem da exceção não ajuda a depurar; linhas do gunicorn em texto | 002 | aceita |
 | [0015](adr/0015-endurecimento-de-producao-e-check-deploy-na-ci.md) | Endurecimento de produção (HTTPS, HSTS de 1 ano, cookies seguros) e `check --deploy --fail-level WARNING` na CI | HSTS longo difícil de desfazer; health isento do redirecionamento | 002 | aceita |
+| [0016](adr/0016-cadastro-de-profissionais-com-nome-social-e-listas-fechadas.md) | Cadastro de profissionais com nome social, campos planos e listas fechadas de profissão e UF | Profissão nova exige nova versão; CEP e telefone sem máscara; endereço só brasileiro | 003 | aceita |
+| [0017](adr/0017-unicidade-de-registro-e-email-com-restricao-parcial-e-409.md) | Unicidade de registro e e-mail com restrição parcial no banco e 409 `conflict` | Só o espaço U+0020 é ignorado; registro não validado no conselho; o 409 revela que o dado existe | 003 | aceita |
+| [0018](adr/0018-exclusao-logica-e-recusa-por-consultas-futuras.md) | Exclusão lógica de profissionais e recusa por consultas futuras (regra para a 004) | Dados de quem saiu guardados sem prazo (M-012); recadastro gera outro `id` | 003 | aceita |
+| [0019](adr/0019-lista-paginada-ordenada-com-icu-e-filtrada-sem-dependencias.md) | Lista paginada, ordenada com collation ICU `pt-BR-x-icu` e filtrada sem dependências | `COUNT(*)` por página; acentos contam em `cidade` e `q`; depende de ICU em produção (M-010) | 003 | aceita |
 
 <!-- uma linha por ADR, na ordem de criação; ex.:
 | [0001](adr/0001-autenticacao-jwt.md) | Autenticação com JWT (simplejwt) | Sem revogação de token nesta versão | 002 | aceita |
@@ -201,6 +205,39 @@ exata do Python.
 - **Como evitar:** conferir `git diff` de documentação antes do commit, não só testes e lint.
 - **Origem:** Claude Code
 
+### E-013 — Corpo com acento enviado pelo `curl` do Git Bash chegava como JSON inválido
+- **Data / spec:** 2026-12-09 · 003
+- **Sintoma:** na validação do quickstart (T023), o passo 4 (`-d` com `"Consolação"` e
+  `"São Paulo"`) respondeu 400 `parse_error`; o mesmo corpo sem acento respondia 201.
+- **Causa raiz:** o `curl` do Git for Windows (`/mingw64/bin/curl`, 8.7.1) recebe os argumentos
+  convertidos para a página de código ANSI do Windows; o `ç` sai como um byte que não é UTF-8
+  válido, e o parser JSON recusa o corpo. A API está correta: o mesmo corpo lido de um arquivo
+  UTF-8 com `--data-binary @arquivo` respondeu 201.
+- **Correção:** nota no quickstart da 003 (pré-requisitos) e no README (exemplos de
+  profissionais) para usar `--data-binary @corpo.json` no Windows (commit
+  `docs(profissionais): corpo com acento por arquivo UTF-8 no curl do Git Bash`).
+- **Como evitar:** exemplos de `curl` com texto acentuado citam a alternativa por arquivo; a
+  validação do quickstart no Windows usa arquivo.
+- **Origem:** ambiente (Git Bash no Windows), encontrado pelo Claude Code
+
+### E-014 — Atualização podia reativar um cadastro excluído
+- **Data / spec:** 2026-12-10 · 003
+- **Sintoma:** na revisão do PR #4 (`/code-review high`): se um DELETE acontecesse entre a
+  leitura do cadastro pela view (`get_object`) e o `save()` de um PUT/PATCH, o cadastro voltava
+  a ficar ativo e a aparecer na lista, contra o FR-012. Dois PATCHes simultâneos em campos
+  diferentes também desfaziam um ao outro. Os 308 testes passavam, porque nenhum simulava a
+  gravação de outro pedido nesse intervalo.
+- **Causa raiz:** `atualizar_profissional` chamava `profissional.save()` sem `update_fields` e
+  sem trava; o `UPDATE` gravava todas as colunas com os valores lidos antes, inclusive
+  `ativo=True`.
+- **Correção:** o serviço relê a linha com `select_for_update()` filtrando `ativo=True` (senão,
+  404) e grava só os campos enviados mais `atualizado_em` (commit
+  `fix(profissionais): atualização não reativa cadastro excluído`).
+- **Como evitar:** dois testes em `apps/profissionais/tests/test_services.py` simulam a exclusão
+  e a gravação de outro pedido entre a leitura e a atualização; os dois falham no código
+  antigo. Na spec 004, atualização de consulta segue o mesmo padrão (trava + `update_fields`).
+- **Origem:** Claude Code (código da 003), encontrado pelo Claude Code na revisão do PR
+
 ### Desvios do `tasks.md` na spec 002
 1. **Contrato `texto.md`:** citava "Este campo não pode ser em branco." como a mensagem do DRF
    para campo vazio, mas a tradução pt-BR do DRF 3.18 é "Este campo pode não estar em branco."
@@ -216,6 +253,27 @@ exata do Python.
    `config.settings.production` (importado com ambiente controlado), em vez de repetir os valores
    num `override_settings`; assim testam a configuração real de produção.
 
+### Desvios do `tasks.md` na spec 003
+1. **T004:** o teste existente `test_apiexception_fora_da_tabela_usa_default_code_e_mensagem_generica`
+   usava `conflict` como exemplo de código fora da tabela de mensagens; com `conflict` na tabela,
+   ele passou a usar `codigo_fora_da_tabela`, mantendo o que testa.
+2. **T007:** dois testes extras (`test_criar_sem_conflito_grava_ativo` e
+   `test_atualizar_quando_o_banco_recusa_converte_em_conflict_error`).
+3. **T008:** CEP e telefone validados com `[0-9]` em vez de `\d`: em Python, `\d` aceita dígitos
+   de outros alfabetos (`٠١٢٣٤٥٦٧` passaria como CEP). Testes extras: CEP com dígitos arábicos,
+   e-mail acima de 254 caracteres, profissão enviada pelo rótulo (`Nutrição`) e telefone com 10 e
+   11 dígitos aceito.
+4. **T012:** o `FiltroProfissionais` só age na ação `list`. O `get_object` do DRF também passa
+   pelos `filter_backends`, e sem isso `GET /profissionais/<id>/?uf=XX` responderia 400 em vez de
+   ignorar o parâmetro (teste `test_parametros_da_lista_sao_ignorados_no_detalhe`). Testes
+   extras: `page_size` inválido, `page=0`, `cidade` não casa por parte, `cidade` e `q` acima do
+   tamanho e parâmetro desconhecido ignorado. No teste de ordem, `ana` vem antes de `Ana` pela
+   própria collation ICU (determinística: minúscula antes de maiúscula no 3º nível), e não pelo
+   desempate por `id` que a tarefa previa; a ordem esperada é a mesma do contrato.
+5. **T017:** a captura de logs inclui também `django.request`, que tem `propagate: False` nas
+   settings e não chegaria ao logger `django`.
+6. **T019:** o `AGENTS.md` passou a citar `services.py` e `filtros.py` de `apps/profissionais/`.
+
 ## Melhorias propostas
 
 | ID | Melhoria | Motivo | Esforço (P/M/G) | Prioridade |
@@ -229,6 +287,10 @@ exata do Python.
 | M-007 | Cache compartilhado para os limites de requisição e `THROTTLE_NUM_PROXIES` da plataforma | Com contagem em memória, o limite efetivo é multiplicado pelo número de workers e instâncias e zera ao reiniciar; atrás do proxy, `0` contaria todos como o IP do proxy (ADR 0013) | P | Alta (na 005) |
 | M-008 | Retirar a exceção do health no redirecionamento para HTTPS | O health responde por HTTP puro em produção só porque ainda não se conhece a plataforma; confirmar as verificações internas e retirar (ADR 0015) | P | Média (na 005) |
 | M-009 | Schema OpenAPI das rotas de token e das respostas 401 e 429 | Constituição P7, seção Vigência: vale a partir da 005; até lá o contrato vive em `specs/002-seguranca-auth-logs/contracts/` | P | Alta (na 005) |
+| M-010 | Confirmar a collation ICU `pt-BR-x-icu` no PostgreSQL de produção (Neon) | A lista de profissionais ordena com `Collate(..., "pt-BR-x-icu")`; sem ICU a consulta falha (ADR 0019) | P | Alta (na 005) |
+| M-011 | Schema OpenAPI das rotas de profissionais e do 409 `conflict` | Constituição P7, seção Vigência: vale a partir da 005, junto de M-004 e M-009; até lá o contrato vive em `specs/003-profissionais/contracts/` | P | Alta (na 005) |
+| M-012 | Política de retenção dos cadastros inativos de profissionais | A exclusão lógica guarda nome social, endereço e contato de quem saiu sem prazo (P5, LGPD); por exemplo, anonimizar contato e endereço depois de N anos sem consulta (ADR 0018) | M | Média |
+| M-013 | Busca e filtro de cidade sem diferença de acentos | Hoje `Sao Paulo` não encontra `São Paulo`; exigiria a extensão `unaccent` ou uma collation não determinística (ADR 0019); só se for pedido | P | Baixa |
 
 ## Dependências adicionadas
 
@@ -242,6 +304,10 @@ exata do Python.
 | `coverage` (dev) | `~7.18.0` | Cobertura com `fail_under = 70` (P2) | 001 |
 | `djangorestframework-simplejwt` | `~5.5.1` | Autenticação JWT pedida na spec: obter e renovar token, tokens sem estado com expiração, sem tabela nova (ADR 0010). Traz `pyjwt` como dependência transitiva | 002 |
 | `django-cors-headers` | `~4.9.0` | CORS com preflight, `Vary: Origin` e cabeçalhos de resposta testados, só para as origens listadas (ADR 0012) | 002 |
+
+A spec 003 não acrescentou dependência: filtros, ordem e paginação usam só Django e DRF.
+`django-filter` foi considerada e descartada (dependência nova para 4 filtros simples, e a ordem
+inválida ainda precisaria de 400 próprio; R7 da spec 003 e ADR 0019).
 
 ## Emendas da constituição
 
