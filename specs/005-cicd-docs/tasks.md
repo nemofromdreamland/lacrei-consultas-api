@@ -276,7 +276,7 @@ quickstart C12 a C15.
   - Função ainda sem uso; verificação: suíte verde.
   - Cobre: FR-004 (parte), R5.
   - Commit: `build(config): leitor de DATABASE_URL com TLS opcional`
-- [ ] T014 [US1] Testes da função em `apps/core/tests/test_database_url.py` (`APITestCase`, `mock.patch.dict(os.environ, ...)`):
+- [X] T014 [US1] Testes da função em `apps/core/tests/test_database_url.py` (`APITestCase`, `mock.patch.dict(os.environ, ...)`):
   - `test_sem_database_url_devolve_none` (ausente e vazia);
   - `test_le_usuario_senha_host_porta_e_banco` (com senha que tem `%40` decodificada para `@`);
   - `test_porta_padrao_e_5432`;
