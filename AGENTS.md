@@ -3,7 +3,9 @@
 API RESTful (Django 5.2 + DRF) para gerenciar profissionais de saúde e consultas, com JWT, PostgreSQL, Docker e CI no GitHub Actions. Desafio técnico da Lacrei Saúde: código é cuidado.
 
 ## Stack e versões
-Definidas no `plan.md` da spec 001: Python 3.13 · Django 5.2 LTS · DRF 3.18 · psycopg 3 · gunicorn · PostgreSQL 17 (`postgres:17-alpine`) · imagem `python:3.13-slim` · Poetry 2.0 · Ruff (versão fixa) · coverage 7. A spec 002 (`plan.md`) acrescenta djangorestframework-simplejwt 5.5 (JWT) e django-cors-headers 4.9 (CORS). A spec 003 não acrescenta dependência (filtros e paginação nativos do DRF, sem django-filter) e ordena nomes com a collation ICU `pt-BR-x-icu` do PostgreSQL. O `manage.py` lê o `.env` local e usa `config.settings.test` automaticamente no subcomando `test`.
+Definidas no `plan.md` da spec 001: Python 3.13 · Django 5.2 LTS · DRF 3.18 · psycopg 3 · gunicorn · PostgreSQL 17 (`postgres:17-alpine`) · imagem `python:3.13-slim` · Poetry 2.0 · Ruff (versão fixa) · coverage 7. A spec 002 (`plan.md`) acrescenta djangorestframework-simplejwt 5.5 (JWT) e django-cors-headers 4.9 (CORS). A spec 003 não acrescenta dependência (filtros e paginação nativos do DRF, sem django-filter) e ordena nomes com a collation ICU `pt-BR-x-icu` do PostgreSQL. A spec 004 também não acrescenta
+dependência nem extensão do PostgreSQL: a sobreposição de consultas é garantida por trava
+(`select_for_update`) na linha da pessoa profissional. O `manage.py` lê o `.env` local e usa `config.settings.test` automaticamente no subcomando `test`.
 
 ## Fontes de verdade (nesta ordem)
 1. `.specify/memory/constitution.md` — princípios inegociáveis.

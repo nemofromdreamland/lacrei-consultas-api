@@ -45,7 +45,7 @@ atendida.
   agendada que ainda não começou pode ser cancelada ou alterada, senão 409 (detalhe em FR-009 e
   FR-010).
 - Q: Como a pessoa cliente busca as consultas de uma pessoa profissional? → A: Filtro na lista,
-  `GET /api/v1/consultas/?profissional=<id>`, combinável com `inicio_de`, `inicio_ate` e `status`;
+  `GET /api/v1/consultas/?profissional=<id>`, combinável com `inicio_de`, `inicio_ate` e `situacao`;
   identificador inexistente devolve 200 com lista vazia, fora do formato responde 400, e cadastro
   inativo continua mostrando o histórico; sem rota aninhada (detalhe em FR-013 e FR-014).
 - Q: Com quanta antecedência e até quão longe no futuro uma consulta pode ser agendada ou
@@ -146,7 +146,7 @@ conferir o recorte.
 4. **Given** uma pessoa profissional excluída com consultas passadas, **When** a pessoa lista com
    `profissional=<id dela>`, **Then** as consultas passadas aparecem: o histórico continua
    disponível.
-5. **Given** `profissional=abc`, `inicio_de=31/02/2027`, `status=perdida`, `ordering=paciente` ou
+5. **Given** `profissional=abc`, `inicio_de=31/02/2027`, `situacao=perdida`, `ordering=paciente` ou
    `inicio_de` depois de `inicio_ate`, **When** a pessoa lista, **Then** recebe 400 no envelope
    com o parâmetro em `details`; com `page=999`, recebe 404; nunca 500.
 6. **Given** um identificador de profissional que não existe, **When** a pessoa lista com ele,
@@ -319,11 +319,11 @@ e conferir o 409; cancelar a consulta e conferir que a exclusão passa a respond
     quem saiu continua disponível); identificador que não existe devolve lista vazia;
   - `inicio_de` e `inicio_ate`: datas (sem hora) no horário de Brasília, incluídas, que limitam o
     início da consulta;
-  - `status`: `agendada` ou `cancelada`.
+  - `situacao`: `agendada` ou `cancelada`.
   Parâmetro vazio é ignorado. O nome da pessoa atendida NÃO DEVE ser filtro, para não levar dado
   de saúde à URL.
 - **FR-014**: `profissional` fora do formato de identificador, data inválida, `inicio_de` depois de
-  `inicio_ate` ou `status` fora da lista DEVEM responder 400 com o parâmetro em `details`. Nenhum
+  `inicio_ate` ou `situacao` fora da lista DEVEM responder 400 com o parâmetro em `details`. Nenhum
   parâmetro de lista PODE resultar em 500. Os parâmetros de lista só valem na lista; na busca, na
   atualização e no cancelamento de uma consulta são ignorados.
 
