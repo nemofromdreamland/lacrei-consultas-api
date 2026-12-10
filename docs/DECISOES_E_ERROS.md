@@ -21,6 +21,8 @@ Cada decisão tem um arquivo próprio em `docs/adr/`. Esta tabela é o índice.
 | [0011](adr/0011-regra-de-texto-com-senha-isenta.md) | Regra única de texto que recusa HTML e caracteres de controle, com senha isenta (P3 1.2.0) | Recusa em vez de limpeza; falsos positivos como `<a`; caracteres `Cf` passam | 002 | aceita |
 | [0012](adr/0012-cors-com-origens-validadas-na-inicializacao.md) | CORS com django-cors-headers e origens validadas na inicialização | Dependência nova; sem curingas de subdomínio; preflight sem corpo | 002 | aceita |
 | [0013](adr/0013-limites-nativos-com-contagem-em-memoria.md) | Limites nativos do DRF com contagem em memória e proxies declarados | Limite multiplicado pelo número de workers e zerado ao reiniciar | 002 | aceita |
+| [0014](adr/0014-logs-json-com-excecao-sem-mensagem.md) | Logs em JSON com formatter próprio, lista fechada de chaves e exceções sem mensagem | Mensagem da exceção não ajuda a depurar; linhas do gunicorn em texto | 002 | aceita |
+| [0015](adr/0015-endurecimento-de-producao-e-check-deploy-na-ci.md) | Endurecimento de produção (HTTPS, HSTS de 1 ano, cookies seguros) e `check --deploy --fail-level WARNING` na CI | HSTS longo difícil de desfazer; health isento do redirecionamento | 002 | aceita |
 
 <!-- uma linha por ADR, na ordem de criação; ex.:
 | [0001](adr/0001-autenticacao-jwt.md) | Autenticação com JWT (simplejwt) | Sem revogação de token nesta versão | 002 | aceita |
