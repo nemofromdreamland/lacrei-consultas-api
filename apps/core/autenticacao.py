@@ -3,13 +3,15 @@
 Ajustes sobre o simplejwt: o nome de usuário passa pela regra de texto, a senha só tem tamanho
 máximo (exceção da P3 desde a constituição 1.2.0) e a renovação de token de conta apagada vira
 401 em vez de 500. As views herdam authentication_classes = () e permission_classes = () do
-simplejwt: são as únicas rotas públicas além do health.
+simplejwt: são as únicas rotas públicas além do health. O pedido de token tem limite próprio por
+IP (escopo auth_token, ADR 0013); a renovação fica com o limite anônimo global.
 """
 
 from typing import Any
 
 from django.core.exceptions import ObjectDoesNotExist
 from rest_framework.exceptions import AuthenticationFailed
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework_simplejwt.serializers import (
     PasswordField,
     TokenObtainPairSerializer,
@@ -47,9 +49,15 @@ class RenovarTokenSerializer(TokenRefreshSerializer):
 
 
 class ObterTokenView(TokenObtainPairView):
-    """POST /api/v1/auth/token/: troca usuário e senha por um par de tokens."""
+    """POST /api/v1/auth/token/: troca usuário e senha por um par de tokens.
+
+    Só o limite auth_token, por IP, no lugar dos globais. Ele é checado antes da senha, então
+    tentativas com credenciais erradas também contam (força bruta).
+    """
 
     serializer_class = ObterTokenSerializer
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth_token"
 
 
 class RenovarTokenView(TokenRefreshView):

@@ -12,9 +12,13 @@ class HealthView(APIView):
 
     Com o banco indisponível responde 503 com o próprio corpo de saúde, não com o envelope de
     erro (exceção prevista em P4 desde a constituição 1.1.0).
+
+    Sem autenticação (com o JWT global, um token inválido daria 401 aqui) e sem limite de
+    requisições (FR-011), para o monitoramento nunca ser bloqueado.
     """
 
     authentication_classes = []
+    throttle_classes = []
     permission_classes = [AllowAny]
     http_method_names = ["get"]
 
