@@ -90,14 +90,14 @@ class ExceptionHandlerTests(APITestCase):
         self.assertEqual(response.data["error"]["message"], MENSAGENS["not_found"])
 
     def test_apiexception_fora_da_tabela_usa_default_code_e_mensagem_generica(self):
-        class Conflito(exceptions.APIException):
+        class ForaDaTabela(exceptions.APIException):
             status_code = status.HTTP_409_CONFLICT
             default_detail = "texto técnico"
-            default_code = "conflict"
+            default_code = "codigo_fora_da_tabela"
 
-        response = self._tratar(Conflito())
+        response = self._tratar(ForaDaTabela())
         self.assertEqual(response.status_code, 409)
-        self.assertEqual(response.data["error"]["code"], "conflict")
+        self.assertEqual(response.data["error"]["code"], "codigo_fora_da_tabela")
         self.assertEqual(
             response.data["error"]["message"], "Não foi possível concluir a requisição."
         )
@@ -265,6 +265,17 @@ class ErrosPontaAPontaTests(EnvelopeAssertionsMixin, APITestCase):
         erro = self.assertEnvelope(response, 404, "not_found")
         self.assertEqual(response["X-Request-ID"], "avaliacao-001")
         self.assertEqual(erro["request_id"], "avaliacao-001")
+
+    def test_conflict_error_responde_409_no_envelope_com_details(self):
+        response = self.client.get("/conflito/")
+        erro = self.assertEnvelope(response, 409, "conflict")
+        self.assertEqual(erro["message"], MENSAGENS["conflict"])
+        self.assertEqual(erro["details"], {"campo": ["Mensagem."]})
+
+    def test_conflict_error_sem_details_responde_details_nulo(self):
+        response = self.client.get("/conflito-sem-detalhes/")
+        erro = self.assertEnvelope(response, 409, "conflict")
+        self.assertIsNone(erro["details"])
 
     def test_respostas_de_erro_sao_application_json(self):
         self._capturar("django.request")
