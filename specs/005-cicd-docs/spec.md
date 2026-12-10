@@ -63,7 +63,9 @@ descreve o que já existe e o publica.
   002 com mais de um processo (M-007)? → A: Contagem compartilhada no próprio PostgreSQL (cache
   em banco nativo do Django, sem dependência nem serviço novo), exata entre processos e
   instâncias e preservada em reinícios, com `THROTTLE_NUM_PROXIES` igual ao número de proxies do
-  Render, medido (detalhe em FR-007).
+  Render, medido (detalhe em FR-007). *Ajuste no plan (2026-12-10)*: a documentação do DRF diz
+  que os limites nativos podem deixar passar alguns pedidos a mais quando chegam ao mesmo tempo;
+  "exata" vale para pedidos em sequência (FR-007 e `research.md` R6).
 - Q: Onde as migrations rodam em produção, para rodarem uma única vez por deploy e antes de a
   versão nova receber tráfego (M-005)? → A: Plano gratuito do Render; o job de deploy da CI
   aplica as migrations no Neon logo antes de chamar o gancho de deploy, com a conexão do Neon nos
@@ -296,8 +298,12 @@ testes e faz uma chamada autenticada ao endereço de produção, dentro do tempo
   da plataforma, sem permitir que um cabeçalho forjado pelo cliente troque o IP contado
   (`THROTTLE_NUM_PROXIES` igual ao número de proxies do Render, medido). Em produção, a contagem
   DEVE ficar no próprio banco PostgreSQL, compartilhada entre todos os processos e instâncias e
-  preservada em reinícios e deploys, de modo que o limite efetivo seja exatamente o configurado
-  (ex.: 5 pedidos de token por minuto por IP, não 5 por processo) (M-007, ADR 0013). Local e nos
+  preservada em reinícios e deploys, de modo que o limite efetivo não se multiplique pelo número
+  de processos ou instâncias nem zere a cada deploy (ex.: 5 pedidos de token por minuto por IP,
+  não 5 por processo). Pedidos em sequência DEVEM ser contados exatamente; sob pedidos
+  simultâneos do mesmo cliente, alguns a mais PODEM passar, limitação documentada dos limites
+  nativos do DRF ("may allow a few extra requests through"), registrada no ADR da spec
+  (M-007, ADR 0013). Local e nos
   testes, o comportamento atual (memória e cache desligado, E-008) PODE continuar.
 - **FR-008**: A exceção do health no redirecionamento para HTTPS DEVE ser mantida ou retirada
   conforme a forma como a plataforma confere a saúde do serviço, e a decisão DEVE estar

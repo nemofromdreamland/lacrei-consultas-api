@@ -120,7 +120,7 @@ de virar risco:
 | --- | --- | --- |
 | Pendências de produção entram todas | mantida | A M-010 depende de uma conferência no Neon (quickstart passo 7). Se `pt-BR-x-icu` não existir, é preciso decidir o plano B ([R4](research.md#r4-collation-pt-br-x-icu-no-neon-m-010)). |
 | Deploy por job da CI com o gancho do Render | mantida | O gancho aceita `ref=<sha>`, o que garante o FR-017. A espera usa o health, não a API do Render, para não criar uma terceira credencial. |
-| Contagem dos limites no PostgreSQL, "exata entre processos" | **mantida, com ressalva** | O cache em banco resolve a multiplicação por processos e a perda da contagem no deploy. A documentação do DRF diz que os limites nativos "are open to race conditions, so under high concurrency they may allow a few extra requests through". Pedidos simultâneos do mesmo cliente podem passar alguns a mais. **Sugestão**: ajustar o texto do FR-007 de "exatamente o configurado" para "não multiplicado por processos nem zerado no deploy; sob pedidos simultâneos do mesmo cliente, alguns a mais podem passar (limitação do DRF)". A alternativa é um limitador atômico próprio, fora do plano (melhoria). |
+| Contagem dos limites no PostgreSQL, "exata entre processos" | **mantida; FR-007 ajustado** | O cache em banco resolve a multiplicação por processos e a perda da contagem no deploy. A documentação do DRF diz que os limites nativos "are open to race conditions, so under high concurrency they may allow a few extra requests through". Com a aprovação da pessoa responsável, o FR-007 passou a exigir contagem exata só para pedidos em sequência; sob pedidos simultâneos do mesmo cliente, alguns a mais podem passar. Um limitador atômico próprio fica como melhoria (M-023). |
 | Migrations no job de deploy (plano gratuito) | **confirmada** | Pre-deploy é só de plano pago, e o gratuito não tem shell nem tarefa avulsa ([R1](research.md#r1-o-que-o-plano-gratuito-do-render-permite-confere-o-clarify)). |
 | Documentação pública em todos os ambientes | mantida | As views do drf-spectacular já são `AllowAny` por padrão; falta só `SERVE_AUTHENTICATION = []`. |
 
@@ -271,7 +271,8 @@ Melhorias a registrar (a partir de M-022):
 
 - M-022: Swagger UI servida pela própria API (sidecar com arquivos estáticos), sem script de
   terceiro na origem.
-- M-023: limitador de requisições com contagem atômica, se o FR-007 mantiver "exato".
+- M-023: limitador de requisições com contagem atômica (`F()` numa tabela própria), para que
+  pedidos simultâneos do mesmo cliente também não passem do limite (FR-007 ajustado).
 - M-024: pooler do Neon e `CONN_MAX_AGE`, se houver mais instâncias ou workers.
 - M-025: separar "viva" de "pronta" no health, porque hoje o Render reinicia a instância quando o
   banco cai por mais de 60 s.

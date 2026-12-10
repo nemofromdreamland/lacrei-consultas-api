@@ -210,7 +210,8 @@ Fatos da documentação, que sustentam as decisões dos itens seguintes:
     ([DRF throttling](https://www.django-rest-framework.org/api-guide/throttling/)). O DRF lê a
     lista de horários, acrescenta e grava; dois pedidos simultâneos do mesmo IP podem ler a mesma
     lista.
-- **Impacto no FR-007** (ver "Decisões do clarify" no [plan.md](plan.md)): o cache em banco
+- **Impacto no FR-007** (texto ajustado na spec com a aprovação da pessoa responsável; ver
+  "Decisões do clarify" no [plan.md](plan.md)): o cache em banco
   resolve o que a M-007 aponta (limite multiplicado por processos e instâncias e zerado a cada
   deploy), mas **não** torna a contagem exata sob pedidos simultâneos do mesmo cliente. Pedidos
   em sequência são contados exatamente. Contagem atômica exigiria um limitador próprio com
