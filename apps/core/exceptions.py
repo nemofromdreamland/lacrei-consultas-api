@@ -17,6 +17,7 @@ from rest_framework.views import set_rollback
 from apps.core.request_id import get_request_id
 
 logger = logging.getLogger("api.errors")
+auth_logger = logging.getLogger("api.auth")
 
 MENSAGENS: dict[str, str] = {
     "bad_request": "Requisição inválida.",
@@ -95,6 +96,10 @@ def api_exception_handler(exc: Exception, context: dict[str, Any]) -> Response:
         )
     else:
         corpo = montar_envelope(str(exc.default_code), exc.status_code)
+
+    if exc.status_code == 401:
+        # Só o código do envelope: nada de usuário, senha, token ou cabeçalho (FR-023).
+        auth_logger.warning("Falha de autenticação. código=%s", corpo["error"]["code"])
 
     set_rollback()
     return Response(corpo, status=exc.status_code, headers=headers)

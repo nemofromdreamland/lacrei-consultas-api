@@ -7,7 +7,7 @@ from django.utils import timezone
 from rest_framework.test import APITestCase
 from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 
-from apps.core.tests.utils import EnvelopeAssertionsMixin
+from apps.core.tests.utils import EnvelopeAssertionsMixin, capturar_logs
 
 URL_OBTER = "/api/v1/auth/token/"
 URL_RENOVAR = "/api/v1/auth/token/refresh/"
@@ -30,10 +30,8 @@ class AutenticacaoMixin(EnvelopeAssertionsMixin):
             username="equipe-lacrei", email="equipe@exemplo.org", password=SENHA
         )
 
-    def obter_tokens(self, username: str = "equipe-lacrei", password: str = SENHA):
-        return self.client.post(
-            URL_OBTER, {"username": username, "password": password}, format="json"
-        )
+    def obter_tokens(self, username: str = "equipe-lacrei", senha: str = SENHA):
+        return self.client.post(URL_OBTER, {"username": username, "password": senha}, format="json")
 
 
 class ObterTokenTests(AutenticacaoMixin, APITestCase):
@@ -91,7 +89,7 @@ class ObterTokenTests(AutenticacaoMixin, APITestCase):
         self.assertIn("150", erro["details"]["username"][0])
 
     def test_obter_token_senha_acima_de_128_retorna_400(self):
-        response = self.obter_tokens(password="a" * 129)
+        response = self.obter_tokens(senha="a" * 129)
         erro = self.assertEnvelope(response, 400, "validation_error")
         self.assertIn("128", erro["details"]["password"][0])
 
@@ -177,3 +175,38 @@ class RenovarTokenTests(AutenticacaoMixin, APITestCase):
         refresh = self.obter_tokens().json()["refresh"]
         self.conta.delete()
         self.assertEnvelope(self.renovar(refresh), 401, "authentication_failed")
+
+
+class AvisoDeAutenticacaoTests(AutenticacaoMixin, APITestCase):
+    def test_falha_de_autenticacao_gera_aviso_em_api_auth_com_codigo(self):
+        casos = {
+            "authentication_failed": lambda: self.obter_tokens(senha="senha-errada"),
+            "token_not_valid": lambda: self.client.post(
+                URL_RENOVAR, {"refresh": "nao-e-um-jwt"}, format="json"
+            ),
+        }
+        for codigo, requisitar in casos.items():
+            with self.subTest(codigo=codigo):
+                captura = capturar_logs(self, "api.auth")
+                response = requisitar()
+                avisos = captura.do_logger("api.auth")
+                self.assertEqual(len(avisos), 1)
+                self.assertEqual(avisos[0]["level"], "WARNING")
+                self.assertEqual(avisos[0]["message"], f"Falha de autenticação. código={codigo}")
+                self.assertEqual(avisos[0]["request_id"], response["X-Request-ID"])
+
+    def test_aviso_de_autenticacao_nao_contem_usuario_senha_nem_token(self):
+        captura = capturar_logs(self, "api", "django", "django.request")
+        token = adulterar(self.obter_tokens().json()["refresh"])
+        self.obter_tokens(senha="senha-errada-secreta")
+        self.client.post(URL_RENOVAR, {"refresh": token}, format="json")
+        self.assertEqual(len(captura.do_logger("api.auth")), 2)
+        for proibido in ("equipe-lacrei", "senha-errada-secreta", SENHA, token):
+            self.assertNotIn(proibido, captura.texto)
+        for parte in token.split("."):
+            self.assertNotIn(parte, captura.texto)
+
+    def test_login_bem_sucedido_nao_gera_aviso(self):
+        captura = capturar_logs(self, "api.auth")
+        self.assertEqual(self.obter_tokens().status_code, 200)
+        self.assertEqual(captura.linhas, [])
