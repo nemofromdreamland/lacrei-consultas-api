@@ -168,7 +168,7 @@ com todas as rotas e respostas de erro no envelope; a CI reprova aviso do gerado
 token pela própria página, autorizar e criar uma consulta; gerar o schema com
 `spectacular --validate --fail-on-warn` sem aviso (quickstart A2 e A4).
 
-- [ ] T003 [US2] [compartilhado] Em `config/settings/base.py` (R10, R11):
+- [X] T003 [US2] [compartilhado] Em `config/settings/base.py` (R10, R11):
   - `"drf_spectacular"` ao fim de `INSTALLED_APPS`.
   - `TEMPLATES = [{"BACKEND": "django.template.backends.django.DjangoTemplates", "DIRS": [], "APP_DIRS": True, "OPTIONS": {}}]`, com comentário: só a página da Swagger UI usa template (R11). Se a página exigir algum *context processor*, acrescentar só o necessário e anotar no handoff.
   - No `REST_FRAMEWORK`: `"DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema"` (troca para a classe própria na T008, para este commit não depender de código que ainda não existe).

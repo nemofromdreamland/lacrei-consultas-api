@@ -36,6 +36,7 @@ INSTALLED_APPS = [
     "apps.core",
     "apps.profissionais",
     "apps.consultas",
+    "drf_spectacular",
 ]
 
 MIDDLEWARE = [
@@ -50,6 +51,17 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 CSRF_FAILURE_VIEW = "apps.core.exceptions.csrf_failure"
+
+# Só a página da Swagger UI (/api/v1/docs/) usa template (research.md R11 da spec 005); o resto
+# da API responde JSON.
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [],
+        "APP_DIRS": True,
+        "OPTIONS": {},
+    }
+]
 
 ROOT_URLCONF = "config.urls"
 WSGI_APPLICATION = "config.wsgi.application"
@@ -85,6 +97,7 @@ REST_FRAMEWORK = {
         "rest_framework_simplejwt.authentication.JWTAuthentication",
     ],
     "EXCEPTION_HANDLER": "apps.core.exceptions.api_exception_handler",
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     # Limites (ADR 0013): anônimo por IP, autenticado por conta; o pedido de token usa o escopo
     # auth_token na própria view. Taxas validadas aqui, senão o DRF só falharia com 500.
     "DEFAULT_THROTTLE_CLASSES": [
@@ -120,6 +133,44 @@ CORS_ALLOWED_ORIGINS = env_origins()
 CORS_ALLOW_CREDENTIALS = False
 CORS_ALLOW_HEADERS = (*default_headers, "x-request-id")
 CORS_EXPOSE_HEADERS = ["X-Request-ID"]
+
+# Schema OpenAPI e Swagger UI (research.md R10 e R11 da spec 005). As duas rotas são públicas
+# (exceção "documentação da API" da P3) e ignoram o token do cabeçalho, como o health.
+SPECTACULAR_SETTINGS = {
+    "TITLE": "API de Consultas · Lacrei Saúde",
+    "DESCRIPTION": (
+        "API para gerenciar pessoas profissionais de saúde e as consultas marcadas com elas.\n\n"
+        "**Autenticação**: obtenha um token em `POST /api/v1/auth/token/` e envie o token de "
+        "acesso no cabeçalho `Authorization: Bearer <token de acesso>`. O token de acesso vale "
+        "15 min; renove em `POST /api/v1/auth/token/refresh/`. Só o health, as rotas de token e "
+        "esta documentação dispensam token.\n\n"
+        "**Erros**: toda resposta de erro usa o envelope "
+        '`{"error": {"code", "message", "details", "request_id"}}`. O `request_id` também volta '
+        "no cabeçalho `X-Request-ID` e liga a resposta ao log. A única exceção é o 503 do health, "
+        "que responde com o próprio corpo de saúde.\n\n"
+        "**Métodos não aceitos**: um método que a rota não aceita (por exemplo, `DELETE` numa "
+        "lista) responde 405 `method_not_allowed` no mesmo envelope. Esse 405 não é repetido em "
+        "cada operação.\n\n"
+        "**Limites de requisição**: 5 pedidos de token por minuto por IP, 60 pedidos por hora "
+        "por IP sem token e 1000 pedidos por hora por conta. Acima do limite, a resposta é 429 "
+        "`throttled` no envelope, com o cabeçalho `Retry-After`.\n\n"
+        "**Paginação**: as listas devolvem `count`, `next`, `previous` e `results`, com 20 itens "
+        "por página; `page_size` escolhe até 100. Página inexistente responde 404."
+    ),
+    # Versão das rotas, não do código; o commit publicado aparece no `version` do health.
+    "VERSION": "v1",
+    "SERVE_INCLUDE_SCHEMA": False,
+    "SERVE_PERMISSIONS": ["rest_framework.permissions.AllowAny"],
+    "SERVE_AUTHENTICATION": [],
+    "COMPONENT_SPLIT_REQUEST": True,
+    # Swagger UI do CDN com versão fixa (R11); o sidecar exigiria servir estáticos (M-022).
+    "SWAGGER_UI_DIST": "https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.33.1",
+    "SWAGGER_UI_FAVICON_HREF": (
+        "https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.33.1/favicon-32x32.png"
+    ),
+    # O token colado na página não fica no localStorage do navegador.
+    "SWAGGER_UI_SETTINGS": {"persistAuthorization": False},
+}
 
 LANGUAGE_CODE = "pt-br"
 TIME_ZONE = "America/Sao_Paulo"
