@@ -523,7 +523,7 @@ poetry run ruff format --check .
 
 Os testes rodam sempre contra PostgreSQL (nunca SQLite). O `manage.py` usa as settings de teste
 automaticamente no subcomando `test`. A cobertura mínima é 70% (o relatório reprova abaixo
-disso); ao fim da spec 004, são 425 testes e a cobertura total está em 99%.
+disso); ao fim da spec 005, são 493 testes e a cobertura total está em 99%.
 
 ## O que a CI verifica
 
