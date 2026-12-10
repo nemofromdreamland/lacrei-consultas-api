@@ -332,7 +332,7 @@ quickstart C12 a C15.
   - Verificação: suíte verde; `check --deploy` sem alertas.
   - Cobre: FR-007 (contagem no banco), M-007; R6.
   - Commit: `build(config): limites de requisição contados em cache no banco em produção`
-- [ ] T023 [US1] [compartilhado] Em `config/settings/production.py`, atualizar só o comentário de `SECURE_REDIRECT_EXEMPT` (M-008, R7, armadilha 5): a exceção fica porque a verificação de saúde do Render conta 3xx como saudável; sem ela, uma versão sem banco responderia 301 e entraria no tráfego; o público não alcança HTTP puro porque a borda do Render redireciona para HTTPS. Valor da setting sem mudança (o teste `test_producao_define_redirect_hsts_proxy_e_cookies_seguros` continua igual).
+- [X] T023 [US1] [compartilhado] Em `config/settings/production.py`, atualizar só o comentário de `SECURE_REDIRECT_EXEMPT` (M-008, R7, armadilha 5): a exceção fica porque a verificação de saúde do Render conta 3xx como saudável; sem ela, uma versão sem banco responderia 301 e entraria no tráfego; o público não alcança HTTP puro porque a borda do Render redireciona para HTTPS. Valor da setting sem mudança (o teste `test_producao_define_redirect_hsts_proxy_e_cookies_seguros` continua igual).
   - Cobre: FR-008, FR-011; M-008.
   - Commit: `docs(config): motivo da exceção do health no redirecionamento HTTPS`
 - [ ] T024 [US1] Testes em `apps/core/tests/test_configuracao.py`, nova classe `CacheDeProducaoTests`:

@@ -42,8 +42,10 @@ CACHES = {
 
 # Endurecimento (ADR 0015); `check --deploy --fail-level WARNING` sem alertas e nada silenciado.
 
-# HTTPS obrigatório: HTTP recebe 301 para https:// no mesmo caminho, exceto o health, que o
-# monitoramento da plataforma pode chamar por HTTP interno.
+# HTTPS obrigatório: HTTP recebe 301 para https:// no mesmo caminho, exceto o health (M-008,
+# research.md R7 da spec 005). A verificação de saúde do Render conta 3xx como saudável: sem a
+# exceção, uma versão sem banco responderia 301 em vez de 503 e entraria no tráfego. O público não
+# alcança HTTP puro, porque a borda do Render já redireciona HTTP para HTTPS. Não retirar.
 SECURE_SSL_REDIRECT = True
 SECURE_REDIRECT_EXEMPT = [r"^api/v1/health/$"]
 
