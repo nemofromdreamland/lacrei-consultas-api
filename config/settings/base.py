@@ -24,7 +24,10 @@ if APP_ENV not in APP_ENV_CHOICES:
         "APP_ENV inválido. Valores aceitos: " + ", ".join(APP_ENV_CHOICES) + "."
     )
 
-APP_VERSION = env_str("APP_VERSION", "") or "dev"
+# Commit exibido no health (research.md R8 da spec 005): a CI define APP_VERSION no build da
+# imagem; o Render constrói a imagem sem ela (ARG vazio) e informa o commit em RENDER_GIT_COMMIT.
+# Vazio conta como ausente; sem nenhuma das duas, "dev".
+APP_VERSION = env_str("APP_VERSION", "") or env_str("RENDER_GIT_COMMIT", "") or "dev"
 
 DB_WAIT_TIMEOUT = env_int("DB_WAIT_TIMEOUT", 60)
 if DB_WAIT_TIMEOUT <= 0:

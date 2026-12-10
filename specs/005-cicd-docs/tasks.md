@@ -311,7 +311,7 @@ quickstart C12 a C15.
   - Verificação: `cp .env.example` não muda o comportamento local (a linha está comentada); E-016.
   - Cobre: FR-003; contracts/configuracao.md (`.env.example`).
   - Commit: `build(config): DATABASE_URL documentada no .env.example`
-- [ ] T019 [US1] [compartilhado] Em `config/settings/base.py`: `APP_VERSION = env_str("APP_VERSION", "") or env_str("RENDER_GIT_COMMIT", "") or "dev"`, com comentário (R8: a CI define `APP_VERSION` no build; no Render a imagem é construída sem ela e vale o commit que o Render informa). Nada mais.
+- [X] T019 [US1] [compartilhado] Em `config/settings/base.py`: `APP_VERSION = env_str("APP_VERSION", "") or env_str("RENDER_GIT_COMMIT", "") or "dev"`, com comentário (R8: a CI define `APP_VERSION` no build; no Render a imagem é construída sem ela e vale o commit que o Render informa). Nada mais.
   - Verificação: suíte verde (o teste da 001 `test_health_version_vale_dev_sem_app_version` continua passando sem `RENDER_GIT_COMMIT` no ambiente local).
   - Cobre: FR-010, R8.
   - Commit: `build(config): versão do health pelo RENDER_GIT_COMMIT sem APP_VERSION`
