@@ -245,7 +245,7 @@ dá 409 com o campo em `details`; atualização para dado de outro dá 409; corr
 
 **Purpose**: P7 (documentação viva), quickstart, converge e PR.
 
-- [ ] T018 [P] Atualizar `README.md`: "O que esta versão entrega" com a spec 003; nova seção "Profissionais" com as 6 operações (tabela do [contrato](contracts/profissionais.md)), campos e regras (nome social principal, sem nome civil, listas fechadas de profissão e UF, formatos de CEP e telefone), unicidade e 409, exclusão lógica, parâmetros da lista (paginação, `ordering`, filtros) e exemplos de curl do [quickstart.md](quickstart.md) (criar, listar com filtro, atualizar, excluir); código de erro novo `conflict` na tabela de erros.
+- [X] T018 [P] Atualizar `README.md`: "O que esta versão entrega" com a spec 003; nova seção "Profissionais" com as 6 operações (tabela do [contrato](contracts/profissionais.md)), campos e regras (nome social principal, sem nome civil, listas fechadas de profissão e UF, formatos de CEP e telefone), unicidade e 409, exclusão lógica, parâmetros da lista (paginação, `ordering`, filtros) e exemplos de curl do [quickstart.md](quickstart.md) (criar, listar com filtro, atualizar, excluir); código de erro novo `conflict` na tabela de erros.
   - Cobre: P7 (README na mesma branch que muda endpoints), SC-001.
   - Commit: `docs(readme): rotas de profissionais`
 - [ ] T019 Conferir `AGENTS.md` contra o que foi implementado (contexto da 003 entrou em `3b6dd02`): se algum caminho ou comando mudou, atualizar; senão, nenhuma mudança e nenhum commit.
