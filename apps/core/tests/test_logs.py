@@ -6,6 +6,7 @@ import re
 import sys
 from datetime import UTC, datetime
 
+from django.contrib.auth import get_user_model
 from django.http import HttpResponse
 from django.test import RequestFactory, override_settings
 from rest_framework.test import APITestCase
@@ -291,3 +292,62 @@ class LogsPontaAPontaTests(APITestCase):
                 self.assertEqual(erro["request_id"], response["X-Request-ID"])
                 self.assertNotIn("pessoa@exemplo.com", captura.texto)
                 self.assertNotIn("contato:", captura.texto)
+
+
+@override_settings(ROOT_URLCONF="apps.core.tests.urls_protegidas")
+class LogsDeAutenticacaoTests(APITestCase):
+    """Pedido de token e uso do token não deixam credenciais nos registros (US2-AS2, AS3)."""
+
+    USUARIO = "conta-dos-logs"
+    SENHA = "senha-que-nao-pode-vazar-987"
+
+    def setUp(self):
+        get_user_model().objects.create_user(username=self.USUARIO, password=self.SENHA)
+
+    def _obter_tokens(self) -> dict:
+        response = self.client.post(
+            "/api/v1/auth/token/",
+            {"username": self.USUARIO, "password": self.SENHA},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        return response.json()
+
+    def test_pedido_de_token_nao_registra_senha_usuario_tokens_nem_corpo(self):
+        captura = capturar_logs(self, *LOGGERS_DA_REQUISICAO)
+        tokens = self._obter_tokens()
+        self.client.post(
+            "/api/v1/auth/token/",
+            {"username": self.USUARIO, "password": "senha-errada-que-nao-pode-vazar"},
+            format="json",
+        )
+        renovado = self.client.post(
+            "/api/v1/auth/token/refresh/", {"refresh": tokens["refresh"]}, format="json"
+        )
+        self.assertEqual(renovado.status_code, 200)
+        self.assertEqual(len(captura.do_logger("api.access")), 3)
+        proibidos = (
+            self.USUARIO,
+            self.SENHA,
+            "senha-errada-que-nao-pode-vazar",
+            tokens["access"],
+            tokens["refresh"],
+            renovado.json()["access"],
+            '"username"',
+            '"password"',
+            "refresh",
+        )
+        for proibido in proibidos:
+            self.assertNotIn(proibido, captura.texto.replace("/auth/token/refresh/", ""))
+
+    def test_authorization_nao_aparece_em_nenhum_registro(self):
+        access = self._obter_tokens()["access"]
+        captura = capturar_logs(self, *LOGGERS_DA_REQUISICAO)
+        for autorizacao in (f"Bearer {access}", "Bearer token-invalido-que-nao-pode-vazar"):
+            self.client.get("/api/v1/protegida/", HTTP_AUTHORIZATION=autorizacao)
+        self.assertEqual(len(captura.do_logger("api.access")), 2)
+        self.assertEqual(len(captura.do_logger("api.auth")), 1)
+        for proibido in (access, "token-invalido-que-nao-pode-vazar", "Bearer", "Authorization"):
+            self.assertNotIn(proibido, captura.texto)
+        for parte in access.split("."):
+            self.assertNotIn(parte, captura.texto)
