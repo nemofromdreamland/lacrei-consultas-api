@@ -182,7 +182,7 @@ token pela própria página, autorizar e criar uma consulta; gerar o schema com
   - **T004 só fica pronta junto com T005** (a rota precisa estar ligada para os testes HTTP da T006); a verificação desta tarefa é `manage.py check` e a suíte verde (mesmo padrão da T007/T008 da spec 004).
   - Cobre: FR-020 (erros no envelope JSON), P4, contracts/openapi.md (405 no envelope).
   - Commit: `feat(core): views do schema e da documentação com erros no envelope JSON`
-- [ ] T005 [US2] [compartilhado] Em `config/urls.py`, acrescentar, antes dos includes das apps: `path("api/v1/schema/", SchemaView.as_view(), name="schema")` e `path("api/v1/docs/", DocumentacaoView.as_view(url_name="schema"), name="docs")`, importando de `apps.core.views`. Nada mais.
+- [X] T005 [US2] [compartilhado] Em `config/urls.py`, acrescentar, antes dos includes das apps: `path("api/v1/schema/", SchemaView.as_view(), name="schema")` e `path("api/v1/docs/", DocumentacaoView.as_view(url_name="schema"), name="docs")`, importando de `apps.core.views`. Nada mais.
   - Verificação: com `runserver`, `curl -i http://localhost:8000/api/v1/schema/` → 200 em JSON; suíte verde.
   - Cobre: FR-020, plan.md (Arquivos compartilhados).
   - Commit: `build(config): rotas schema/ e docs/ em /api/v1/`

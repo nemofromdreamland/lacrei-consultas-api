@@ -1,6 +1,10 @@
 from django.urls import include, path
 
+from apps.core.views import DocumentacaoView, SchemaView
+
 urlpatterns = [
+    path("api/v1/schema/", SchemaView.as_view(), name="schema"),
+    path("api/v1/docs/", DocumentacaoView.as_view(url_name="schema"), name="docs"),
     path("api/v1/", include("apps.core.urls")),
     path("api/v1/", include("apps.profissionais.urls")),
     path("api/v1/", include("apps.consultas.urls")),

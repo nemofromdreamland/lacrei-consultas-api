@@ -16,7 +16,8 @@ URL_OBTER = "/api/v1/auth/token/"
 URL_RENOVAR = "/api/v1/auth/token/refresh/"
 URL_PROTEGIDA = "/api/v1/protegida/"
 WWW_AUTHENTICATE = 'Bearer realm="api"'
-ROTAS_PUBLICAS = {"health", "token_obter", "token_renovar"}
+# Exceções da P3: health, token e documentação da API (schema e Swagger UI, spec 005).
+ROTAS_PUBLICAS = {"health", "token_obter", "token_renovar", "schema", "docs"}
 SENHA = "senha-de-teste-1234"
 
 User = get_user_model()
@@ -311,7 +312,7 @@ class RotaProtegidaTests(AutenticacaoMixin, APITestCase):
                 self.assertEnvelope(response, 404, "not_found")
 
     @override_settings(ROOT_URLCONF="config.urls")
-    def test_apenas_tres_rotas_sao_publicas(self):
+    def test_so_as_rotas_previstas_na_p3_sao_publicas(self):
         publicas = set()
         for caminho, padrao in _rotas(get_resolver("config.urls").url_patterns):
             with self.subTest(rota=caminho):
