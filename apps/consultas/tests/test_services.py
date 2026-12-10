@@ -1,7 +1,7 @@
 """Regras de negócio das consultas sem HTTP, com `agora` fixo (FR-006 a FR-010, FR-015, FR-019)."""
 
 import uuid
-from datetime import datetime, timedelta
+from datetime import timedelta
 from types import SimpleNamespace
 from unittest import mock
 
@@ -28,9 +28,10 @@ from apps.consultas.tests.utils import consulta_no_banco
 from apps.core.exceptions import ConflictError
 from apps.profissionais.tests.utils import criar_no_banco
 
-# Momento fixo dos testes de serviço: as regras recebem `agora`, sem congelar o relógio.
-AGORA = timezone.make_aware(datetime(2030, 3, 10, 9, 0))
-DEZ_HORAS = AGORA + timedelta(days=1, hours=1)  # 11/03/2030 às 10:00
+# Momento fixo durante a execução, relativo a `timezone.now()` (AGENTS.md; M-021): as regras
+# recebem `agora`, sem congelar o relógio (research.md R3).
+AGORA = timezone.now().replace(second=0, microsecond=0)
+DEZ_HORAS = AGORA + timedelta(days=1, hours=1)  # amanhã, 1 h depois de AGORA
 
 
 class ValidarInicioTests(TestCase):
