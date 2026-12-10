@@ -2,6 +2,13 @@
 
 import itertools
 
+from django.contrib.auth import get_user_model
+from django.urls import reverse
+
+from apps.profissionais.models import Profissional
+
+User = get_user_model()
+
 _contador = itertools.count(1)
 
 
@@ -25,3 +32,29 @@ def dados_validos(**sobrescritos) -> dict:
     }
     dados.update(sobrescritos)
     return dados
+
+
+SENHA_DE_TESTE = "senha-de-teste-1234"
+
+
+class ClienteAutenticadoMixin:
+    """Mixin para APITestCase: conta da API e token real obtido pela rota da spec 002."""
+
+    def setUp(self):
+        super().setUp()
+        User.objects.create_user(username="equipe-profissionais", password=SENHA_DE_TESTE)
+        resposta = self.client.post(
+            reverse("token_obter"),
+            {"username": "equipe-profissionais", "password": SENHA_DE_TESTE},
+            format="json",
+        )
+        self.access = resposta.json()["access"]
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.access}")
+
+    def sem_credencial(self) -> None:
+        self.client.credentials()
+
+
+def criar_no_banco(**sobrescritos) -> Profissional:
+    """Cadastro gravado direto pelo ORM, com os dados válidos do contrato."""
+    return Profissional.objects.create(**dados_validos(**sobrescritos))
