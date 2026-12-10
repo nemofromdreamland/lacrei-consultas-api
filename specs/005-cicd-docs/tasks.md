@@ -362,7 +362,7 @@ exato e espera o health mostrar esse commit.
 **Independent Test**: local, quickstart A5 (compose migra; imagem sozinha não). Em produção, o
 primeiro merge com o job `deploy` verde (fase 6).
 
-- [ ] T026 [US3] [compartilhado] Migrations fora da subida da imagem (R3, M-005, ADR 0007):
+- [X] T026 [US3] [compartilhado] Migrations fora da subida da imagem (R3, M-005, ADR 0007):
   - `docker/entrypoint.sh`: manter `wait_for_db`; trocar o `migrate` incondicional por `if [ "${RUN_MIGRATIONS_ON_START:-false}" = "true" ]; then python manage.py migrate --noinput; fi`; atualizar o comentário do topo (produção migra pelo job de deploy da CI; o compose liga a variável).
   - `docker-compose.yml`, serviço `web`, `environment`: `RUN_MIGRATIONS_ON_START: "true"`.
   - Os dois no mesmo commit (um sem o outro deixaria o compose sem migrar). Conferir LF no `entrypoint.sh` (armadilha 1: CRLF quebra o `sh`).
