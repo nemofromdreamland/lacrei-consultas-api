@@ -315,7 +315,7 @@ quickstart C12 a C15.
   - Verificação: suíte verde (o teste da 001 `test_health_version_vale_dev_sem_app_version` continua passando sem `RENDER_GIT_COMMIT` no ambiente local).
   - Cobre: FR-010, R8.
   - Commit: `build(config): versão do health pelo RENDER_GIT_COMMIT sem APP_VERSION`
-- [ ] T020 [US1] [compartilhado] No `Dockerfile`, estágio `final`: `ARG APP_VERSION=` (vazio, hoje `dev`), com comentário (armadilha 11). Nada mais.
+- [X] T020 [US1] [compartilhado] No `Dockerfile`, estágio `final`: `ARG APP_VERSION=` (vazio, hoje `dev`), com comentário (armadilha 11). Nada mais.
   - Verificação: `docker build -t lacrei:versao .` e `docker run --rm --entrypoint python lacrei:versao -c "import os; print(repr(os.environ['APP_VERSION']))"` → `''`; `docker build --build-arg APP_VERSION=abc123 ...` → `'abc123'`. E-016.
   - Cobre: FR-010, FR-017 (a imagem do Render não fixa `dev`).
   - Commit: `build(docker): APP_VERSION vazia por padrão na imagem`

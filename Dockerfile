@@ -19,7 +19,10 @@ FROM python:3.13-slim AS final
 
 WORKDIR /app
 
-ARG APP_VERSION=dev
+# Vazia por padrão (spec 005, R8): a CI passa --build-arg APP_VERSION=<sha>; o Render constrói sem
+# ela, e o ENV abaixo fica APP_VERSION="". As settings tratam vazio como ausente e usam o
+# RENDER_GIT_COMMIT; sem nenhum dos dois, "dev".
+ARG APP_VERSION=
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
