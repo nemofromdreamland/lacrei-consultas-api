@@ -1,4 +1,4 @@
-"""URLconf só de teste: provoca 500, 403, 405 e 409 para conferir o envelope de erro.
+"""URLconf só de teste: provoca 500, 403, 405, 409 e 502 para conferir o envelope de erro.
 
 Ao trocar ROOT_URLCONF, o Django procura os handlers de erro neste módulo, por isso eles são
 reexportados de config.urls.
@@ -10,13 +10,14 @@ from django.urls import path
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.core.exceptions import ConflictError
+from apps.core.exceptions import ConflictError, GatewayError
 from config.urls import handler400, handler403, handler404, handler500
 
 __all__ = ["handler400", "handler403", "handler404", "handler500", "urlpatterns"]
 
 MENSAGEM_INTERNA = "SELECT * FROM segredo WHERE caminho = '/app/apps/core/x.py'"
 MENSAGEM_COM_DADO_PESSOAL = "contato: pessoa@exemplo.com"
+MENSAGEM_DA_ASAAS = "HTTP 400 em https://api-sandbox.asaas.com/v3/payments: walletId inválido"
 
 
 class SemPermissaoSoParaTeste(APIView):
@@ -74,6 +75,16 @@ class ConflitoSemDetalhes(SemPermissaoSoParaTeste):
         raise ConflictError()
 
 
+class FalhaGateway(SemPermissaoSoParaTeste):
+    def get(self, request):
+        raise GatewayError()
+
+
+class FalhaGatewayComMensagem(SemPermissaoSoParaTeste):
+    def get(self, request):
+        raise GatewayError(MENSAGEM_DA_ASAAS)
+
+
 urlpatterns = [
     path("falha-django/", falha_django),
     path("falha-drf/", FalhaDRF.as_view()),
@@ -83,4 +94,6 @@ urlpatterns = [
     path("falha-drf-com-dado-pessoal/", FalhaDRFComDadoPessoal.as_view()),
     path("conflito/", Conflito.as_view()),
     path("conflito-sem-detalhes/", ConflitoSemDetalhes.as_view()),
+    path("falha-gateway/", FalhaGateway.as_view()),
+    path("falha-gateway-com-mensagem/", FalhaGatewayComMensagem.as_view()),
 ]

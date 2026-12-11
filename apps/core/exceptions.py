@@ -30,6 +30,9 @@ MENSAGENS: dict[str, str] = {
     "not_found": "Recurso não encontrado.",
     "method_not_allowed": "Método não permitido para este endereço.",
     "conflict": "Os dados informados conflitam com um cadastro existente.",
+    "payment_gateway_error": (
+        "Não foi possível falar com o serviço de pagamentos. Tente novamente em alguns minutos."
+    ),
     "not_acceptable": "Formato de resposta não suportado.",
     "unsupported_media_type": "Tipo de conteúdo não suportado.",
     "throttled": "Muitas requisições. Tente novamente mais tarde.",
@@ -53,6 +56,23 @@ class ConflictError(exceptions.APIException):
     def __init__(self, details: dict[str, list[str]] | None = None) -> None:
         super().__init__()
         self.details = details
+
+
+class GatewayError(exceptions.APIException):
+    """Falha ao falar com a Asaas (502 `payment_gateway_error`; spec 006, research.md R15).
+
+    Levantada pelos serviços de pagamento quando a Asaas não responde no prazo, responde 5xx,
+    recusa com 4xx ou devolve algo ilegível. O envelope leva a mensagem da tabela e `details`
+    nulo: o texto recebido no construtor é descartado, porque poderia trazer endereço, corpo ou
+    mensagem da Asaas.
+    """
+
+    status_code = 502
+    default_code = "payment_gateway_error"
+    default_detail = "Falha no serviço de pagamentos."
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__()
 
 
 def mensagem_para(code: str, status_code: int) -> str:
