@@ -1,83 +1,82 @@
 # Handoff da spec 006-asaas-mock
 
-- **Agente e data/hora:** Claude Code (Opus 5.5), 2026-12-11 (primeira sessão da 006: assumir,
-  branch, `/speckit-specify` e `/speckit-clarify`; por pedido da pessoa responsável, nada de plan,
-  tasks ou código nesta sessão).
-- **Branch e último commit:** `006-asaas-mock`, criada de `origin/main` = `9d6270d` (merge do
-  PR #8), **sem upstream** (o `git switch -c` a ligou a `origin/main`; o upstream foi retirado
-  para um `git push` não ir para a `main`). No primeiro push, use
-  `git push -u origin 006-asaas-mock`. Commits desta sessão, todos só locais (sem push, sem PR):
-  - `bd393cf` chore(handoff): PR #8 da spec 005 na main (cherry-pick do `6342372` da branch
-    `005-cicd-docs`, que a pessoa responsável decidiu levar no primeiro PR da 006; a branch
-    `005-cicd-docs` local continua existindo, com o `6342372` sem push);
-  - `293a893` docs(pagamentos): spec 006 de cobrança com split, mock e sandbox da Asaas;
-  - `541c9dc` docs(roadmap): spec 006 em especificação;
-  - `04ccdcd` docs(pagamentos): clarify da spec 006 (cinco decisões);
+- **Agente e data/hora:** Claude Code (Opus 5.5), 2026-12-11 (segunda sessão da 006: assumir e
+  `/speckit-plan`; por pedido da pessoa responsável, nada de tasks, analyze ou código nesta
+  sessão).
+- **Branch e último commit:** `006-asaas-mock`, **sem upstream** (no primeiro push, use
+  `git push -u origin 006-asaas-mock`). Tudo só local, sem push e sem PR. Commits desta sessão:
+  - `3633851` docs(pagamentos): plan da spec 006 com research, modelo, contratos e quickstart;
+  - `418f443` docs(agents): stack e estrutura de pagamentos da spec 006;
   - este handoff.
-- **Concluído nesta sessão (IDs de tasks.md):** nenhum (ainda não há `tasks.md`). Feito:
-  rotina de assumir (estado conferido: `origin/main` em `9d6270d`, 494 testes OK, código de
-  saída 0), branch, `spec.md` com 5 histórias e FR-001 a FR-037, checklist de qualidade
-  (16/16) e clarify com 5 perguntas.
+  Commits da sessão anterior: `bd393cf` (handoff da 005, cherry-pick), `293a893` (spec),
+  `541c9dc` (roadmap), `04ccdcd` (clarify), `a0c67b1` e `214939d` (handoffs).
+- **Concluído nesta sessão (IDs de tasks.md):** nenhum (ainda não há `tasks.md`). Feito: rotina de
+  assumir (estado conferido: branch, último commit `214939d`, sem upstream, 494 testes OK, código
+  de saída 0) e `/speckit-plan` completo: `plan.md`, `research.md` (R1 a R15),
+  `data-model.md`, `contracts/` (cobrancas, contas-recebimento, webhook-asaas, erros) e
+  `quickstart.md`. Stack e estrutura da 006 no `AGENTS.md` (o plan não escreveu no `CLAUDE.md`).
 - **Em andamento:** nada.
-- **Próxima tarefa:** `/speckit-plan` da 006 (na próxima sessão, quando a pessoa responsável
-  pedir). Pontos que o plan precisa resolver, já citados na spec:
-  - research na documentação pública da Asaas: nome do cabeçalho do token do webhook
-    (`asaas-access-token`, a confirmar), tipos de evento (`PAYMENT_RECEIVED`,
-    `PAYMENT_CONFIRMED`, `PAYMENT_OVERDUE`, `PAYMENT_DELETED`, `PAYMENT_REFUNDED`, a confirmar),
-    se o cliente exige CPF/CNPJ (se **não** exigir, o FR-032 volta para a pessoa responsável
-    antes das tasks), formato do `walletId`, valor mínimo de PIX e boleto, endereço do sandbox,
-    `externalReference` para a referência própria (FR-009) e como a Asaas trata reenvio e pausa
-    da fila de webhooks;
-  - percentual padrão da pessoa profissional (FR-010), faixa de valor (FR-004), limite de tempo
-    da chamada à Asaas (FR-008, menor que o `--timeout 30` do gunicorn), nomes das variáveis
-    novas (escolha mock/sandbox, chave, token do webhook, percentual) e formato das rotas;
-  - cliente HTTP: o padrão é a biblioteca padrão (`urllib`); **qualquer dependência nova só com
-    confirmação da pessoa responsável**, registrada no plan;
-  - corrida de dois pedidos de cobrança para a mesma consulta (restrição parcial única no banco
-    e/ou trava, como a 004 fez com `select_for_update`).
-- **Estado de testes e lint:** sem código nesta sessão. Suíte conferida ao assumir:
-  **494 testes, OK, código de saída 0** (`poetry run python manage.py test --noinput`, saída
-  guardada num arquivo, sem `grep` encadeado). Ruff não rodado (só Markdown mudou).
-- **Decisões tomadas que ainda não viraram ADR (todas do clarify, na seção Clarifications da
-  spec; a pessoa responsável delegou as 5 respostas ao agente: "siga com o recomendado e as
-  melhores práticas"):**
-  1. Conta de recebimento própria no app de pagamentos (carteira da Asaas por pessoa
-     profissional, rota nova com JWT, uma por pessoa profissional, sem exclusão); percentual
-     único por configuração (1 a 99). A 003 não muda.
-  2. CPF ou CNPJ da pessoa pagadora no pedido da cobrança, validado, enviado à Asaas e nunca
-     guardado, devolvido ou registrado em log; nome enviado = nome social da pessoa atendida.
-  3. A 004 não muda: cancelar a consulta não toca a cobrança; a cobrança tem rota própria de
-     cancelamento (`pendente`/`vencida` → `cancelada` na Asaas; `paga` → 409; estorno fora do
-     escopo, feito no painel e refletido pelo webhook). Risco aceito: pagar a cobrança de uma
-     consulta cancelada antes de cancelar a cobrança.
-  4. Forma de pagamento `pix` (padrão) ou `boleto`, sem a opção em que a pessoa pagadora escolhe
-     na página (pode abrir cartão).
-  5. Vencimento: 3 dias corridos depois do pedido, limitado à data do início da consulta, fuso
-     `America/Sao_Paulo`.
-  Também da spec (premissas): cobrança só por pedido explícito (o `POST` da 004 não cria
-  cobrança); arredondamento da divisão para baixo na parte da pessoa profissional; webhook fora
-  do limite anônimo da 002 (FR-019), protegido pelo token de no mínimo 32 caracteres; sem token
-  configurado o webhook recusa tudo, e nenhuma variável nova é obrigatória em produção (o deploy
-  da 005 continua funcionando com o mock).
-- **M-030:** o agente recomendou deixar fora da 006 (mexe nos limites da 002 e no Render, não em
-  pagamentos; P8) e fazer uma spec curta logo depois. **Decidido pela pessoa responsável em
-  2026-12-11: fica fora da 006**, numa spec curta depois dela (número e posição no ROADMAP a
-  definir ao abri-la). A spec lista a M-030 como fora do escopo.
+- **Próxima tarefa:** `/speckit-tasks` da 006, depois `/speckit-analyze` (quando a pessoa
+  responsável pedir). O `tasks.md` precisa prever:
+  - `ROTAS_PUBLICAS` em `apps/core/tests/test_autenticacao.py` ganhar `"webhook_asaas"` **no
+    mesmo commit** da rota do webhook (E-021);
+  - os arquivos compartilhados da tabela do plan, cada um em commit separado: `config/env.py`
+    (aspas simples no `.env`), `config/settings/base.py` (app, 4 variáveis, descrição do
+    schema), `config/settings/test.py` (mock fixo e token de teste), `config/urls.py`,
+    `.env.example`;
+  - a ordem sugerida em `plan.md` (13 etapas).
+- **Estado de testes e lint:** sem código nesta sessão. Suíte conferida ao assumir: **494
+  testes, OK, código de saída 0** (`poetry run python manage.py test --noinput`, saída guardada
+  num arquivo, sem `grep` encadeado). Ruff não rodado (só Markdown mudou).
+- **Decisões tomadas que ainda não viraram ADR** (todas no `research.md`; ADRs previstos 0033 a
+  0039 na tabela do `plan.md`, cada um com "Do que abrimos mão"):
+  1. Nenhuma dependência: `urllib`; endereço do sandbox fixo no código; prazo de **10 s no total**
+     por pedido da API (até 4 chamadas), abaixo do `--timeout 30` do gunicorn (R3).
+  2. Variáveis: `ASAAS_AMBIENTE` (`mock` padrão | `sandbox`), `ASAAS_API_KEY` (obrigatória só com
+     sandbox), `ASAAS_WEBHOOK_TOKEN` (opcional; 32 a 255, sem espaço, como o painel da Asaas),
+     `PAGAMENTOS_PERCENTUAL_PROFISSIONAL` (1 a 99, padrão **80**). Nenhuma obrigatória em produção
+     (R4).
+  3. Divisão enviada como **valor fixo** (a Asaas aplica percentual sobre o valor líquido); a
+     taxa sai da parte da Lacrei Saúde (R5).
+  4. Faixa de valor **R$ 10,00 a R$ 5.000,00** (R8).
+  5. Rotas: `/api/v1/cobrancas/` (GET, POST; `/<id>/` GET e DELETE = cancelar, 204),
+     `/api/v1/contas-recebimento/` (sem DELETE), `POST /api/v1/webhooks/asaas/` (nome de rota
+     `webhook_asaas`).
+  6. Corrida: trava `select_for_update` na consulta durante a criação, restrição parcial única
+     `consulta` com `situacao IN (pendente, paga)`; referência `"<consulta>.<n>"`; órfã de tempo
+     esgotado removida na Asaas antes de criar de novo (R7).
+  7. Webhook idempotente pela máquina de estados, sem tabela de eventos (R9).
+  8. Um cliente Asaas novo por cobrança (não buscar por CPF, que iria na URL) (R7, R10).
+  9. 502 com código novo `payment_gateway_error` em `apps/core/exceptions.py` (R15).
+  10. Mock sem estado (funciona com 2 workers); falha e tempo esgotado simulados nos testes com
+      `mock.patch.object` (R2, R14).
 - **Problemas abertos e armadilhas:**
-  - A única mudança autorizada fora do app novo é o teste de guarda das rotas públicas da 002
-    (`apps/core/tests/test_autenticacao.py`, `ROTAS_PUBLICAS`) ganhar o webhook, como a 005 fez
-    com `schema` e `docs` (E-021: o tasks.md da 005 esqueceu esse teste e a suíte ficou
-    vermelha; o tasks.md da 006 precisa prever isso).
-  - Testar a divisão no sandbox exige uma segunda conta (subconta) no sandbox da Asaas, com login
-    da pessoa responsável: um passo por mensagem, com comandos de uma linha para o Git Bash, e
-    nunca pedir que ela cole chave ou token no chat (E-028).
+  - **Pontos para o analyze/pessoa responsável:** (1) o FR-016 não lista `vencida → cancelada`
+    pelo webhook (`PAYMENT_DELETED` de cobrança vencida); o plano segue o FR-016 literal
+    (inofensivo: `vencida` já não é ativa); proposta registrada como M-035. (2) Valor mínimo e
+    máximo da Asaas **não estão na documentação lida** (as páginas da central de ajuda recusaram a
+    leitura com 403); conferir no sandbox.
+  - Fontes da Asaas que não deu para ler (404 ou 429): página de autenticação, "Tipos de envio",
+    "Penalização de filas" (intervalos de reenvio), "Como reativar fila interrompida", limite de
+    requisições. O cabeçalho da chave (`access_token`) veio do esquema OpenAPI das páginas de
+    referência.
+  - Chave da Asaas começa com `$`: o `docker compose` interpreta `$` no `env_file`. O plano faz o
+    `config/env.py` tirar um par de aspas simples (como o compose); conferir na tarefa com chave
+    fictícia antes de documentar.
+  - DRF transforma 401 em 403 se a classe de autenticação não tiver `authenticate_header`: o
+    webhook precisa dela.
+  - `HTTPError`/`URLError` do `urllib` carregam URL e às vezes corpo: o log registra só o tipo e o
+    status.
+  - Testar a divisão no sandbox exige subconta, com login da pessoa responsável: um passo por
+    mensagem, comandos de uma linha para o Git Bash, nunca pedir que cole chave ou token (E-028).
   - Ao conferir a suíte, use o código de saída do comando de teste; `| grep` com `&&` mascara
     falha.
-  - Próximos números livres: ADR **0033**, **E-029**, **M-031**.
+  - Próximos números livres: ADR **0033** (previstos 0033 a 0039), **E-029**, **M-031**
+    (previstas M-031 a M-036 no `plan.md`).
 - **Comandos para retomar:**
 
   ```bash
-  git switch 006-asaas-mock && git status && git log --oneline -6
+  git switch 006-asaas-mock && git status && git log --oneline -5
   docker compose up -d db
   poetry run python manage.py test --noinput            # esperado: 494 testes, OK
   ```
