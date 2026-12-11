@@ -35,14 +35,43 @@ acesso da 002, e exige um token secreto próprio no cabeçalho.
 
 Esta spec não muda nenhuma rota, regra ou resposta das specs 001 a 004 sem confirmação da pessoa
 responsável. Os pontos em que a cobrança encosta nelas (o cancelamento da consulta, os dados da
-pessoa profissional para a divisão, a lista de rotas públicas) estão marcados como perguntas para
-o clarify ou como premissas.
+pessoa profissional para a divisão, a lista de rotas públicas) foram resolvidos no clarify sem
+mudar a 003 nem a 004: a conta de recebimento fica no app de pagamentos, e cobrança e consulta
+são canceladas por rotas separadas. A única mudança fora do app novo é a lista de rotas públicas
+do teste de guarda da 002 (FR-031).
 
 ## Clarifications
 
 ### Session 2026-12-11
 
-(preenchido pelo `/speckit-clarify`)
+A pessoa responsável respondeu a primeira pergunta delegando as cinco: "siga com o recomendado e
+as melhores práticas". Cada resposta abaixo é a recomendação do agente, aceita por essa
+delegação; qualquer uma pode ser revista antes do plan.
+
+- Q: Como se define a parte da pessoa profissional na divisão, e onde ficam os dados dela na
+  Asaas (carteira, `walletId`)? → A: Cadastro próprio no app de pagamentos: uma **conta de
+  recebimento** por pessoa profissional, com a carteira da Asaas, em rota nova protegida por JWT;
+  **percentual único** da pessoa profissional definido por configuração de ambiente (inteiro de 1
+  a 99; o restante fica com a Lacrei Saúde). A 003 não muda (detalhe em FR-010, FR-033 a FR-035 e
+  User Story 5).
+- Q: Que dados da pessoa pagadora a API usa, se a Asaas exige nome e CPF ou CNPJ do cliente para
+  criar a cobrança? → A: CPF ou CNPJ informado **no pedido da cobrança**, validado (dígitos
+  verificadores), enviado à Asaas e **nunca guardado na API nem registrado em log**; o nome
+  enviado é o nome social da pessoa atendida, que a consulta já tem; a API guarda só o
+  identificador do cliente na Asaas (detalhe em FR-032).
+- Q: O que acontece com a cobrança quando a consulta é cancelada pela rota da 004? → A: **A 004
+  não muda** (nem resposta, nem efeito do `DELETE`). A cobrança é cancelada pela própria rota de
+  cancelamento de cobranças: `pendente` ou `vencida` é cancelada na Asaas e passa a `cancelada`;
+  `paga` responde 409 (estorno fora do escopo, feito no painel da Asaas e refletido pelo
+  webhook). Consulta cancelada não aceita cobrança nova (FR-003). O `docs/ASAAS.md` orienta
+  cancelar a cobrança junto da consulta (detalhe em FR-021 e FR-036).
+- Q: Qual forma de pagamento a cobrança usa? → A: Informada no pedido, **`pix` ou `boleto`**,
+  com `pix` como padrão quando omitida; nenhuma opção que abra cartão na página da Asaas (detalhe
+  em FR-005).
+- Q: Qual é o vencimento da cobrança? → A: Calculado pela API, sem campo no pedido: **3 dias
+  corridos depois do pedido, sem passar da data do início da consulta** (no fuso
+  `America/Sao_Paulo`); se a consulta é no mesmo dia do pedido, vence no mesmo dia (detalhe em
+  FR-037).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -62,10 +91,12 @@ link de pagamento; buscar a cobrança pelo identificador e receber os mesmos dad
 
 **Acceptance Scenarios**:
 
-1. **Given** um token válido e uma consulta agendada que ainda não tem cobrança ativa, **When** a
-   pessoa pede a cobrança com um valor válido, **Then** recebe 201 com a cobrança: identificador
-   próprio, identificador da consulta, valor, parte da pessoa profissional, parte da Lacrei
-   Saúde, situação `pendente`, data de vencimento e link de pagamento.
+1. **Given** um token válido e uma consulta agendada que ainda não tem cobrança ativa, cuja pessoa
+   profissional tem conta de recebimento, **When** a pessoa pede a cobrança com valor, CPF ou CNPJ
+   válido da pessoa pagadora e forma de pagamento (ou sem ela, valendo `pix`), **Then** recebe 201
+   com a cobrança: identificador próprio, identificador da consulta, valor, forma de pagamento,
+   parte da pessoa profissional, parte da Lacrei Saúde, situação `pendente`, data de vencimento e
+   link de pagamento; o CPF ou CNPJ não aparece na resposta.
 2. **Given** uma cobrança existente, **When** a pessoa a busca pelo identificador, **Then** recebe
    200 com os mesmos dados.
 3. **Given** uma consulta que já tem cobrança ativa, **When** a pessoa pede outra cobrança para
@@ -139,6 +170,11 @@ paga pelo webhook, listar com o filtro de situação e conferir que só a paga v
 2. **Given** o filtro pela consulta ou pela situação, **When** a pessoa lista, **Then** só as
    cobranças que atendem aos filtros voltam; filtro fora do formato ou repetido responde 400,
    vazio é ignorado (mesmas regras das listas da 004, ADR 0025).
+3. **Given** uma cobrança `pendente` ou `vencida`, **When** a pessoa a cancela pela rota de
+   cobranças, **Then** recebe a confirmação, a cobrança é cancelada na Asaas (ou no mock) e passa
+   a `cancelada`, continuando visível na busca e na lista.
+4. **Given** uma cobrança `paga`, `cancelada` ou `estornada`, **When** a pessoa tenta cancelá-la,
+   **Then** recebe 409 com o motivo e nada é enviado à Asaas.
 
 ---
 
@@ -169,6 +205,35 @@ publicado; ver `docs/ASAAS.md`).
 
 ---
 
+### User Story 5 - Registrar a conta de recebimento da pessoa profissional (Priority: P1)
+
+Antes da primeira cobrança de uma pessoa profissional, a pessoa cliente da API registra a conta
+de recebimento dela: a carteira da Asaas para onde vai a parte da pessoa profissional na divisão.
+O cadastro de profissionais da 003 não muda.
+
+**Why this priority**: é pré-requisito da User Story 1 (sem carteira não há divisão); vem por
+último na lista só porque é um cadastro simples.
+
+**Independent Test**: com um token válido e uma pessoa profissional ativa, registrar a conta de
+recebimento, buscá-la, alterar a carteira e conferir que a resposta da pessoa profissional na
+rota da 003 continua igual.
+
+**Acceptance Scenarios**:
+
+1. **Given** uma pessoa profissional ativa sem conta de recebimento, **When** a pessoa registra a
+   carteira, **Then** recebe 201 com a conta de recebimento.
+2. **Given** uma pessoa profissional que já tem conta de recebimento, **When** a pessoa tenta
+   registrar outra, **Then** recebe 409 com o motivo.
+3. **Given** uma pessoa profissional inexistente ou inativa, ou uma carteira fora do formato,
+   **When** a pessoa registra a conta, **Then** recebe 400 no campo.
+4. **Given** uma conta de recebimento existente, **When** a pessoa altera a carteira, **Then** a
+   carteira nova vale para as cobranças seguintes, e as cobranças já criadas mantêm a carteira
+   que usaram.
+5. **Given** nenhum token, **When** a pessoa chama qualquer rota de conta de recebimento,
+   **Then** recebe 401.
+
+---
+
 ### Edge Cases
 
 - **Valor com mais de duas casas decimais, negativo, zero ou acima do máximo**: 400 no campo do
@@ -187,14 +252,20 @@ publicado; ver `docs/ASAAS.md`).
   sem token.
 - **Corpo grande no webhook**: recusado antes de processar (o limite de tamanho do corpo vale
   também aqui).
-- **Consulta cancelada com cobrança ativa**: [NEEDS CLARIFICATION: o que acontece com a cobrança
-  quando a consulta é cancelada pela rota da 004? Opções: a cobrança pendente é cancelada junto
-  na Asaas (muda o efeito do `DELETE` da 004, sem mudar a resposta); o cancelamento da consulta é
-  recusado com 409 enquanto houver cobrança ativa (muda a regra da 004); ou nada muda na 004 e a
-  cobrança é cancelada por rota própria. E a cobrança já paga: estorno automático, estorno manual
-  ou fora do escopo?]
-- **Pessoa profissional sem dados de recebimento para a divisão**: 409 ao pedir a cobrança, com o
-  motivo, e nada é enviado à Asaas.
+- **Consulta cancelada com cobrança ativa**: o `DELETE` da 004 não toca a cobrança. A cobrança
+  continua visível com a situação que tinha; quem cancelou a consulta cancela a cobrança pela
+  rota própria (FR-036). Se a pessoa pagar a cobrança de uma consulta cancelada antes disso, o
+  webhook registra `paga` normalmente (o dinheiro entrou); o estorno é feito no painel da Asaas e
+  chega pelo webhook como `estornada`. Risco aceito, registrado no ADR.
+- **Cancelar cobrança já paga, cancelada ou estornada**: 409 com o motivo; nada é enviado à
+  Asaas.
+- **CPF ou CNPJ inválido no pedido** (dígitos verificadores, sequência repetida, tamanho): 400 no
+  campo, sem repetir o valor na mensagem.
+- **Pessoa profissional sem conta de recebimento**: 409 ao pedir a cobrança, com o motivo, e
+  nada é enviado à Asaas (FR-035).
+- **Consulta no mesmo dia do pedido**: a cobrança vence no mesmo dia (FR-037).
+- **Percentual da pessoa profissional que gera fração de centavo**: a parte dela é arredondada
+  para baixo ao centavo e a sobra fica com a Lacrei Saúde (FR-011).
 - **Pessoa profissional excluída (exclusão lógica) depois da cobrança**: a cobrança continua
   visível e o webhook continua atualizando a situação; a regra de exclusão da 003/004 não muda.
 
@@ -207,7 +278,7 @@ publicado; ver `docs/ASAAS.md`).
 - **FR-001**: A API DEVE permitir, a quem tem o token de acesso da 002, pedir a cobrança de uma
   consulta informando o identificador da consulta e o valor, numa rota nova de cobranças sob
   `/api/v1/`. A cobrança nasce só desse pedido explícito: agendar uma consulta (`POST` da 004)
-  continua sem criar cobrança. (Padrão desta spec, porque não muda a 004; o clarify pode revê-lo.)
+  continua sem criar cobrança (não muda a 004).
 - **FR-002**: Uma consulta DEVE ter no máximo uma cobrança ativa (`pendente` ou `paga`). Uma nova
   cobrança só é aceita se a anterior estiver `cancelada`, `vencida` ou `estornada`.
 - **FR-003**: Só consulta `agendada` que ainda não começou PODE receber cobrança nova; caso
@@ -215,13 +286,17 @@ publicado; ver `docs/ASAAS.md`).
 - **FR-004**: O valor DEVE ser em reais, com até duas casas decimais, entre um mínimo e um máximo
   definidos no plan (o mínimo respeita o mínimo da Asaas para a forma de pagamento escolhida);
   fora disso, 400.
-- **FR-005**: A forma de pagamento DEVE ser só PIX ou boleto (ou uma cobrança em que a pessoa
-  pagadora escolhe entre os dois na página da Asaas). Pagamento com cartão fica fora do escopo:
-  nenhum dado de cartão entra, passa ou é guardado na API.
-- **FR-006**: A cobrança DEVE guardar: identificador próprio (UUID), consulta, valor, parte da
-  pessoa profissional, parte da Lacrei Saúde, situação, data de vencimento, link de pagamento,
-  identificador da cobrança na Asaas, data do pagamento (quando houver) e datas de criação e
-  atualização. Nenhum dado de cartão, chave ou token.
+- **FR-005**: A forma de pagamento DEVE ser informada no pedido, `pix` ou `boleto`, com `pix`
+  quando omitida; outro valor responde 400. A API NÃO DEVE criar cobrança em que a pessoa
+  pagadora escolhe a forma na página da Asaas (essa opção pode abrir cartão). Pagamento com cartão
+  fica fora do escopo: nenhum dado de cartão entra, passa ou é guardado na API.
+- **FR-006**: A cobrança DEVE guardar: identificador próprio (UUID), consulta, valor, forma de
+  pagamento, parte da pessoa profissional, parte da Lacrei Saúde, percentual aplicado, carteira de
+  destino da divisão, situação, data de vencimento, link de pagamento, identificador da cobrança e
+  do cliente na Asaas, data do pagamento (quando houver) e datas de criação e atualização. Nenhum
+  dado de cartão, CPF, CNPJ, chave ou token. O percentual e a carteira ficam gravados na
+  cobrança para que uma mudança de configuração ou de conta de recebimento não altere cobranças
+  já criadas.
 - **FR-007**: A cobrança DEVE ser registrada como criada só depois que a Asaas (ou o mock)
   confirmar a criação. Falha, recusa ou tempo esgotado da Asaas DEVE responder 502 no envelope,
   com mensagem em português e sem a mensagem, o corpo ou o endereço da Asaas.
@@ -234,12 +309,13 @@ publicado; ver `docs/ASAAS.md`).
 
 - **FR-010**: Toda cobrança DEVE ser criada com a divisão de valores: a parte da pessoa
   profissional vai para a conta de recebimento dela na Asaas; o restante fica com a conta da
-  Lacrei Saúde. [NEEDS CLARIFICATION: como a parte da pessoa profissional é definida (percentual
-  único por configuração, percentual por pessoa profissional ou valor fixo) e onde ficam os dados
-  de recebimento dela na Asaas (campo novo no cadastro da 003, que muda as respostas da 003, ou
-  cadastro próprio no app de pagamentos, sem mexer na 003)?]
+  Lacrei Saúde. A parte da pessoa profissional é um **percentual único** do valor, definido por
+  configuração de ambiente (inteiro de 1 a 99; valor padrão definido no plan); a carteira de
+  destino vem da conta de recebimento da pessoa profissional (FR-033). Configuração fora da faixa
+  impede o serviço de subir, com mensagem que nomeia a variável.
 - **FR-011**: As partes DEVEM somar exatamente o valor da cobrança, em centavos; a regra de
-  arredondamento é única e documentada (por exemplo, o centavo que sobra fica com a Lacrei Saúde).
+  arredondamento é única e documentada: a parte da pessoa profissional é arredondada para baixo
+  ao centavo, e o centavo que sobra fica com a Lacrei Saúde.
 - **FR-012**: A resposta da cobrança DEVE mostrar as duas partes em reais, para quem acompanha
   conferir a divisão sem consultar a Asaas.
 
@@ -267,9 +343,15 @@ publicado; ver `docs/ASAAS.md`).
 
 #### Cancelamento
 
-- **FR-021**: [NEEDS CLARIFICATION: ver o caso "Consulta cancelada com cobrança ativa" em Edge
-  Cases.] Qualquer que seja a decisão, a resposta do `DELETE` da 004 (204, 404 e os 409 atuais)
-  NÃO PODE mudar sem confirmação da pessoa responsável.
+- **FR-021**: O cancelamento da consulta (`DELETE` da 004) NÃO DEVE mudar: mesmas respostas
+  (204, 404 e os 409 atuais) e nenhum efeito sobre a cobrança. Cobrança e consulta são canceladas
+  por rotas separadas.
+- **FR-036**: A API DEVE permitir, a quem tem o token de acesso, cancelar uma cobrança pela rota
+  de cobranças. Cobrança `pendente` ou `vencida`: cancelada na Asaas (ou no mock) e, depois da
+  confirmação, passa a `cancelada` (a cobrança continua visível, como a consulta cancelada da
+  004). `paga`, `cancelada` ou `estornada`: 409 com o motivo, nada enviado à Asaas. Falha da
+  Asaas: 502 e a cobrança não muda. Estorno de cobrança paga fica fora do escopo (feito no painel
+  da Asaas e refletido pelo webhook).
 
 #### Gateway (porta, mock e sandbox)
 
@@ -305,21 +387,39 @@ publicado; ver `docs/ASAAS.md`).
 
 #### Dados da pessoa pagadora
 
-- **FR-032**: [NEEDS CLARIFICATION: a Asaas exige um cliente (pessoa pagadora) com nome e CPF ou
-  CNPJ para criar a cobrança, e a 004 guarda da pessoa atendida só o nome social (P5). Opções:
-  CPF/CNPJ informado no pedido, enviado à Asaas e não guardado na API (só o identificador do
-  cliente na Asaas fica); uma pessoa pagadora única configurada no ambiente (demonstração, sem dado
-  pessoal na API); ou guardar o documento na API (contra a P5).]
+- **FR-032**: O pedido de cobrança DEVE trazer o CPF ou o CNPJ da pessoa pagadora, só com
+  dígitos ou com a pontuação usual, validado pelos dígitos verificadores (sequências repetidas
+  recusadas); inválido, 400 sem repetir o valor. A API envia o documento e o nome social da pessoa
+  atendida (da consulta) à Asaas para identificar a pessoa pagadora e guarda só o identificador do
+  cliente devolvido pela Asaas. O documento NÃO DEVE ser guardado no banco, devolvido em resposta,
+  registrado em log nem incluído em mensagem de erro (P3, P5). Nenhum outro dado da pessoa
+  pagadora (e-mail, telefone, endereço) é coletado nesta spec.
+
+#### Conta de recebimento e vencimento
+
+- **FR-033**: A API DEVE permitir, a quem tem o token de acesso, cadastrar, consultar, listar e
+  alterar a **conta de recebimento** de uma pessoa profissional: a carteira da Asaas para onde vai
+  a parte dela. Uma pessoa profissional tem no máximo uma conta de recebimento (segunda: 409).
+  Pessoa profissional inexistente ou inativa: 400 no campo. A carteira é validada no formato que a
+  Asaas usa (conferido no plan); a API não confere na Asaas se ela existe nesta spec.
+- **FR-034**: A conta de recebimento NÃO DEVE ser apagada pela API nesta spec (as cobranças
+  guardam a carteira usada, FR-006); trocar a carteira vale só para cobranças novas.
+- **FR-035**: Pedido de cobrança para consulta cuja pessoa profissional não tem conta de
+  recebimento: 409 com o motivo, nada enviado à Asaas.
+- **FR-037**: O vencimento DEVE ser calculado pela API, sem campo no pedido: 3 dias corridos
+  depois da data do pedido, limitado à data do início da consulta, as duas no fuso
+  `America/Sao_Paulo`; nunca antes da data do pedido.
 
 ### Key Entities
 
 - **Cobrança**: o pedido de pagamento de uma consulta. Pertence a uma consulta (uma consulta tem
   no máximo uma cobrança ativa); guarda valor, partes da divisão, situação (`pendente`, `paga`,
-  `vencida`, `cancelada`, `estornada`), vencimento, link de pagamento, identificador na Asaas,
-  referência própria e datas.
-- **Dados de recebimento da pessoa profissional**: o que a Asaas precisa para mandar a parte da
-  pessoa profissional para a conta dela (o identificador da carteira na Asaas). Onde ficam é
-  pergunta do clarify (FR-010).
+  `vencida`, `cancelada`, `estornada`), forma de pagamento, percentual e carteira usados,
+  vencimento, link de pagamento, identificadores da cobrança e do cliente na Asaas, referência
+  própria e datas. Não guarda CPF nem CNPJ.
+- **Conta de recebimento**: a carteira da Asaas de uma pessoa profissional, para onde vai a parte
+  dela na divisão. No máximo uma por pessoa profissional; fica no app de pagamentos, ligada ao
+  cadastro da 003 sem mudá-lo; não é apagada pela API nesta spec.
 - **Evento do webhook**: o aviso da Asaas sobre a mudança de situação de uma cobrança. A API usa
   só o tipo, o identificador da cobrança na Asaas, a referência própria e a data do pagamento;
   guarda o necessário para a idempotência (FR-017), sem o corpo.
@@ -349,6 +449,8 @@ publicado; ver `docs/ASAAS.md`).
   criada no sandbox e passa a `paga` na API depois do pagamento simulado no painel da Asaas.
 - **SC-009**: 0 mudanças nas respostas das rotas das specs 001 a 004 sem confirmação (os testes
   existentes passam sem alteração, fora as autorizadas no FR-031).
+- **SC-010**: 0 CPFs ou CNPJs guardados no banco, devolvidos em resposta ou registrados em log,
+  conferido por teste que cria cobranças e procura o documento enviado nessas três saídas.
 
 ## Assumptions
 
@@ -359,15 +461,17 @@ publicado; ver `docs/ASAAS.md`).
 - A Asaas avisa o webhook com um token configurado no painel e enviado num cabeçalho próprio; o
   nome exato do cabeçalho, os tipos de evento, os campos obrigatórios do cliente e o valor mínimo
   por forma de pagamento são conferidos na documentação pública da Asaas no plan (research).
-- O vencimento padrão da cobrança é definido no plan (por exemplo, a data da consulta ou alguns
-  dias depois do pedido), sem campo de vencimento no pedido nesta spec.
+- O percentual padrão da pessoa profissional (FR-010) é definido no plan e registrado em ADR; é
+  um valor de demonstração, não uma política comercial da Lacrei Saúde.
+- Se a research do plan mostrar que a Asaas não exige CPF ou CNPJ para criar o cliente, o FR-032
+  volta para decisão da pessoa responsável antes das tasks (o dado só é coletado se for exigido).
 - Produção (Render) continua com o mock enquanto a pessoa responsável não configurar a chave do
   sandbox lá; nenhuma variável nova é obrigatória para o deploy da 005 continuar funcionando.
 - Um cliente HTTP novo, se o plan precisar, só entra com confirmação da pessoa responsável; o
   padrão é a biblioteca padrão do Python.
 - Fora do escopo: pagamento com cartão; Asaas de produção (dinheiro real); parcelamento;
   assinaturas; notas fiscais; reembolso parcial; criação de subcontas da Asaas pela API; painel de
-  conciliação; mudança nas rotas de profissionais e consultas além do que o clarify decidir com
-  confirmação; a melhoria M-030 (decisão da pessoa responsável); página estática de CORS (spec
+  conciliação; estorno pela API; qualquer mudança nas rotas de profissionais (003) e consultas
+  (004); a melhoria M-030 (decisão da pessoa responsável); página estática de CORS (spec
   007).
 - Próximos números livres: ADR **0033**, E-029, M-031.

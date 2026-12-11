@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain
+- [x] No [NEEDS CLARIFICATION] markers remain
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
@@ -31,10 +31,10 @@
 
 ## Notes
 
-- Três marcadores [NEEDS CLARIFICATION] ficam de propósito para o `/speckit-clarify`, a pedido da
-  pessoa responsável (perguntas uma por mensagem, com recomendação): cancelamento da consulta com
-  cobrança ativa (Edge Cases e FR-021), definição da divisão e onde ficam os dados de recebimento
-  da pessoa profissional (FR-010), e dados da pessoa pagadora exigidos pela Asaas (FR-032).
+- Os três marcadores [NEEDS CLARIFICATION] do specify (divisão e conta de recebimento, cancelamento
+  da consulta, dados da pessoa pagadora) foram resolvidos no `/speckit-clarify` de 2026-12-11,
+  junto da forma de pagamento e do vencimento (5 perguntas; recomendações aceitas por delegação
+  da pessoa responsável).
 - Detalhes técnicos citados (rotas sob `/api/v1/`, envelope de erro, serializer, UUID, schema
   OpenAPI, `walletId`) seguem o padrão das specs 001 a 005 deste projeto: são contratos já
   fixados pela constituição e pelas specs anteriores, não escolhas de implementação novas.
