@@ -6,6 +6,7 @@
   `git push -u origin 006-asaas-mock`). Tudo só local, sem push e sem PR. Commits desta sessão:
   - `9c7eef6` docs(pagamentos): tasks da spec 006 (41 tarefas);
   - `3207dd3` docs(pagamentos): correções do analyze sem mudança de decisão;
+  - commit `docs(pagamentos): decisões do analyze da 006` (H1 e FR-016);
   - este handoff.
   Sessões anteriores: `3633851`, `418f443`, `87c13ef` (plan); `293a893`, `04ccdcd` e outros
   (spec e clarify).
@@ -13,27 +14,21 @@
   assumir (branch, último commit `87c13ef`, sem upstream, árvore limpa, **494 testes OK, código
   de saída 0**); `tasks.md` (T001 a T041, na ordem das 13 etapas do plan); `/speckit-analyze`
   (resultado abaixo).
-- **Em andamento:** decisões da pessoa responsável sobre dois achados do analyze (abaixo). **Não
-  começar o `/speckit-implement` antes das respostas.**
-- **Resultado do analyze:** 0 CRITICAL, 1 HIGH, 3 MEDIUM, 3 LOW. Cobertura: 37/37 FR e 10/10 SC
-  com tarefa (SC-008 só com roteiro; o teste no sandbox é da pessoa responsável).
-  - **H1 (HIGH, aguarda ok):** o limite de corpo do Django (`DATA_UPLOAD_MAX_MEMORY_SIZE`) **não
-    vale** para corpo JSON lido pelo DRF (`Request._load_stream` usa o `HttpRequest` como fluxo,
-    sem passar por `request.body`; conferido no código do DRF instalado). R9, o contrato do
-    webhook e o T026 supõem o contrário. Proposta: o webhook confere o `Content-Length` depois
-    da autenticação e antes de ler o corpo e recusa acima do limite com 400 `bad_request`; as
-    outras rotas (todas com JWT, specs 001 a 004) ficam como estão, com melhoria nova registrada
-    (M-037). Corrigir R9, `contracts/webhook-asaas.md` e T026 depois do ok.
-  - **M1 (pergunta):** FR-016 sem `vencida → cancelada` pelo webhook. Recomendação do agente:
-    incluir (uma linha a mais na tabela de transições; espelha a Asaas; a M-035 deixa de existir).
-    Muda a spec: só com o ok da pessoa responsável.
-  - **M2:** faixa R$ 10,00 a R$ 5.000,00 não confirmada: **não bloqueia** (constante única; recusa
-    da Asaas dentro da faixa vira 502 sem gravar; conferir no passo 7 do quickstart).
-  - **M3 (corrigido em `3207dd3`):** `test_toda_operacao_protegida_declara_401_no_envelope`
-    (`apps/core/tests/test_schema.py`) tem contagem fixa `12` e precisa crescer para 21 com as
-    rotas novas; agora citado no plan como mudança autorizada pelo FR-031, e nas tarefas.
-- **Próxima tarefa:** com as respostas, aplicar H1 (e M1, se aprovado) em research/contrato/tasks
-  (e spec), commitar, e então `/speckit-implement` a partir do T001.
+- **Em andamento:** nada. Analyze concluído e decidido.
+- **Resultado do analyze:** 0 CRITICAL, 1 HIGH, 3 MEDIUM, 3 LOW; cobertura 37/37 FR e 10/10 SC.
+  Tudo resolvido, com aprovação da pessoa responsável em 2026-12-11:
+  - **H1 (HIGH, aplicado):** o `DATA_UPLOAD_MAX_MEMORY_SIZE` do Django não vale para corpo JSON
+    lido pelo DRF (`Request._load_stream` lê do `HttpRequest`, sem `request.body`). O webhook
+    confere o `Content-Length` depois do token e antes de ler o corpo (400 `bad_request`): R9,
+    `contracts/webhook-asaas.md`, T026. As outras rotas (specs 001 a 004) ficam como estão:
+    melhoria **M-035** (substitui a antiga M-035).
+  - **M1 (aplicado):** FR-016 inclui `vencida → cancelada` pelo webhook (`PAYMENT_DELETED`):
+    spec, R9, contrato, data-model, T018 e T026.
+  - **M2:** faixa R$ 10,00 a R$ 5.000,00 segue; não bloqueia; conferir no passo 7 do quickstart.
+  - **M3 (aplicado):** contagem fixa `12` de `test_toda_operacao_protegida_declara_401_no_envelope`
+    sobe para 21 com as rotas novas, citada no plan como mudança autorizada (FR-031).
+- **Próxima tarefa:** `/speckit-implement` a partir do **T001** (ROADMAP "em implementação"),
+  quando a pessoa responsável pedir.
 - **Estado de testes e lint:** sem código. Suíte ao assumir: 494 testes, OK.
 - **Decisões tomadas que ainda não viraram ADR:** as 10 do handoff anterior (R2 a R15), previstas
   nos ADRs 0033 a 0039 (tabela do `plan.md`).
@@ -50,7 +45,7 @@
   - Ao conferir a suíte, use o código de saída do comando de teste; `| grep` com `&&` mascara
     falha.
   - Próximos números livres: ADR **0033** (previstos 0033 a 0039), **E-029**, **M-031** (previstas
-    M-031 a M-036, mais M-037 se H1 for aceito como proposto).
+    M-031 a M-036; a M-035 agora é o limite de corpo JSON).
 - **Comandos para retomar:**
 
   ```bash
