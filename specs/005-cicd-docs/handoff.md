@@ -4,12 +4,12 @@
   de ensaio #7, T036 concluída, T037 e PR de acompanhamento; a sétima fez C15 a C25 menos o C24,
   E-027 e E-028; a sexta, o merge do PR #6, o E-026, a T035 e o começo da T036; a quinta, a
   revisão do PR #6; as anteriores, T001 a T034 e a fase 7).
-- **Branch e último commit:** `005-cicd-docs`, `chore(handoff): medições da spec 005 em produção`
-  (commit deste arquivo). Os commits até `4f5e277` foram publicados e entraram na `main` pelo PR
+- **Branch e último commit:** `005-cicd-docs`, `chore(handoff): 005 após tarefa T037` (commit
+  deste arquivo), depois de `e109c5b` (medições, T036) e `9f3c28f` (T037). Os commits até `4f5e277` foram publicados e entraram na `main` pelo PR
   de ensaio #7 (merge `f75633a`, oitava sessão). `origin/main` = `f75633a`.
-- **Concluído (IDs de tasks.md):** T001 a T036, T038 a T048 (T035 na sexta sessão, depois do
-  merge, junto do E-026 em `f2d30e8`; T036 na oitava). **Aberta: T037** (antes: T035 a T037), de
-  propósito (opção (b): o primeiro deploy é o job `deploy` da `main` depois do merge). A parte
+- **Concluído (IDs de tasks.md):** **todas, T001 a T048** (T035 na sexta sessão, depois do
+  merge, junto do E-026 em `f2d30e8`; T036 e T037 na oitava). T035 a T037 ficaram abertas no PR #6
+  de propósito (opção (b): o primeiro deploy é o job `deploy` da `main` depois do merge). A parte
   externa da T045 foi feita na quarta sessão: branch publicada, PR #6 aberto, CI verde (lint,
   test, build; deploy pulado), ROADMAP "concluída" em `27eb796`.
 
@@ -270,25 +270,16 @@
   confirmar o preenchimento (escopo da T037).
 - **Rebase:** `origin/main` (`7d0c434`, merge do PR #5) já é ancestral da branch; o rebase não
   muda nada.
-- **Em andamento (o que ficou pela metade e onde):** nada. T036 concluída na oitava sessão (C12
-  a C25; C16 falhou e virou E-027/M-030; C23 e o `nslookup` do C21 não feitos por decisão da
-  pessoa responsável). Produção em `db53beb` depois do ensaio de rollback. Árvore limpa depois
-  deste commit.
-- **Próxima tarefa:**
-  1. **T037** (autorizada pela pessoa responsável na oitava sessão, inclusive o endereço
-     `https://lacrei-consultas-api.onrender.com` no lugar de `<serviço>`): README
-     (`THROTTLE_NUM_PROXIES=1` com a ressalva do E-027 e a M-030; tempo do merge até a produção,
-     2 min 24 s; 6 min parado → 200 em 0,50 s; serviço suspenso acordando em ~49 s;
-     `sslmode=require` com `channel_binding=require`, `verify-full` não testado; nota de que os
-     comandos com `read -rs` precisam do Git Bash no Windows), `docs/ROLLBACK.md` (ensaio em
-     44 s; nomes reais das telas do Render, ver C24), ADRs 0026 a 0029 (0026: 2 min 24 s; 0027:
-     `sslmode`; 0028: E-027, valor 1, C17 por evidência; 0029: 503 em 0,27 a 0,60 s, 502 depois
-     de 13 s, endereços não medidos; sem nota no 0006). Commit `docs(cicd): valores medidos em
-     produção no README e no rollback`.
-  2. PR de acompanhamento: busca de segredos (árvore e `git log -p origin/main..HEAD`), push, PR
-     (o que mudou, curl contra produção, Definição de Pronto), CI verde. **Merge só com
-     confirmação da pessoa responsável**; depois, acompanhar o job `deploy` (a produção volta
-     para a `main`).
+- **Em andamento (o que ficou pela metade e onde):** nada de código. T036 (C12 a C25; C16 falhou
+  e virou E-027/M-030; C23 e o `nslookup` do C21 não feitos por decisão da pessoa responsável) e
+  T037 concluídas na oitava sessão. Produção em `db53beb` depois do ensaio de rollback, até o
+  merge do PR de acompanhamento.
+- **Próxima tarefa:** PR de acompanhamento da spec 005 (commits `e109c5b`, `9f3c28f` e este):
+  busca de segredos (árvore e `git log -p origin/main..HEAD`), push, PR (o que mudou, curl contra
+  produção, Definição de Pronto), CI verde. **Merge só com confirmação da pessoa responsável**;
+  depois, acompanhar o job `deploy` até o health mostrar o SHA do merge (a produção sai de
+  `db53beb` e volta para a `main`). Depois disso, a spec 005 está encerrada; a M-030 (endereço
+  real no Render) precisa de decisão da pessoa responsável antes de virar trabalho.
 - **Decisão da fase 6 (tomada pela pessoa responsável em 2026-12-10): opção (b), primeiro deploy
   depois do merge**, pelo job `deploy` da `main`. Consequências para quem continuar:
   - ordem: T033 (Neon) → T034 (Render e GitHub, com Auto-Deploy Off e o ambiente `producao`) →
