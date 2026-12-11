@@ -1,82 +1,83 @@
 # Handoff da spec 006-asaas-mock
 
-- **Agente e data/hora:** Claude Code (Opus 5.5), 2026-12-11 (quarta sessão da 006; primeira
-  de `/speckit-implement`, sessão 1 de 7: T001 a T011).
+- **Agente e data/hora:** Claude Code (Opus 5.5), 2026-12-11 (quinta sessão da 006; segunda
+  de `/speckit-implement`, sessão 2 de 7: T012 a T015).
 - **Branch e último commit:** `006-asaas-mock`, **sem upstream** (no primeiro push, use
   `git push -u origin 006-asaas-mock`). Tudo só local, sem push e sem PR. Último commit de
-  código: `f41f908` build(config): instala a app pagamentos; depois dele, só o commit deste
-  handoff. Commits desta sessão, um por tarefa:
-  - `047b60c` T001 docs(roadmap): spec 006 em implementação;
-  - `a03386e` T002 feat(pagamentos): esqueleto da app;
-  - `6f9bf01` T003 feat(core): erro 502 payment_gateway_error no envelope;
-  - `e3b595e` T004 docs(pagamentos): confere o compose com cifrão e aspas simples no .env;
-  - `a095604` T005 feat(pagamentos): constantes de valor, prazo e endereço do sandbox;
-  - `2972e21` T006 test(pagamentos): utilitários de teste sem modelo;
-  - `1c06bf6` T007 feat(config): .env aceita aspas simples e inteiro em faixa;
-  - `a319e0a` T008 feat(config): variáveis da Asaas e percentual da divisão;
-  - `e291d2f` T009 test(config): mock fixo e token de teste do webhook;
-  - `142a281` T010 docs(config): variáveis da Asaas no .env.example;
-  - `f41f908` T011 build(config): instala a app pagamentos.
-- **Concluído nesta sessão (IDs de tasks.md):** T001 a T011 (Phase 1 inteira e a Phase 2 até a
-  etapa 3, sem os modelos). Ao assumir: branch certa, sem upstream, árvore limpa, 494 testes OK
-  (código de saída 0).
+  código: `399a082` feat(pagamentos): gateway do sandbox da Asaas com urllib e prazo de 10 s;
+  depois dele, só o commit deste handoff. Commits desta sessão, um por tarefa:
+  - `307e5b4` T012 feat(pagamentos): modelos ContaRecebimento e Cobranca;
+  - `96acd56` T013 feat(pagamentos): campo de CPF ou CNPJ com dígitos verificadores;
+  - `25d4cba` T014 feat(pagamentos): porta de pagamentos e gateway mock sem estado;
+  - `399a082` T015 feat(pagamentos): gateway do sandbox da Asaas com urllib e prazo de 10 s.
+  - Sessão anterior (T001 a T011): `047b60c` a `f41f908`, handoff em `060ab7f`.
+- **Concluído nesta sessão (IDs de tasks.md):** T012 a T015 (Phase 2, etapas 3 a 5). Ao assumir:
+  branch certa, sem upstream, árvore limpa, 520 testes OK (código de saída 0).
 - **Em andamento:** nada. Árvore limpa depois do commit deste handoff.
-- **Próxima tarefa:** **T012** (modelos `ContaRecebimento` e `Cobranca`, migration
-  `0001_initial` gerada com `makemigrations`, resto dos helpers de `apps/pagamentos/tests/utils.py`
-  e `test_modelo.py`). Sessão 2 do plano de sessões: T012 a T015.
-- **Estado de testes e lint:** suíte inteira com **520 testes, OK, código de saída 0** (rodada
-  depois da T011; eram 494: +3 em `apps/core/tests/test_erros.py`, +7 em
-  `apps/core/tests/test_configuracao.py`, +16 em `apps/pagamentos/tests/`). `ruff check` e
-  `ruff format --check` limpos. `manage.py check` sem problemas, `makemigrations --check
-  --dry-run` sem mudanças, `spectacular --validate --fail-on-warn` sem aviso (conferido na T003).
-- **Arquivos compartilhados alterados nesta sessão (cada um em commit próprio, todos previstos no
-  plan.md):** `config/env.py` (T007: `_tirar_aspas_simples` em `load_env_file` e
-  `env_int_faixa`); `config/settings/base.py` (T008: bloco "Pagamentos" depois do CORS, com
-  `ASAAS_AMBIENTE`, `ASAAS_API_KEY`, `ASAAS_WEBHOOK_TOKEN`, `PAGAMENTOS_PERCENTUAL_PROFISSIONAL`,
-  importando `apps/pagamentos/constants.py`; T011: `"apps.pagamentos"` no fim de
-  `INSTALLED_APPS`); `config/settings/test.py` (T009: mock fixo, chave vazia e token fictício de
-  48 caracteres); `.env.example` (T010: seção "Pagamentos (spec 006)" com as 4 variáveis
-  comentadas). Ainda faltam, nas próximas sessões: `config/settings/base.py` (T032, descrição do
-  schema) e `config/urls.py` (T021).
-- **Arquivos fora da app tocados (autorizados pela tarefa):** `apps/core/exceptions.py` e
-  `apps/core/tests/urls_falha.py` (duas views de teste que levantam `GatewayError`), testes novos
-  em `apps/core/tests/test_erros.py` e `apps/core/tests/test_configuracao.py`. Nenhum teste
-  existente mudou; nada em `apps/profissionais/` nem `apps/consultas/`.
+- **Próxima tarefa:** **T016** (Phase 2, etapa 6: serviços sem HTTP). Sessão 3 do plano de
+  sessões: T016 a T019.
+- **Estado de testes e lint:** suíte inteira com **562 testes, OK, código de saída 0** (rodada
+  depois da T015; eram 520: +13 `test_modelo.py`, +7 `test_fields.py`, +8 `test_gateway_mock.py`,
+  +14 `test_gateway_asaas.py`). `apps.pagamentos` sozinha: 58 testes. `ruff check` e
+  `ruff format --check` limpos. `makemigrations --check --dry-run` sem mudanças.
+- **Arquivos compartilhados alterados nesta sessão:** nenhum. Nada em `config/**`, `.env.example`,
+  `pyproject.toml`, `poetry.lock`, `docker*`, `.github/**`, `apps/core/`, `apps/profissionais/` ou
+  `apps/consultas/`. Nenhum teste existente mudou. Ainda faltam, nas próximas sessões:
+  `config/settings/base.py` (T032) e `config/urls.py` (T021).
+- **O que existe agora em `apps/pagamentos/`:**
+  - `models.py`: `SituacaoCobranca`, `SITUACOES_ATIVAS`, `FormaPagamento`, `ContaRecebimento`,
+    `Cobranca`, com as 4 restrições e o índice do data-model; `migrations/0001_initial.py` gerada
+    por `makemigrations` (depende de `consultas.0001` e `profissionais.0001`).
+  - `fields.py`: `CpfCnpjField`, `MENSAGEM_CPF_CNPJ_INVALIDO`, `cpf_valido`, `cnpj_valido`.
+  - `gateway/porta.py` (dataclasses congeladas, exceções, ABC), `gateway/mock.py` (`GatewayMock`),
+    `gateway/asaas.py` (`GatewayAsaasSandbox`), `gateway/__init__.py` (`obter_gateway()`).
+  - `tests/utils.py` completo: URLs, `conta_no_banco`, `cobranca_no_banco`, `dados_cobranca`,
+    `evento`, `ClienteAutenticadoMixin` (usuário `equipe-pagamentos`), `TOKEN_WEBHOOK_TESTE`.
 - **Decisões tomadas que ainda não viraram ADR:**
-  - As 10 do plan (R2 a R15), previstas nos ADRs 0033 a 0039 (tabela do `plan.md`).
-  - T004 confirmou a R4 sem mudança: o `docker compose` v2.39.2 tira exatamente um par de aspas
-    simples em volta do valor inteiro e mantém o `$`; sem aspas ou com aspas duplas a chave chega
-    vazia, com aviso. Tabela completa em `research.md`, R4, subseção "Conferência". Cabe no ADR
-    da configuração (R4).
-  - `GatewayError.__init__` aceita e descarta qualquer argumento (`super().__init__()` sem
-    texto), para nenhum texto da Asaas chegar ao `exc.detail` nem ao envelope.
+  - As 10 do plan (R2 a R15), previstas nos ADRs 0033 a 0039 (tabela do `plan.md`), e as da
+    sessão anterior (R4 conferida na T004; `GatewayError` descarta argumentos).
+  - `CpfCnpjField`: `trim_whitespace=False` (espaço nas pontas também é recusado, não aparado);
+    valor que não é texto (ex.: número JSON) é recusado com a mesma mensagem; todas as mensagens
+    de erro do `CharField` (`invalid`, `blank`, `max_length`, nulo e surrogate) trocadas pela
+    mensagem fixa. Dígitos só ASCII (`[0-9]`, não `\d`).
+  - Gateway do sandbox: `value` e `fixedValue` vão como número JSON (`float` de um `Decimal`
+    quantizado em 2 casas; `150.00` sai como `150.0`, `79.99` como `79.99`). O `asaas_id` do
+    `DELETE` passa por `urllib.parse.quote(safe="")`. `_chamar` recebe também `operacao` (nome
+    usado no log). 3xx devolvido como `HTTPError` vira `GatewayIndisponivel`. `OSError` e
+    `http.client.HTTPException` (conexão caída) também viram `GatewayIndisponivel`.
+    `GatewayAsaasSandbox.__repr__` não mostra a chave. Forma fora de `pix`/`boleto` levanta
+    `GatewayRecusou(400)` sem chamar a Asaas.
+  - `# noqa: S310` justificado nas duas linhas de `Request`/`urlopen` de `gateway/asaas.py`
+    (endereço https fixo do sandbox). Cabe no ADR do cliente HTTP (R3).
 - **Problemas abertos e armadilhas:**
   - As 12 armadilhas no topo do `tasks.md` continuam valendo.
-  - **Nova:** `importar_settings` (`apps/core/tests/utils.py`) recarrega só
-    `config.settings.base` e `config.settings.production`. Importar `config.settings.test` (ou
-    `development`) por ele devolve o módulo em cache, sem reexecutar, e o teste passa sem testar
-    nada. `apps/pagamentos/tests/test_configuracao.py` tem `_importar_settings_de_teste`, que
-    tira e restaura também `config.settings.test` e `config.settings.development`; use-o se
-    precisar de novo. O helper do core não foi mudado.
-  - `apps/pagamentos/tests/test_configuracao.py` importa `PRODUCAO_COMPLETA` de
-    `apps/core/tests/test_configuracao.py` (só o dicionário; nenhuma classe de teste, para não
-    rodar testes do core duas vezes).
-  - `apps/pagamentos/tests/test_constants.py` varre todo `.py` de `apps/` e `config/` atrás do
-    host de produção da Asaas: nunca escreva esse host em código, nem em comentário ou teste
-    (monte-o em partes, como o próprio teste faz).
-  - No Git Bash, um script Python em heredoc com `newline="\\n"` quebra (`illegal newline
-    value`) depois de abrir o arquivo para escrita e o deixa vazio; aconteceu uma vez com
-    `apps/core/exceptions.py`, restaurado com `git checkout`. Use `newline="\n"`.
+  - **Nova (CRLF da migration):** no Windows, `makemigrations` grava a migration com CRLF. O
+    `core.autocrlf=input` converte no commit (o repositório fica com LF), mas a cópia de trabalho
+    fica CRLF até ser normalizada (`sed -i 's/\r$//' <arquivo>`). Confira com
+    `git ls-files --eol <arquivo>` (esperado `i/lf w/lf`); no Bash desta ferramenta,
+    `grep -cU $'\r'` contou todas as linhas de arquivos que eram LF, então não confie nele.
+  - **Nova (contexto de exceção):** nunca levante a exceção da porta dentro de um `except` sem
+    `from None`: o `JSONDecodeError` guarda o corpo inteiro (`.doc`) e o `HTTPError` guarda URL e
+    corpo. Em `gateway/asaas.py` o JSON é lido fora do `except`; o teste
+    `test_log_de_erro_nao_tem_url_corpo_chave_nem_documento` confere que nenhuma exceção original
+    fica presa à da porta.
+  - **Possível melhoria (não registrada ainda; avaliar como M-0xx no fim da spec):** o
+    `urlopen` padrão segue redirecionamentos e copia os cabeçalhos, inclusive `access_token`, para
+    o novo endereço. A Asaas não redireciona a API, e o endereço é https fixo, mas um opener sem
+    `HTTPRedirectHandler` fecharia o caso. Não foi feito porque o tasks.md manda testar com
+    `urlopen` substituído; mudar exige decisão.
+  - `test_constants.py` varre todo `.py` de `apps/` e `config/` atrás do host de produção da
+    Asaas: nunca escreva esse host em código, comentário ou teste.
+  - `importar_settings` do core não recarrega `config.settings.test`; use
+    `_importar_settings_de_teste` de `apps/pagamentos/tests/test_configuracao.py` se precisar.
   - Ao conferir a suíte, use o código de saída do comando de teste; `| grep` com `&&` mascara
     falha.
   - Próximos números livres: ADR **0033** (previstos 0033 a 0039), **E-029**, **M-031**
     (previstas M-031 a M-036; a M-035 é o limite de corpo JSON).
-  - Fontes da Asaas não lidas e o `$` das chaves: ver o handoff de `87c13ef` no histórico
-    (`git show 87c13ef:specs/006-asaas-mock/handoff.md`).
 - **Comandos para retomar:**
 
   ```bash
   git switch 006-asaas-mock && git status && git log --oneline -5
   docker compose up -d db
-  poetry run python manage.py test --noinput > /tmp/suite.txt 2>&1; echo "exit=$?"; tail -4 /tmp/suite.txt   # esperado: 520 testes, OK, exit=0
+  poetry run python manage.py test --noinput > /tmp/suite.txt 2>&1; echo "exit=$?"; tail -4 /tmp/suite.txt   # esperado: 562 testes, OK, exit=0
   ```
