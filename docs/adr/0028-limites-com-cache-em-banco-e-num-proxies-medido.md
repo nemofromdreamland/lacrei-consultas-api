@@ -26,8 +26,17 @@ cabeçalho. O clarify pediu a contagem no próprio PostgreSQL, sem serviço novo
 Desenvolvimento e testes não mudam (`LocMemCache` e `DummyCache`, E-008). `THROTTLE_NUM_PROXIES`
 começa em `1` no Render e é medido com dois testes: 6 pedidos de token com `X-Forwarded-For`
 forjado diferente em cada um (o 6º precisa dar 429; senão, o número está alto demais) e, logo
-depois, 1 pedido de outra rede (precisa dar 401, não 429; senão, está baixo demais). Valor medido:
-a medir no primeiro deploy pela main.
+depois, 1 pedido de outra rede (precisa dar 401, não 429; senão, está baixo demais).
+
+Medido em 2026-12-11 (E-027): o primeiro teste **falhou** com `1` (6 × 401). A tabela
+`cache_limites` mostrou que o `X-Forwarded-For` que chega à API só traz intermediários do Render:
+com `1`, a chave é um endereço interno `10.x` que muda entre pedidos; com `2` e `3`, o 6º pedido
+deu 429, mas a chave foi `127.0.0.1` para todos (um balde só). **Valor final: `1`**, o menor dos
+males; contar por pessoa exige ler outro cabeçalho (M-030, fora da spec 005). O teste de outra rede
+não foi feito, por não ser mais necessário. A contagem compartilhada foi conferida por evidência,
+sem o deploy entre o 3º e o 4º pedido: as linhas da `cache_limites` continuaram lá depois de
+dois deploys, e o 429 saiu com 2 workers. O teste literal não serve com `5/min`: um deploy leva
+cerca de 50 s, e a janela de 1 min se esvazia antes.
 
 ## Do que abrimos mão
 - **Pedidos simultâneos do mesmo cliente podem passar alguns a mais:** o DRF lê a lista de

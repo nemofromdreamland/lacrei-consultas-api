@@ -29,8 +29,8 @@ testes continuam com as `POSTGRES_*`). `production.py` exige a `DATABASE_URL` no
 senha fictícia em `apps/core/tests/test_database_url.py`). Em produção, conexão **direta** (sem
 `-pooler`) para a API e para o job `deploy`, com `CONN_MAX_AGE = 0` (ADR 0006): 1 instância com 2
 workers abre no máximo 2 conexões, contra 112 da menor compute do Neon. A URL que o Neon entrega
-traz `sslmode=require`; o `sslmode` efetivo e o teste do `verify-full` ficam a medir no primeiro
-deploy pela main.
+traz `sslmode=require`. Em uso em produção (2026-12-11): `sslmode=require&channel_binding=require`,
+como o Neon entrega, no Render e no job `deploy`. O `verify-full` não foi testado na spec 005.
 
 ## Do que abrimos mão
 - **Cerca de 25 linhas de leitor próprio em vez do `dj-database-url`:** formatos fora do padrão
@@ -38,7 +38,7 @@ deploy pela main.
   14 testes cobrem leitura, precedência, porta inválida e mensagens sem o valor.
 - **`sslmode=require` cifra, mas não confere o certificado do servidor:** `verify-full` exige o
   repositório de certificados da imagem e `sslrootcert=system`. Mitigação: o Neon recusa conexão
-  sem TLS; o teste do `verify-full` fica para o primeiro deploy.
+  sem TLS; o `verify-full` não foi testado na spec 005.
 - **Sem pooler, o limite de conexões do Neon aparece se houver mais instâncias ou workers:** cada
   pedido abre uma conexão nova. Mitigação: com o Render Free há uma instância só; a troca fica
   registrada como M-024.
@@ -48,5 +48,5 @@ deploy pela main.
 
 ## Quando revisitar
 Com mais de uma instância ou mais workers (pooler e `CONN_MAX_AGE`, M-024), se o projeto precisar
-de outro formato de URL, ou se o `verify-full` funcionar no primeiro deploy (aí ele vira o mínimo
+de outro formato de URL, ou quando o `verify-full` for testado e funcionar (aí ele vira o mínimo
 em produção).
