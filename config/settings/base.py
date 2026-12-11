@@ -56,6 +56,7 @@ INSTALLED_APPS = [
     "apps.core",
     "apps.profissionais",
     "apps.consultas",
+    "apps.pagamentos",
     "drf_spectacular",
 ]
 

@@ -173,7 +173,7 @@ pessoa responsável (quickstart, passo 7).
 
 ### Etapa 3 — app instalada, modelos e migration
 
-- [ ] T011 [compartilhado] Em `config/settings/base.py`, acrescentar `"apps.pagamentos"` ao fim de `INSTALLED_APPS` (depois de `"apps.consultas"`). Nada mais.
+- [X] T011 [compartilhado] Em `config/settings/base.py`, acrescentar `"apps.pagamentos"` ao fim de `INSTALLED_APPS` (depois de `"apps.consultas"`). Nada mais.
   - Cobre: plan.md (Arquivos compartilhados). Verificação: `poetry run python manage.py check` sem problemas; suíte verde.
   - Commit: `build(config): instala a app pagamentos`
 - [ ] T012 Criar `apps/pagamentos/models.py` conforme [data-model.md](data-model.md):
