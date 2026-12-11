@@ -424,6 +424,87 @@ exata do Python.
   Estrutura com a árvore (`git ls-files`).
 - **Origem:** Claude Code (T043), encontrado pelo `/code-review` na revisão do PR #6
 
+### E-026 — Descrição colada no lugar do valor da `DATABASE_URL` no Render
+- **Data / spec:** 2026-12-10 · 005
+- **Sintoma:** no primeiro deploy pela `main` (merge `db53beb` do PR #6, execução 48671887068,
+  tentativa 1), lint, test, build, `migrate`, `createcachetable` e `conferir_banco` passaram e o
+  gancho foi aceito (HTTP 200) às 23:24:30 UTC, mas a fumaça ficou vermelha às 23:36:36: "Tempo
+  esgotado (12 min). Última resposta do health: HTTP 000:". Nos logs do Render, o contêiner
+  saía com `ImproperlyConfigured: DATABASE_URL inválida` e reiniciava, sem nunca responder.
+- **Causa raiz:** na T034, a variável `DATABASE_URL` do serviço no Render recebeu como valor o
+  texto "a conexão do Neon sem -pooler", a descrição que acompanhava o nome na lista de
+  variáveis preparada pelo agente, em vez da conexão. O segredo `DATABASE_URL` do ambiente
+  `producao` do GitHub estava certo, por isso os passos de banco do job passaram e só o Render
+  falhou. A conferência da T034 confirmou que cada variável existia, não o valor de cada uma.
+- **Correção:** a pessoa responsável colou a conexão direta do Neon na variável no painel do
+  Render (só "Save", sem deploy pelo painel) e o job `deploy` foi executado de novo (tentativa 2,
+  em 2026-12-11): "No migrations to apply.", collation conferida, gancho aceito às 00:09:53 e
+  fumaça verde às 00:11:09 com o SHA `db53beb`. Nenhum código mudou. A mensagem de erro do
+  `config/env.py` não repetiu o valor recebido, como o contrato pede, então nada vazou no log.
+- **Como evitar:** em toda lista de variáveis para colar num painel, separar o valor da
+  descrição (uma coluna "Valor a colar", só com o texto literal ou "cole aqui a conexão direta
+  do Neon", e outra "O que é"), e terminar com uma conferência de cada valor no painel antes do
+  primeiro deploy: para segredos, só o começo (`postgresql://`) e o fim (`?sslmode=require`),
+  sem copiar o valor para nenhum outro lugar. Um passo do job `deploy` que conferisse a variável
+  do Render não ajuda: o job não lê as variáveis do Render.
+- **Origem:** Claude Code (formato da lista da T034) e pessoa responsável (valor colado),
+  encontrado pela fumaça do job `deploy` e pelos logs do Render
+
+### E-027 — `X-Forwarded-For` do Render não traz o endereço de quem chama
+- **Data / spec:** 2026-12-11 · 005
+- **Sintoma:** no quickstart C16 (T036), 6 pedidos de token com senha errada, cada um com um
+  `X-Forwarded-For: 203.0.113.<n>` diferente, deram 6 respostas 401; a 6ª deveria ser 429. A
+  tabela `cache_limites` no Neon (consulta só de leitura no console) mostrou chaves
+  `throttle_auth_token_10.<...>`: três endereços diferentes da rede interna `10.0.0.0/8` do
+  Render, nenhum o endereço público da pessoa responsável. Com `THROTTLE_NUM_PROXIES=2` e depois
+  `3` (cada troca publicada pelo painel do Render, "Save and deploy", mesmo commit `db53beb`), a
+  6ª resposta passou a ser 429, mas a chave das duas vezes foi `127.0.0.1`: um balde só para
+  todas as pessoas.
+- **Causa raiz:** o `X-Forwarded-For` que chega ao gunicorn tem só intermediários do próprio
+  Render (o penúltimo `127.0.0.1`, o último um `10.x` que varia entre pedidos); o endereço de
+  quem chama não aparece em nenhuma posição. O DRF identifica o cliente pelo item
+  `NUM_PROXIES` contado da direita (ou pelo primeiro, se a lista for mais curta), então nenhum
+  valor de `THROTTLE_NUM_PROXIES` chega ao endereço real. A R6 e o ADR 0028 supunham um proxy que
+  acrescenta o endereço de quem chama ao cabeçalho, como o teste
+  `test_com_um_proxy_usa_o_ultimo_endereco_do_x_forwarded_for` simula; a documentação pública do
+  Render não diz o formato. Nada no projeto altera o cabeçalho.
+- **Correção:** `THROTTLE_NUM_PROXIES` voltou a `1` no painel do Render, o menor dos males
+  medidos: com `1`, cada intermediário `10.x` tem o seu balde (o limite de 5 tentativas por
+  minuto vale por intermediário, não por pessoa, e quem passa pelo mesmo intermediário divide o
+  balde); com `2` ou `3`, um balde só para todo mundo (5 senhas erradas de qualquer pessoa
+  bloqueariam o login de todas por 1 min, e as rotas sem login dividiriam 60 pedidos por hora).
+  Inventar `X-Forwarded-For` não fura o limite com nenhum desses valores. A identificação do
+  endereço real fica para a M-030 (mudança de código, fora do plano da spec 005). Nenhum código
+  mudou.
+- **Como evitar:** conferir o limite pela **chave gravada** (tabela `cache_limites`, só
+  leitura), e não só pelo 429: o 429 aparece também quando todos dividem um balde. A regra do
+  quickstart C16 ("falhou o primeiro teste: diminuir") supõe que o endereço real esteja no
+  cabeçalho; aqui ele não estava, e aumentar o valor piorou. Antes de escolher o valor numa
+  plataforma nova, descobrir onde ela entrega o endereço de quem chama.
+- **Origem:** ambiente (formato do cabeçalho no Render) e Claude Code (suposição da R6),
+  encontrado no quickstart C16 da T036
+
+### E-028 — Conexão de produção do Neon colada no chat com o agente
+- **Data / spec:** 2026-12-11 · 005
+- **Sintoma:** no quickstart C21 (T036), para o agente montar o comando do `nslookup`, a
+  conexão direta do Neon (com usuário e senha do papel da aplicação) foi colada inteira no chat.
+- **Causa raiz:** o passo pedia só o nome do servidor (o trecho entre `@` e `/`), mas a
+  instrução exigia recortar a conexão à mão, no fim de uma sessão longa. O agente não usou o
+  valor e não o repetiu em arquivo, commit ou log.
+- **Correção:** a senha foi trocada logo depois, como manda a seção "Segredo exposto por engano"
+  do `docs/ROLLBACK.md`: "Reset password" do papel no console do Neon, conexão nova na
+  `DATABASE_URL` do Render ("Save and deploy") e no segredo do ambiente `producao` do GitHub
+  (`gh secret set DATABASE_URL --env producao`, valor colado sem eco). A troca serviu também de
+  medida do C21: 5 respostas 503 em 0,27 a 0,60 s, o Render tirou a instância do tráfego 13 s
+  depois (502) e o deploy com a senha nova voltou a 200 cerca de 3,5 min depois da troca. A
+  senha exposta não vale mais.
+- **Como evitar:** nunca pedir à pessoa que recorte um segredo para extrair uma parte; quando o
+  dado não for indispensável (aqui, a contagem de endereços), pular o passo. Para comandos que
+  precisam de um pedaço da conexão, ler a conexão inteira sem eco (`read -rs`) e extrair o
+  pedaço dentro do próprio comando.
+- **Origem:** pessoa responsável (colagem) e Claude Code (instrução que pedia o recorte),
+  encontrado na hora pelo agente
+
 ### Desvios do `tasks.md` na spec 002
 1. **Contrato `texto.md`:** citava "Este campo não pode ser em branco." como a mensagem do DRF
    para campo vazio, mas a tradução pt-BR do DRF 3.18 é "Este campo pode não estar em branco."
@@ -542,7 +623,7 @@ variáveis de produção na T015 (I2, FR-034).
 | M-004 | Schema OpenAPI cobrindo o health e as respostas de erro da 001 | Pendência da spec 005 (constituição P7, seção Vigência); até lá o contrato vive em `specs/001-fundacao/contracts/` | P | **Resolvida na 005**: schema gerado pelo drf-spectacular com o health (200 e 503 com o corpo de saúde) e o envelope de erro em cada operação pela `AutoSchemaLacrei` (ADR 0031) |
 | M-005 | Tirar as migrations do entrypoint do contêiner | Com mais de uma instância subindo junto, duas podem migrar ao mesmo tempo; pendência da 005 (ADR 0007) | P | **Resolvida na 005**: o entrypoint só migra com `RUN_MIGRATIONS_ON_START=true` (o compose liga); em produção, o job `deploy` da CI migra uma vez por deploy, antes do gancho do Render (ADR 0026) |
 | M-006 | Log de erro inesperado sem a mensagem da exceção | O traceback em `api.errors` (e em `django.request`) inclui a mensagem da exceção, que pode trazer valores de linhas do banco (ex.: `IntegrityError` com e-mail). Na 001 não há dado pessoal, mas a regra de logs sem dados pessoais precisa cobrir isso; pendência da 002 (logs) | P | **Resolvida na 002**: `JsonFormatter` (T005) registra só tipo, pilha e causas, sem a mensagem (ADR 0014) |
-| M-007 | Cache compartilhado para os limites de requisição e `THROTTLE_NUM_PROXIES` da plataforma | Com contagem em memória, o limite efetivo é multiplicado pelo número de workers e instâncias e zera ao reiniciar; atrás do proxy, `0` contaria todos como o IP do proxy (ADR 0013) | P | **Resolvida na 005**: contagem em cache no banco (`DatabaseCache`, tabela `cache_limites`) em produção e `THROTTLE_NUM_PROXIES` medido no Render, a medir no primeiro deploy pela main (ADR 0028) |
+| M-007 | Cache compartilhado para os limites de requisição e `THROTTLE_NUM_PROXIES` da plataforma | Com contagem em memória, o limite efetivo é multiplicado pelo número de workers e instâncias e zera ao reiniciar; atrás do proxy, `0` contaria todos como o IP do proxy (ADR 0013) | P | **Resolvida na 005**: contagem em cache no banco (`DatabaseCache`, tabela `cache_limites`) em produção e `THROTTLE_NUM_PROXIES` medido no Render (ADR 0028). **Parcial**: a contagem compartilhada funciona (sobrevive a deploy e vale para os 2 workers), mas o `X-Forwarded-For` do Render não traz o endereço de quem chama (E-027); `THROTTLE_NUM_PROXIES=1` conta por intermediário do Render. Continua na M-030 |
 | M-008 | Retirar a exceção do health no redirecionamento para HTTPS | O health responde por HTTP puro em produção só porque ainda não se conhece a plataforma; confirmar as verificações internas e retirar (ADR 0015) | P | **Resolvida na 005**, decidido **manter** a exceção: a verificação de saúde do Render conta 3xx como saudável, e sem a exceção uma versão sem banco entraria no tráfego (ADR 0029) |
 | M-009 | Schema OpenAPI das rotas de token e das respostas 401 e 429 | Constituição P7, seção Vigência: vale a partir da 005; até lá o contrato vive em `specs/002-seguranca-auth-logs/contracts/` | P | **Resolvida na 005**: rotas de token sem segurança, com 400, 401, 415 e 429 no envelope (ADR 0031) |
 | M-010 | Confirmar a collation ICU `pt-BR-x-icu` no PostgreSQL de produção (Neon) | A lista de profissionais ordena com `Collate(..., "pt-BR-x-icu")`; sem ICU a consulta falha (ADR 0019) | P | **Resolvida na 005**: `pt-BR-x-icu` presente no Neon (PostgreSQL 17.12), conferida também a cada deploy pelo comando `conferir_banco` (ADR 0026) |
@@ -565,6 +646,7 @@ variáveis de produção na T015 (I2, FR-034).
 | M-027 | `DATABASE_URL` exportada no terminal não alcançar testes e migrations por engano | O procedimento da primeira conta (README, `docs/ROLLBACK.md`) exporta a conexão de produção no terminal; quem esquecer o `unset` e rodar `manage.py test` ou `migrate` de outra branch atinge o Neon de produção, porque `base.py` dá precedência à URL em todos os ambientes. Ex.: `test.py` recusar `DATABASE_URL`, ou exigir uma variável explícita para usá-la fora de produção. Não aplicado na revisão do PR #6: muda `config/settings/test.py`, que o plan da 005 não prevê, e o procedimento depende da URL valer em desenvolvimento (ADR 0027) | P | Média |
 | M-028 | Limites da descrição do schema lidos das settings | A descrição geral do schema (`SPECTACULAR_SETTINGS`) e o resumo da rota de token escrevem 5/min, 60/hora e 1000/hora fixos, mas as taxas vêm de `THROTTLE_RATE_*`; trocar a taxa no ambiente deixaria a documentação errada. Montar o texto a partir de `DEFAULT_THROTTLE_RATES`. Não aplicado na revisão do PR #6: as taxas de produção são as padrão (ADR 0031) | P | Baixa |
 | M-029 | `test_entrypoint.py` sem depender do PyYAML transitivo | O teste importa `yaml`, que só está instalado porque o `drf-spectacular` depende do PyYAML; se essa dependência mudar, o módulo de testes quebra. Conferir o compose por texto ou declarar o PyYAML no grupo de desenvolvimento (com confirmação). Não aplicado na revisão do PR #6 | P | Baixa |
+| M-030 | Identificar quem chama pelo endereço real no Render | O `X-Forwarded-For` que chega à API só tem intermediários do Render (`127.0.0.1` e `10.x`), então os limites de requisição contam por intermediário, não por pessoa (E-027): uma pessoa errando a senha 5 vezes bloqueia, por 1 min, o login de quem passa pelo mesmo intermediário, e quem tenta senhas ganha 5 tentativas por minuto por intermediário. Descobrir em produção onde o Render entrega o endereço de quem chama (outro cabeçalho, como `True-Client-IP` ou `CF-Connecting-IP`, conferido sem registrar o valor em log) e usar esse cabeçalho num `get_ident` próprio dos limites, com teste e ADR. Mudança de código fora do plano da spec 005: precisa de decisão da pessoa responsável | M | Alta |
 
 ## Dependências adicionadas
 
