@@ -331,8 +331,10 @@ rota da 003 continua igual.
   ignorados; faltando os campos mínimos (tipo do evento, identificador da cobrança na Asaas ou
   referência própria), 400.
 - **FR-016**: As transições de situação permitidas DEVEM ser: `pendente` → `paga`, `vencida` ou
-  `cancelada`; `vencida` → `paga`; `paga` → `estornada`. Transição não permitida ou repetida é
-  ignorada com 200 e não muda a cobrança.
+  `cancelada`; `vencida` → `paga` ou `cancelada`; `paga` → `estornada`. Transição não permitida
+  ou repetida é ignorada com 200 e não muda a cobrança. (`vencida` → `cancelada` pelo webhook
+  incluída no `/speckit-analyze`, com aprovação da pessoa responsável em 2026-12-11: a remoção de
+  uma cobrança vencida no painel da Asaas passa a aparecer na API.)
 - **FR-017**: O webhook DEVE ser idempotente: o mesmo evento recebido duas ou mais vezes tem o
   mesmo efeito de recebê-lo uma vez.
 - **FR-018**: Evento de cobrança desconhecida ou de tipo não tratado DEVE responder 200 sem mudar

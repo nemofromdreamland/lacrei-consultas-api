@@ -70,7 +70,7 @@ O pedido de pagamento de uma consulta (FR-006).
    │                     │      webhook: RECEIVED/CONFIRMED
    │                     │
    │ rota DELETE         │ rota DELETE
-   │ ou webhook DELETED  │ (o webhook DELETED não muda vencida: FR-016 literal, R9)
+   │ ou webhook DELETED  │ ou webhook DELETED
    ▼                     ▼
  cancelada ◀─────────────┘
 ```
@@ -78,7 +78,7 @@ O pedido de pagamento de uma consulta (FR-006).
 | De \ Para | `paga` | `vencida` | `cancelada` | `estornada` |
 | --- | --- | --- | --- | --- |
 | `pendente` | webhook | webhook | rota ou webhook | — |
-| `vencida` | webhook | — | rota | — |
+| `vencida` | webhook | — | rota ou webhook | — |
 | `paga` | — | — | — (rota: 409) | webhook |
 | `cancelada` | — | — | — (rota: 409) | — |
 | `estornada` | — | — | — (rota: 409) | — |

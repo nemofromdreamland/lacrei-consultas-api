@@ -9,8 +9,9 @@ mock). Detalhes e fontes em [R9](../research.md#r9-webhook-token-idempotência-e
 | `POST` | 200 `{"recebido": true}` | 400, 401, 415 |
 
 Outros métodos → 405. Não conta no limite anônimo da 002 (FR-019) e, sem JWT, não conta no
-limite de conta. O limite de corpo do Django (2,5 MB) continua valendo (corpo maior → 400
-`bad_request`).
+limite de conta. Corpo acima de 2,5 MB (`DATA_UPLOAD_MAX_MEMORY_SIZE`) → 400 `bad_request`: o
+webhook confere o `Content-Length` depois do token e antes de ler o corpo, porque o limite do
+Django não vale para JSON lido pelo DRF ([R9](../research.md#r9-webhook-token-idempotência-e-eventos-adr)).
 
 ## Autenticação
 
@@ -42,7 +43,7 @@ texto da 002 com tamanho máximo.
 | --- | --- | --- |
 | `PAYMENT_RECEIVED`, `PAYMENT_CONFIRMED` | `pendente`/`vencida` → `paga`, com `data_pagamento` | 200 |
 | `PAYMENT_OVERDUE` | `pendente` → `vencida` | 200 |
-| `PAYMENT_DELETED` | `pendente` → `cancelada` | 200 |
+| `PAYMENT_DELETED` | `pendente`/`vencida` → `cancelada` | 200 |
 | `PAYMENT_REFUNDED` | `paga` → `estornada` | 200 |
 | qualquer um, transição não permitida ou repetida | nenhuma | 200 |
 | outro tipo de evento | nenhuma | 200 |
@@ -58,7 +59,7 @@ texto da 002 com tamanho máximo.
 | --- | --- | --- |
 | 400 | `validation_error` | falta `event`, ou faltam `payment.id` e `payment.externalReference`; data fora do formato; texto com controle ou HTML |
 | 400 | `parse_error` | corpo que não é JSON |
-| 400 | `bad_request` | corpo acima do limite do Django |
+| 400 | `bad_request` | `Content-Length` acima de 2,5 MB (conferido antes de ler o corpo) |
 | 401 | `authentication_failed` | ver Autenticação |
 | 405 | `method_not_allowed` | método diferente de `POST` |
 | 415 | `unsupported_media_type` | `Content-Type` que não é JSON |

@@ -76,7 +76,7 @@ código de erro novo (`payment_gateway_error`, 502), 4 variáveis de ambiente no
 | --- | --- | --- |
 | **P1 Qualidade** | ✅ | Ruff sem exceção nova; type hints em `services.py`, `gateway/*` e `fields.py` do app; sem código morto (o mock é usado em todos os ambientes, não é só de teste). |
 | **P2 Testes** | ✅ | `APITestCase` para cada operação: caminho feliz, 400, 404, 401 e 409 (cobrança ativa, consulta cancelada ou iniciada, sem conta, cancelar paga, conta repetida); 502 com falha, recusa e tempo esgotado simulados no gateway; corrida com 2 threads; PostgreSQL; datas relativas a `timezone.now()`. Cobertura alvo 85% (SC-002). |
-| **P3 Segurança** | ✅ | **Webhook**: a única rota nova sem JWT, coberta pela exceção "webhook da Asaas" da P3; exige o token próprio no cabeçalho `asaas-access-token`, comparado com `hmac.compare_digest`, com 32 a 255 caracteres; sem token configurado recusa tudo (401). **FR-019**: fica fora do limite anônimo da 002 (`throttle_classes = []`), porque reenvios da Asaas acima de 60/hora pausariam a fila depois de 15 falhas ([R1.5](research.md#r15-webhook)); a proteção contra abuso é o token, e o limite de corpo do Django continua valendo. Todas as outras rotas novas exigem JWT (padrão global). Corpo do pedido, da conta e do webhook passa por serializer; textos com `SanitizedCharField`; CPF/CNPJ por campo próprio que só aceita dígitos e pontuação. Só ORM (travas com `select_for_update`). Chave e token só por variável de ambiente, documentados no `.env.example` sem valor real. Logs sem CPF/CNPJ, nome, link, chave, token, corpo ou URL da Asaas ([R13](research.md#r13-logs)). |
+| **P3 Segurança** | ✅ | **Webhook**: a única rota nova sem JWT, coberta pela exceção "webhook da Asaas" da P3; exige o token próprio no cabeçalho `asaas-access-token`, comparado com `hmac.compare_digest`, com 32 a 255 caracteres; sem token configurado recusa tudo (401). **FR-019**: fica fora do limite anônimo da 002 (`throttle_classes = []`), porque reenvios da Asaas acima de 60/hora pausariam a fila depois de 15 falhas ([R1.5](research.md#r15-webhook)); a proteção contra abuso é o token, e o corpo acima de 2,5 MB é recusado com 400 pela conferência do `Content-Length` na própria view (o limite do Django não vale para JSON lido pelo DRF, achado H1 do analyze). Todas as outras rotas novas exigem JWT (padrão global). Corpo do pedido, da conta e do webhook passa por serializer; textos com `SanitizedCharField`; CPF/CNPJ por campo próprio que só aceita dígitos e pontuação. Só ORM (travas com `select_for_update`). Chave e token só por variável de ambiente, documentados no `.env.example` sem valor real. Logs sem CPF/CNPJ, nome, link, chave, token, corpo ou URL da Asaas ([R13](research.md#r13-logs)). |
 | **P4 JSON padronizado** | ✅ | 502 no envelope com código novo `payment_gateway_error` (status semântico da lista da P4), sem nada da Asaas; 400, 401, 404, 405, 409, 415, 429 pelos códigos existentes ([contracts/erros.md](contracts/erros.md)). O 401 do webhook mantém o status (classe de autenticação com `authenticate_header`, senão o DRF daria 403). O 200 do webhook é JSON (`{"recebido": true}`). |
 | **P5 Linguagem inclusiva e dados mínimos** | ✅ | Da pessoa pagadora, só o CPF/CNPJ, porque a Asaas exige ([R1.2](research.md#r12-cliente-pessoa-pagadora)), em trânsito: não guardado, não devolvido, não registrado (SC-010). Nome enviado = nome social da pessoa atendida. Guardado: só o id do cliente na Asaas. Sem tabela de eventos ([R9](research.md#r9-webhook-token-idempotência-e-eventos-adr)). Mensagens neutras ("pessoa profissional", "pessoa pagadora"). |
 | **P6 Commits** | ✅ | Branch `006-asaas-mock`; um commit por tarefa; arquivos compartilhados em commits separados, citados no handoff. |
@@ -106,11 +106,15 @@ nenhum conflito com a constituição. Achados da pesquisa que entraram no desenh
   de aspas simples, como o compose ([R4](research.md#r4-configuração-e-variáveis-novas-adr));
 - DRF troca 401 por 403 sem `authenticate_header`: o webhook usa classe de autenticação própria.
 
-**Pontos abertos para o analyze** (não bloqueiam o plan; registrados no handoff):
+**Pontos abertos para o analyze** (decididos em 2026-12-11):
 
-1. FR-016 não lista `vencida → cancelada` para o webhook; o plano segue o FR-016 literal (R9).
-2. Valor mínimo e máximo da Asaas não confirmados na documentação: R$ 10,00 a R$ 5.000,00,
-   conferidos no sandbox (R8).
+1. FR-016 passou a incluir `vencida → cancelada` pelo webhook, com aprovação da pessoa
+   responsável (R9).
+2. Valor mínimo e máximo da Asaas não confirmados na documentação: R$ 10,00 a R$ 5.000,00 seguem
+   como decisão; não bloqueiam (constante única, recusa vira 502 sem gravar) e são conferidos no
+   sandbox (R8).
+3. Achado H1: o limite de corpo do Django não vale para JSON lido pelo DRF; o webhook confere o
+   `Content-Length` (R9); as outras rotas ficam como estão (M-035).
 
 ## Dependências
 
@@ -273,7 +277,8 @@ Erros a partir de **E-029** e melhorias a partir de **M-031** a registrar no fim
   14 dias de fila interrompida);
 - M-033: conferir a carteira na Asaas no cadastro da conta de recebimento;
 - M-034: cancelar a cobrança junto com a consulta (hoje são rotas separadas, ADR 0039);
-- M-035: `vencida → cancelada` pelo webhook, se o analyze não incluir no FR-016;
+- M-035: limite de tamanho do corpo JSON nas rotas das specs 001 a 004 (o
+  `DATA_UPLOAD_MAX_MEMORY_SIZE` não vale para o DRF; só o webhook confere o `Content-Length`);
 - M-036: reaproveitar clientes da Asaas sem guardar o documento.
 
 ## Complexity Tracking

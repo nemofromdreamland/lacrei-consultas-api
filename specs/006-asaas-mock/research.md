@@ -265,8 +265,12 @@ como **não informado** e tem uma decisão conservadora, a conferir no sandbox (
   converteria o 401 em 403. Token em outro lugar (corpo, query string) é ignorado → 401. A view
   usa **só** essa autenticação: um JWT no `Authorization` não é lido → 401 (US2-7).
 - **Fora do limite anônimo (FR-019)**: `throttle_classes = []` na view. A proteção é o token de
-  32+ caracteres. O limite de corpo do Django (`DATA_UPLOAD_MAX_MEMORY_SIZE`, 2,5 MB, padrão)
-  continua valendo: corpo maior vira `RequestDataTooBig`, que o handler da 001 transforma em 400.
+  32+ caracteres. **Limite de corpo (corrigido no `/speckit-analyze`)**: o
+  `DATA_UPLOAD_MAX_MEMORY_SIZE` do Django **não** vale para corpo JSON lido pelo DRF
+  (`Request._load_stream` usa o próprio `HttpRequest` como fluxo, sem passar por `request.body`;
+  conferido no DRF instalado). Por isso o webhook confere o `Content-Length` depois da autenticação e antes de ler o corpo; acima de `DATA_UPLOAD_MAX_MEMORY_SIZE` (2,5 MB, padrão do Django) responde 400 `bad_request`. Corpo sem `Content-Length` (envio em
+  partes) chega vazio ao DRF e cai no 400 dos campos mínimos. As outras rotas da API (todas com
+  JWT, specs 001 a 004) ficam como estão; a lacuna vira a melhoria M-035.
 - **Corpo (FR-015)**: serializer que lê só `id` (do evento, opcional), `event` e `payment.id`,
   `payment.externalReference`, `payment.clientPaymentDate`, `payment.paymentDate`,
   `payment.confirmedDate`; o resto é ignorado (a Asaas avisa que campos novos aparecem). Falta de
@@ -277,7 +281,7 @@ como **não informado** e tem uma decisão conservadora, a conferir no sandbox (
   | --- | --- |
   | `PAYMENT_RECEIVED`, `PAYMENT_CONFIRMED` | `paga` |
   | `PAYMENT_OVERDUE` | `vencida` |
-  | `PAYMENT_DELETED` | `cancelada` |
+  | `PAYMENT_DELETED` | `cancelada` (de `pendente` ou `vencida`) |
   | `PAYMENT_REFUNDED` | `estornada` |
 
   Data do pagamento: `clientPaymentDate`, senão `paymentDate`, senão `confirmedDate`, senão a
@@ -297,10 +301,10 @@ como **não informado** e tem uma decisão conservadora, a conferir no sandbox (
   desconhecida (só 200 conta como entrega, R1.5); 400 para corpo ilegível ou sem os campos
   mínimos; 401 para token. Nenhum 5xx esperado; erro inesperado vira 500 no envelope, que a Asaas
   reenvia.
-- **Ponto aberto (para o analyze)**: o FR-016 não lista `vencida → cancelada` para o webhook,
-  embora a rota de cancelamento permita (FR-036). Com o FR-016 literal, uma cobrança vencida
-  removida no painel da Asaas continua `vencida` na API (inofensivo: `vencida` já não conta como
-  ativa, FR-002). O plano segue o FR-016 literal e registra a pergunta no handoff.
+- **`vencida → cancelada` pelo webhook (decidido no `/speckit-analyze`)**: o FR-016 passou a
+  incluir a transição, com aprovação da pessoa responsável. Uma cobrança vencida removida no painel
+  da Asaas (`PAYMENT_DELETED`) passa a `cancelada` na API, como a rota de cancelamento já fazia
+  (FR-036). Sem efeito na unicidade: nem `vencida` nem `cancelada` contam como ativa (FR-002).
 - **Alternativas**: tabela de eventos processados (descrito acima); fila assíncrona respondendo
   200 antes de processar (precisa de worker, fora do escopo da 005); token na URL (aparece em log
   de proxy; a Asaas usa cabeçalho).
