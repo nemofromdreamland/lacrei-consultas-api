@@ -1,11 +1,13 @@
 # Handoff da spec 005-cicd-docs
 
-- **Agente e data/hora:** Claude Code (Opus 5.5), 2026-12-10, noite (quinta sessão do dia:
-  revisão e merge do PR #6; as anteriores fizeram T001 a T012, T013 a T032, T033, T034 e a fase 7).
+- **Agente e data/hora:** Claude Code (Opus 5.5), 2026-12-10/11 (sexta sessão: PR de
+  acompanhamento com E-026, T035, T036 e T037; a quinta fez a revisão e o merge do PR #6; as
+  anteriores, T001 a T034 e a fase 7).
 - **Branch e último commit:** `005-cicd-docs`, `chore(handoff): revisão do PR #6 da spec 005`
   (commit deste arquivo). PR #6 aberto desde a quarta sessão; push, edição do PR e merge só com
   confirmação da pessoa responsável.
-- **Concluído (IDs de tasks.md):** T001 a T034, T038 a T048. **Abertas: T035, T036 e T037**, de
+- **Concluído (IDs de tasks.md):** T001 a T035, T038 a T048 (T035 na sexta sessão, depois do
+  merge, junto do E-026 em `f2d30e8`). **Abertas: T036 e T037** (antes: T035 a T037), de
   propósito (opção (b): o primeiro deploy é o job `deploy` da `main` depois do merge). A parte
   externa da T045 foi feita na quarta sessão: branch publicada, PR #6 aberto, CI verde (lint,
   test, build; deploy pulado), ROADMAP "concluída" em `27eb796`.
@@ -130,6 +132,41 @@
     imagem (contra o FR-006). O serviço fica "Deploy failed" até o job `deploy` da `main` publicar
     o merge desta spec. **Não usar "Manual Deploy"** antes do merge.
 
+- **Merge do PR #6 e primeiro deploy pela `main` (sexta sessão, Claude Code, 2026-12-10/11;
+  nenhum segredo registrado):**
+  - PR #6 mergeado em 2026-12-10 às 23:23:28 UTC, merge
+    `db53beb051ea6e524415e7c9c328d6fbf7e9275b`.
+  - Execução 48671887068 da `main`, **tentativa 1**: lint, test, build, `migrate`,
+    `createcachetable` e `conferir_banco` ok; gancho aceito (HTTP 200) às 23:24:30; fumaça
+    **vermelha** às 23:36:36 ("Tempo esgotado (12 min). Última resposta do health: HTTP 000:").
+    Causa: **E-026** (a `DATABASE_URL` do Render tinha como valor a descrição da lista da T034).
+    No log do Render: `ImproperlyConfigured: DATABASE_URL inválida. Use postgres://...` (sem
+    repetir o valor), `KeyError: 'wait_for_db'` antes dele (efeito do mesmo erro: o Django não
+    carregou as settings para achar o comando) e "Port scan timeout reached". A pessoa
+    responsável corrigiu a variável no painel (só "Save").
+  - **Tentativa 2** (rerun do job `deploy`, autorizado), 2026-12-11: "No migrations to apply.",
+    collation conferida, gancho aceito às 00:09:53, fumaça **verde** às 00:11:09 ("Produção no
+    ar com db53beb..."). Health público: `{"status":"ok","database":"ok",
+    "environment":"production","version":"db53beb..."}`.
+  - A tentativa 1 **não vale** como medida do SC-002 (falhou por configuração); o tempo do merge
+    até a produção é medido num merge normal (o do commit de ensaio do rollback, C24).
+- **Resultado da T035 (2026-12-11, conferido pelo agente com o log do Render colado pela pessoa
+  responsável):**
+  - log do deploy de `db53beb`, em ordem: `==> Deploying...`, `Banco de dados disponível.`
+    (`wait_for_db`), `Starting gunicorn 27.0.1`, `Listening at: http://0.0.0.0:8000`,
+    `Using worker: sync`, `Booting worker with pid` **duas vezes** (00:10:29). **Nenhuma linha de
+    `migrate`** na subida (FR-006) e **2 workers** (`WEB_CONCURRENCY=2`, R1);
+  - logs da API em JSON com `request_id` (adianta o C22). `HEAD /` → 301 são as sondas de porta
+    do Render por HTTP interno (o health é isento, ADR 0029); o primeiro health levou 5,1 s
+    (primeira conexão com o Neon), os seguintes 20 a 50 ms;
+  - **primeira conta** criada pela pessoa responsável no próprio terminal (Git Bash), pelo
+    procedimento do README (`read -rs`, `createsuperuser`, `unset`, conferido com
+    `${DATABASE_URL:-limpa}`). Conferência: `POST /api/v1/auth/token/` em produção com a conta
+    nova → **200** (corpo montado de variáveis lidas com `read`, sem senha na linha de comando;
+    `unset` depois). Nenhum usuário, senha ou conexão passou pelo agente;
+  - armadilha para o README/quickstart: no Windows, os comandos com `read -rs` só funcionam no
+    **Git Bash**; no PowerShell, `&&` dá erro de sintaxe (PowerShell 5.1) e nada é definido.
+
 - **Resultado do converge (T044):** 0 CRITICAL, 0 HIGH, 1 MEDIUM, 2 LOW, todos `partial` e já
   feitos: marcadores "a medir (T037)" do README e do `docs/ROLLBACK.md` trocados por "a medir no
   primeiro deploy pela main" (o `ROLLBACK.md` dizia que o ensaio já tinha sido feito; agora diz
@@ -145,7 +182,9 @@
 - **Rebase:** `origin/main` (`7d0c434`, merge do PR #5) já é ancestral da branch; o rebase não
   muda nada.
 - **Em andamento (o que ficou pela metade e onde):** nada. Árvore limpa depois deste commit.
-- **Próxima tarefa:** push dos commits da revisão (com confirmação), CI verde no PR #6, merge
+- **Próxima tarefa (sexta sessão):** T036 (quickstart C12 a C25 com a pessoa responsável, cada
+  ação externa com confirmação), depois T037 e o PR de acompanhamento. Histórico da quinta
+  sessão: push dos commits da revisão (com confirmação), CI verde no PR #6, merge
   `gh pr merge 6 --merge` (com confirmação), e acompanhar o job `deploy` da `main` sem corrigir
   nada. Depois, em outra sessão: T035 (primeiro deploy e primeira conta, conferindo o resultado do
   job `deploy` do merge), T036 (medições) e T037 (valores nos documentos, num PR de
