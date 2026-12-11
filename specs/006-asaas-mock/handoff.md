@@ -60,8 +60,9 @@
   configurado o webhook recusa tudo, e nenhuma variável nova é obrigatória em produção (o deploy
   da 005 continua funcionando com o mock).
 - **M-030:** o agente recomendou deixar fora da 006 (mexe nos limites da 002 e no Render, não em
-  pagamentos; P8) e fazer uma spec curta logo depois. **A decisão é da pessoa responsável e
-  ainda não foi tomada.** A spec lista a M-030 como fora do escopo.
+  pagamentos; P8) e fazer uma spec curta logo depois. **Decidido pela pessoa responsável em
+  2026-12-11: fica fora da 006**, numa spec curta depois dela (número e posição no ROADMAP a
+  definir ao abri-la). A spec lista a M-030 como fora do escopo.
 - **Problemas abertos e armadilhas:**
   - A única mudança autorizada fora do app novo é o teste de guarda das rotas públicas da 002
     (`apps/core/tests/test_autenticacao.py`, `ROTAS_PUBLICAS`) ganhar o webhook, como a 005 fez
