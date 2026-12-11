@@ -3,9 +3,10 @@
 - **Agente e data/hora:** Claude Code (Opus 5.5), 2026-12-10/11 (sexta sessão: PR de
   acompanhamento com E-026, T035, T036 e T037; a quinta fez a revisão e o merge do PR #6; as
   anteriores, T001 a T034 e a fase 7).
-- **Branch e último commit:** `005-cicd-docs`, `chore(handoff): revisão do PR #6 da spec 005`
-  (commit deste arquivo). PR #6 aberto desde a quarta sessão; push, edição do PR e merge só com
-  confirmação da pessoa responsável.
+- **Branch e último commit:** `005-cicd-docs`, `chore(handoff): 005 durante a tarefa T036`
+  (commit deste arquivo), sobre o merge `db53beb` do PR #6 (a branch avançou para ele com
+  `--ff-only`). Commits da sexta sessão **só locais, sem push**: `f2d30e8` (E-026), `c6fef49`
+  (T035) e este. Push, PR e merge do PR de acompanhamento só com confirmação.
 - **Concluído (IDs de tasks.md):** T001 a T035, T038 a T048 (T035 na sexta sessão, depois do
   merge, junto do E-026 em `f2d30e8`). **Abertas: T036 e T037** (antes: T035 a T037), de
   propósito (opção (b): o primeiro deploy é o job `deploy` da `main` depois do merge). A parte
@@ -167,6 +168,52 @@
   - armadilha para o README/quickstart: no Windows, os comandos com `read -rs` só funcionam no
     **Git Bash**; no PowerShell, `&&` dá erro de sintaxe (PowerShell 5.1) e nada é definido.
 
+- **T036 em andamento (quickstart parte C; resultados parciais da sexta sessão, 2026-12-11):**
+  - **C12** (00:41:06 UTC): health 200, `database: ok`, `environment: production`, `version` =
+    `db53beb051ea6e524415e7c9c328d6fbf7e9275b` (SHA completo do merge). OK.
+  - **C13**: `curl -sI http://lacrei-consultas-api.onrender.com/api/v1/consultas/` → **301**
+    para `https://` (borda do Render); `curl -sI https://.../api/v1/consultas/` → **401** com
+    `www-authenticate: Bearer realm="api"`, sem 301 (o `X-Forwarded-Proto` chega; nenhum laço);
+    `strict-transport-security: max-age=31536000; includeSubDomains; preload`. OK.
+  - **C20** (SC-004): 10 chamadas seguidas ao health do computador da pessoa responsável (Brasil
+    → Virgínia): **10 de 10 em até 1 s** (0,22 a 0,57 s). OK.
+  - **C22** (FR-013): pedido sem token às 00:41:37 UTC → 401 com
+    `x-request-id: ed91fff2-9a00-440e-acdc-114bfb5e193b`. **Falta** a pessoa responsável achar
+    esse id na busca dos logs do Render e confirmar que a linha só tem método, caminho, status e
+    tempo. O log colado na T035 já mostrou as linhas de acesso em JSON com `request_id`.
+  - **C15 autorizado** pela pessoa responsável, **para a próxima sessão**: script Python que
+    repete os passos 2 a 12 do quickstart da 004 contra produção e a lista
+    `?ordering=nome_social`, pedindo usuário com `input` e senha com `getpass`, imprimindo só
+    "OK/FALHOU [status] passo" (nunca token, senha ou corpo). Ele cria em produção uma pessoa
+    profissional fictícia ("Ana Souza", `CRP 06/<5 dígitos aleatórios>`,
+    `ana.quickstart.<n>@exemplo.org`, Santos/SP) e consultas para amanhã às 10:00 e 10:50 (a
+    primeira remarcada para 14:00); no fim, as duas ficam canceladas e o cadastro excluído
+    (lógico). Rascunho na área temporária da sessão
+    (`C:\Users\rafaf\AppData\Local\Temp\claude\s\095956234335\scratchpad\c15_quickstart_004_producao.py`,
+    fora do repositório; pode ter sido apagado: se sumiu, reescreva com urllib da biblioteca
+    padrão). A pessoa roda no próprio terminal: `poetry run python <caminho do script>`.
+  - **Falta**: C15 (rodar), C16 e C17 (`THROTTLE_NUM_PROXIES` e contagem no deploy; o C17 pede
+    o gancho), C18 (documentação no navegador criando uma consulta), C19 (6 e 16 min parado),
+    C21 (`nslookup` do host do Neon, só a contagem de endereços, e troca de senha no Neon com 503
+    medido; depois atualizar `DATABASE_URL` no Render **e** no GitHub), C23 (remover
+    `DJANGO_SECRET_KEY` no Render e redeployar), C24 (ensaio de rollback, que também mede o
+    SC-002), C25 (busca de segredos, inclusive nos logs dos jobs `deploy` da `main`). Cada ação
+    externa só com confirmação da pessoa responsável, uma de cada vez.
+  - **Pergunta aberta para a pessoa responsável (C24 e SC-002):** o commit de ensaio precisa
+    chegar à `main` por merge antes do PR de acompanhamento, porque o tempo do ensaio vai para o
+    `docs/ROLLBACK.md` desse PR (T037). Opções: (1) um PR pequeno só com o commit de ensaio
+    (por exemplo, os commits do E-026 e da T035 já feitos), merge, medir o SC-002, rollback pelo
+    painel para `db53beb` medindo o SC-003; o PR de acompanhamento vem depois; (2) fazer o ensaio
+    com o merge do próprio PR de acompanhamento e registrar os dois tempos num terceiro PR, só de
+    documentação. Recomendação do agente: (1). Não decidir sem a pessoa.
+  - **Observação para o C19:** o Render chama o health a cada 5 s (visto no log da T035), e cada
+    chamada abre conexão com o banco; enquanto o serviço do Render não suspende, o Neon
+    provavelmente **não** chega a suspender aos 5 min. Medir mesmo assim e registrar o que
+    aconteceu, sem concluir antes.
+  - Pendência da T035 para a T037: no README (primeira conta), dizer que os comandos com
+    `read -rs` precisam do **Git Bash** no Windows (no PowerShell 5.1, `&&` dá erro de sintaxe);
+    vale como texto de documentação, sem mudar o procedimento.
+
 - **Resultado do converge (T044):** 0 CRITICAL, 0 HIGH, 1 MEDIUM, 2 LOW, todos `partial` e já
   feitos: marcadores "a medir (T037)" do README e do `docs/ROLLBACK.md` trocados por "a medir no
   primeiro deploy pela main" (o `ROLLBACK.md` dizia que o ensaio já tinha sido feito; agora diz
@@ -181,9 +228,13 @@
   confirmar o preenchimento (escopo da T037).
 - **Rebase:** `origin/main` (`7d0c434`, merge do PR #5) já é ancestral da branch; o rebase não
   muda nada.
-- **Em andamento (o que ficou pela metade e onde):** nada. Árvore limpa depois deste commit.
-- **Próxima tarefa (sexta sessão):** T036 (quickstart C12 a C25 com a pessoa responsável, cada
-  ação externa com confirmação), depois T037 e o PR de acompanhamento. Histórico da quinta
+- **Em andamento (o que ficou pela metade e onde):** **T036**, parada a pedido da pessoa
+  responsável depois de C12, C13 e C20 (OK) e do C22 pela metade; detalhes e o que falta em
+  "T036 em andamento" acima. Nenhum código pela metade; árvore limpa depois deste commit.
+- **Próxima tarefa (sétima sessão):** rotina de assumir; confirmar o C22 com a pessoa; rodar o
+  C15 (já autorizado); seguir C16 a C25 com uma confirmação por ação externa; decidir com a
+  pessoa a pergunta aberta do C24; depois T037 e o PR de acompanhamento (busca de segredos e
+  confirmação antes do push e do PR). Histórico da quinta
   sessão: push dos commits da revisão (com confirmação), CI verde no PR #6, merge
   `gh pr merge 6 --merge` (com confirmação), e acompanhar o job `deploy` da `main` sem corrigir
   nada. Depois, em outra sessão: T035 (primeiro deploy e primeira conta, conferindo o resultado do
