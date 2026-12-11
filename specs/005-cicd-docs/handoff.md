@@ -1,15 +1,15 @@
 # Handoff da spec 005-cicd-docs
 
-- **Agente e data/hora:** Claude Code (Opus 5.5), 2026-12-10/11 (sétima sessão: C15 a C25 da
-  T036 com a pessoa responsável, E-027 e E-028; a sexta fez o merge do PR #6, o E-026, a T035 e
-  o começo da T036; a quinta, a revisão do PR #6; as anteriores, T001 a T034 e a fase 7).
-- **Branch e último commit:** `005-cicd-docs`, `chore(handoff): 005 durante a tarefa T036`
-  (commit deste arquivo), sobre o merge `db53beb` do PR #6. Commits **só locais, sem push**:
-  `f2d30e8` (E-026), `c6fef49` (T035), `b08cb93` (handoff), `a232e93` (E-027 e M-030),
-  `528492c` (E-028) e este. `origin/main` = `db53beb` (conferido na sétima sessão).
-- **Concluído (IDs de tasks.md):** T001 a T035, T038 a T048 (T035 na sexta sessão, depois do
-  merge, junto do E-026 em `f2d30e8`). **Abertas: T036 e T037** (antes: T035 a T037), de
-  propósito (opção (b): o primeiro deploy é o job `deploy` da `main` depois do merge). A parte
+- **Agente e data/hora:** Claude Code (Opus 5.5), 2026-12-11 (oitava sessão: C24 e C14 pelo PR
+  de ensaio #7, T036 concluída, T037 e PR de acompanhamento; a sétima fez C15 a C25 menos o C24,
+  E-027 e E-028; a sexta, o merge do PR #6, o E-026, a T035 e o começo da T036; a quinta, a
+  revisão do PR #6; as anteriores, T001 a T034 e a fase 7).
+- **Branch e último commit:** `005-cicd-docs`, `chore(handoff): 005 após tarefa T037` (commit
+  deste arquivo), depois de `e109c5b` (medições, T036) e `9f3c28f` (T037). Os commits até `4f5e277` foram publicados e entraram na `main` pelo PR
+  de ensaio #7 (merge `f75633a`, oitava sessão). `origin/main` = `f75633a`.
+- **Concluído (IDs de tasks.md):** **todas, T001 a T048** (T035 na sexta sessão, depois do
+  merge, junto do E-026 em `f2d30e8`; T036 e T037 na oitava). T035 a T037 ficaram abertas no PR #6
+  de propósito (opção (b): o primeiro deploy é o job `deploy` da `main` depois do merge). A parte
   externa da T045 foi feita na quarta sessão: branch publicada, PR #6 aberto, CI verde (lint,
   test, build; deploy pulado), ROADMAP "concluída" em `27eb796`.
 
@@ -175,8 +175,15 @@
   - **C13**: `http://` → 301 para `https://` (borda do Render); `https://.../api/v1/consultas/`
     → 401 com `www-authenticate: Bearer realm="api"`, sem laço; HSTS
     `max-age=31536000; includeSubDomains; preload`. OK.
-  - **C14 (SC-002)**: **não medido**. A tentativa 1 do deploy do PR #6 não vale (E-026); medir
-    no merge do PR de ensaio (C24, abaixo).
+  - **C14 (SC-002)**: **2 min 24 s** (meta: 15 min). PR de ensaio #7 mergeado às 12:13:59 UTC
+    (merge `f75633a865e92b8a05df9f8de8fadf3f0f9e0bf6`, `gh pr merge 7 --merge`). Execução
+    48780423413 da `main`: lint, test e build ok (12:14:04 a 12:14:39); job `deploy` de 12:14:43
+    a 12:16:26: "No migrations to apply." às 12:15:02 (o segredo `DATABASE_URL` novo do GitHub,
+    trocado no C21/E-028, **funcionou** na primeira vez em que um job o usou), collation
+    conferida às 12:15:05, gancho aceito (HTTP 200) às 12:15:06, fumaça verde às 12:16:23
+    ("Produção no ar com f75633a..."). A fumaça consulta a cada 15 s, então o tempo real é igual
+    ou menor. Log da execução: 0 ocorrências dos padrões de segredo e 26 valores como `***`
+    (C25 repetido). A tentativa 1 do deploy do PR #6 não vale (E-026).
   - **C15 (SC-006)**: script da área temporária (urllib, `input`/`getpass`, só OK/FALHOU) rodado
     pela pessoa responsável às 00:54 UTC: **25 de 25 OK**, passos 2 a 12 do quickstart da 004 e
     `GET /api/v1/profissionais/?ordering=nome_social` → 200 (collation `pt-BR-x-icu` no Neon,
@@ -227,11 +234,20 @@
   - **C23 (variável ausente)**: **não feito**, por decisão da pessoa responsável (o
     `DJANGO_SECRET_KEY` do Render não foi guardado; recriar invalidaria os tokens; a mensagem de
     variáveis ausentes tem testes automáticos). Registrar como não feito no README/ADR, se citado.
-  - **C24 (ensaio de rollback, SC-003, e SC-002)**: **decidido pela pessoa responsável: opção (1),
-    PR pequeno antes do PR de acompanhamento, com o agente fazendo tudo o que não exige o painel
-    do Render** (push, PR, CI, `gh pr merge <n> --merge` e medições; a pessoa disse "você faz
-    tudo"). Só o clique em **Rollback** no painel do Render fica com a pessoa (o agente não tem
-    acesso ao Render). Ver "Próxima tarefa".
+  - **C24 (ensaio de rollback, SC-003)**: **44 s** (meta: 10 min), caminho 1 do
+    `docs/ROLLBACK.md`. Commit de ensaio: o merge `f75633a` do PR #7 (só documentação: E-026 a
+    E-028, T035 e handoffs; nenhum código, nenhuma migration). A pessoa responsável fez o único
+    clique no painel do Render; o agente fez push, PR, CI, merge e medições. Telas reais do
+    Render (decisão 10 conferida): serviço → **Events** → deploy de `db53beb` → botão
+    **Rollback** → página do deploy com o quadro **Confirm Rollback** ("No configuration changes
+    since this deploy.") e o botão **Rollback to this deploy**. O deploy novo aparece com
+    "Trigger: Rolled back by you via Dashboard", "Source: db53beb" e duração de 44,6 s. Horários
+    (UTC): rollback iniciado às **12:20:26** (campo "Deployed" do Render; a pessoa anotou 12:20:30
+    no relógio dela) e health com `db53beb` às **12:21:10** (monitor do agente a cada 2 s). As
+    104 chamadas do monitor (12:16:56 a 12:21:10) deram **200**: a troca não derrubou o
+    serviço. O deploy de `db53beb` escolhido foi o das 12:01:03 UTC (o da `DATABASE_URL` nova),
+    então nenhuma variável voltou. Produção fica em `db53beb` até o merge do PR de acompanhamento
+    (o caminho 4, revert, não se aplica a um ensaio só de documentação).
   - **C25 (SC-007)**: árvore e `git log -p origin/main..HEAD` sem segredo (só falsos positivos
     como `primary_key=` e textos que citam os padrões); logs das duas tentativas da execução
     48671887068 (única da `main` com job `deploy`): 0 ocorrências de `onrender.com/deploy`,
@@ -254,35 +270,16 @@
   confirmar o preenchimento (escopo da T037).
 - **Rebase:** `origin/main` (`7d0c434`, merge do PR #5) já é ancestral da branch; o rebase não
   muda nada.
-- **Em andamento (o que ficou pela metade e onde):** **T036**, parada a pedido da pessoa
-  responsável depois de C12 a C23 e C25 (resultados acima). Falta só o **C24** (com o C14). Nenhum
-  código pela metade; árvore limpa depois deste commit.
-- **Próxima tarefa (oitava sessão):** rotina de assumir. Depois:
-  1. **C24 pelo PR de ensaio** (opção (1), já decidida e autorizada pela pessoa: "você faz
-     tudo"): busca de segredos em `git log -p origin/main..HEAD`; `git push origin
-     005-cicd-docs`; PR para `main` só com os commits de documentação já feitos (E-026, T035,
-     E-027, E-028, handoffs; nenhum código, nenhuma migration), descrito como ensaio do C24;
-     acompanhar a CI até verde; `gh pr merge <n> --merge` (sem squash, sem rebase, sem apagar a
-     branch) e anotar o horário do merge; acompanhar o job `deploy` (ele usa a `DATABASE_URL`
-     nova do GitHub pela primeira vez) e o health até `version` = SHA do merge → **SC-002** (meta
-     15 min). Então pedir à pessoa, num passo simples, o clique em **Rollback** no deploy de
-     `db53beb` (Render → serviço → **Events**; conferir o nome real da aba e do botão, decisão
-     10), anotar o horário do clique e medir até o health mostrar `db53beb` → **SC-003** (meta
-     10 min). Ensaio só de documentação: o caminho 4 (revert) não se aplica; o merge seguinte
-     (PR de acompanhamento) publica a `main` de novo.
-  2. Anotar C14 e C24 aqui, marcar a T036 e fazer o commit `chore(handoff): medições da spec 005
-     em produção`.
-  3. **T037**: README (endereço `https://lacrei-consultas-api.onrender.com` no lugar de
-     `<serviço>`, só com confirmação; `THROTTLE_NUM_PROXIES=1` com a ressalva do E-027 e a
-     M-030; tempo do merge até a produção; 6 min parado → 200 em 0,50 s; serviço suspenso
-     acordando em ~49 s; `sslmode=require` com `channel_binding=require`, `verify-full` não
-     testado; nota de que os comandos com `read -rs` precisam do Git Bash no Windows),
-     `docs/ROLLBACK.md` (tempo do ensaio; nomes reais das telas do Render), ADRs 0026 a 0029
-     (0028: E-027, valor 1, C17 por evidência; 0029: 503 em 0,27 a 0,60 s, 502 depois de 13 s,
-     endereços não medidos; sem nota no 0006). Commit `docs(cicd): valores medidos em produção
-     no README e no rollback`.
-  4. PR de acompanhamento: busca de segredos, confirmação antes do push e do PR, CI verde,
-     merge só com confirmação e acompanhar o job `deploy`.
+- **Em andamento (o que ficou pela metade e onde):** nada de código. T036 (C12 a C25; C16 falhou
+  e virou E-027/M-030; C23 e o `nslookup` do C21 não feitos por decisão da pessoa responsável) e
+  T037 concluídas na oitava sessão. Produção em `db53beb` depois do ensaio de rollback, até o
+  merge do PR de acompanhamento.
+- **Próxima tarefa:** PR de acompanhamento da spec 005 (commits `e109c5b`, `9f3c28f` e este):
+  busca de segredos (árvore e `git log -p origin/main..HEAD`), push, PR (o que mudou, curl contra
+  produção, Definição de Pronto), CI verde. **Merge só com confirmação da pessoa responsável**;
+  depois, acompanhar o job `deploy` até o health mostrar o SHA do merge (a produção sai de
+  `db53beb` e volta para a `main`). Depois disso, a spec 005 está encerrada; a M-030 (endereço
+  real no Render) precisa de decisão da pessoa responsável antes de virar trabalho.
 - **Decisão da fase 6 (tomada pela pessoa responsável em 2026-12-10): opção (b), primeiro deploy
   depois do merge**, pelo job `deploy` da `main`. Consequências para quem continuar:
   - ordem: T033 (Neon) → T034 (Render e GitHub, com Auto-Deploy Off e o ambiente `producao`) →

@@ -15,14 +15,13 @@ Termos usados aqui:
 - **Migration**: arquivo do Django que muda a estrutura do banco. Em produção, só o job `deploy`
   aplica migrations, antes de chamar o gancho.
 
-`API=https://<serviço>.onrender.com` nos comandos abaixo (endereço no README).
+`API=https://lacrei-consultas-api.onrender.com` nos comandos abaixo.
 
 ## Antes de tudo: qual é a última versão boa
 
 1. Veja o que está no ar: `curl -s $API/api/v1/health/`. O campo `version` é o SHA publicado.
-2. No painel do Render, abra o serviço e a lista de deploys (aba **Events**; o nome da aba é
-   conferido no ensaio). Cada deploy
-   mostra o commit e se terminou bem (`Deploy live`) ou falhou.
+2. No painel do Render, abra o serviço e a lista de deploys (aba **Events**). Cada deploy mostra
+   o commit e se terminou bem (`Deploy live`) ou falhou.
 3. No Git: `git fetch origin && git log --oneline origin/main -10`. A versão boa é o commit
    anterior ao merge que trouxe o problema.
 4. Confira se o merge com problema trouxe migration:
@@ -40,8 +39,13 @@ O Render guarda o resultado do build dos deploys anteriores; voltar para um dele
 imagem.
 
 1. No painel do Render, página **Events**, encontre o deploy com o SHA bom.
-2. Clique em **Rollback** nesse deploy e confirme. No plano gratuito, só os **2 deploys
-   anteriores** têm esse botão.
+2. Clique em **Rollback** nesse deploy. Abre a página do deploy com o quadro **Confirm Rollback**,
+   que lista as variáveis que o rollback desfaria ("No configuration changes since this deploy."
+   quando não há nenhuma). Clique em **Rollback to this deploy**. No plano gratuito, só os **2
+   deploys anteriores** têm o botão. O deploy novo aparece em **Events** com "Rolled back by you
+   via Dashboard" e o commit escolhido.
+   Se o quadro listar variáveis, o rollback volta também esses valores: confira antes de
+   confirmar (por exemplo, uma senha do banco já trocada pode voltar para a antiga).
 3. Espere o health mostrar o SHA bom:
    `curl -s $API/api/v1/health/` até `version` ser o SHA bom e `database` ser `ok`.
 4. Se o SHA bom for mais antigo que os 2 deploys anteriores, use o gancho com o commit exato (o
@@ -137,7 +141,10 @@ O procedimento é ensaiado uma vez em produção (FR-031 da spec 005), depois do
 
 | Item | Resultado |
 | --- | --- |
-| Data | a medir no primeiro deploy pela main |
+| Data | 2026-12-11 |
+| Commit de ensaio | merge `f75633a` do PR #7 (só documentação, sem migration) |
+| Versão de volta | `db53beb` (merge do PR #6) |
 | Caminho usado | 1 (rollback pelo painel) |
-| Tempo do clique em Rollback até o health mostrar o SHA anterior | a medir no primeiro deploy pela main |
+| Tempo do clique em Rollback até o health mostrar o SHA anterior | **44 s** (início às 12:20:26 UTC; health com `db53beb` às 12:21:10) |
+| Disponibilidade durante a troca | 104 chamadas ao health, uma a cada 2 s: todas 200 |
 | Meta (SC-003) | até 10 min |

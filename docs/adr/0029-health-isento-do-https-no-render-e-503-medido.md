@@ -24,7 +24,10 @@ com o motivo no comentário. O caminho da verificação no Render é `/api/v1/he
 `APPEND_SLASH = False`). O 503 é medido em produção trocando a senha do papel no Neon e chamando
 o health 5 vezes com `curl -w '%{time_total}'` nos primeiros 15 s (antes de o Render tirar a
 instância); o `nslookup` do host do Neon diz quantos endereços multiplicam o `connect_timeout`.
-Tempos do 503 e número de endereços: a medir no primeiro deploy pela main.
+Medido em 2026-12-11, com a senha trocada no Neon: **5 respostas 503 em 0,27 a 0,60 s** (meta do
+ADR 0006: até 4 s) e, 13 s depois da primeira, **502** do Render (instância fora do tráfego). O
+número de endereços do host do Neon não foi medido (o `nslookup` não foi feito); como o 503 saiu
+bem abaixo de 4 s, nenhuma nota entra no ADR 0006.
 
 ## Do que abrimos mão
 - **O health responde por HTTP interno:** dentro do contêiner, sem `X-Forwarded-Proto`, a rota

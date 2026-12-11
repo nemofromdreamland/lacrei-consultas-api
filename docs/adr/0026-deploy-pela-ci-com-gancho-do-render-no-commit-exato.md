@@ -47,7 +47,8 @@ sem eco (`read -rs`) e `createsuperuser` (README). Collation conferida no Neon n
   grupo e substitui a do meio. A produção termina no commit mais novo.
 - **O Render faz um deploy sozinho ao criar o serviço**, mesmo com Auto-Deploy Off. Na criação, ele
   usou o código da 004 e falhou antes de tocar no banco. O serviço fica "Deploy failed" até o
-  primeiro deploy pela `main`. Tempo do merge até a produção: a medir no primeiro deploy pela main.
+  primeiro deploy pela `main`. Tempo do merge até a produção, medido em 2026-12-11 (PR #7): 2 min
+  24 s, contra a meta de 15 min.
 
 ## Quando revisitar
 Se o build no Render passar de 12 min, se o serviço sair do plano gratuito (aí o *pre-deploy

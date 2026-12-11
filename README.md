@@ -9,7 +9,7 @@ token em cada chamada. Todas as respostas são JSON, e todo erro sai no mesmo fo
 
 | O quê | Endereço |
 | --- | --- |
-| API em produção | `https://<serviço>.onrender.com/api/v1/` (endereço confirmado no primeiro deploy pela main) |
+| API em produção | `https://lacrei-consultas-api.onrender.com/api/v1/` |
 | Documentação interativa (Swagger UI) | `/api/v1/docs/` |
 | Schema OpenAPI 3 em JSON | `/api/v1/schema/` |
 | Saúde do serviço | `/api/v1/health/` |
@@ -110,7 +110,7 @@ Cada variável está descrita no [.env.example](.env.example).
 | `THROTTLE_RATE_TOKEN` | Limite de pedidos de token por IP | `5/min` | não |
 | `THROTTLE_RATE_ANON` | Limite de requisições anônimas por IP | `60/hour` | não |
 | `THROTTLE_RATE_USER` | Limite de requisições autenticadas por conta | `1000/hour` | não |
-| `THROTTLE_NUM_PROXIES` | Proxies confiáveis na frente do serviço, para achar o IP real | `0` | não (no Render: começa em `1`; valor a medir no primeiro deploy pela main) |
+| `THROTTLE_NUM_PROXIES` | Proxies confiáveis na frente do serviço, para achar o IP real | `0` | não (no Render: `1`, com a ressalva da seção [Variáveis do serviço no Render](#variáveis-do-serviço-no-render)) |
 | `DJANGO_SECURE_HSTS_SECONDS` | Duração do HSTS em segundos (só produção) | `31536000` (1 ano) | não |
 
 Com as settings de produção (`config.settings.production`), faltar qualquer variável obrigatória
@@ -583,7 +583,9 @@ desligado: quem publica é a CI.
 5. O job consulta `GET /api/v1/health/` a cada 15 s, por até 12 min, até o `version` ser o commit
    do merge. Passou disso: job vermelho.
 
-Tempo do merge até a produção: a medir no primeiro deploy pela main.
+Tempo do merge até a produção, medido em 2026-12-11: **2 min 24 s** (merge às 12:13:59 UTC;
+lint, test, build, migrations e gancho aceito 1 min 7 s depois; health com o commit novo às
+12:16:23). Meta: até 15 min.
 
 O job `deploy` usa só duas credenciais, guardadas no ambiente `producao` do GitHub (restrito à
 `main`): `RENDER_DEPLOY_HOOK_URL` (gancho do Render) e `DATABASE_URL` (conexão direta do Neon). A
@@ -607,10 +609,10 @@ Definidas no painel do Render; nenhum valor secreto vai para o Git, a imagem ou 
 | --- | --- |
 | `APP_ENV` | `production` |
 | `DJANGO_SECRET_KEY` | 50+ caracteres aleatórios (**segredo**) |
-| `DJANGO_ALLOWED_HOSTS` | o domínio `<serviço>.onrender.com` |
-| `DATABASE_URL` | conexão direta do Neon (sem `-pooler`), com `sslmode=require` ou mais forte (**segredo**); `sslmode` usado: a medir no primeiro deploy pela main |
+| `DJANGO_ALLOWED_HOSTS` | `lacrei-consultas-api.onrender.com` |
+| `DATABASE_URL` | conexão direta do Neon (sem `-pooler`), com `sslmode=require` ou mais forte (**segredo**); em uso: `sslmode=require&channel_binding=require`, como o Neon entrega (`verify-full` não testado) |
 | `CORS_ALLOWED_ORIGINS` | vazia |
-| `THROTTLE_NUM_PROXIES` | começa em `1`; valor a medir no primeiro deploy pela main |
+| `THROTTLE_NUM_PROXIES` | `1` (ressalva abaixo) |
 | `THROTTLE_RATE_TOKEN`, `THROTTLE_RATE_ANON`, `THROTTLE_RATE_USER` | `5/min`, `60/hour`, `1000/hour` |
 | `PORT` | `8000` (porta do gunicorn na imagem) |
 | `WEB_CONCURRENCY` | `2` (o Render injeta um valor próprio se não for definida) |
@@ -618,6 +620,13 @@ Definidas no painel do Render; nenhum valor secreto vai para o Git, a imagem ou 
 Não definidas no Render: `DJANGO_SETTINGS_MODULE` (a imagem já usa produção), `APP_VERSION` (vale
 o `RENDER_GIT_COMMIT`), `RUN_MIGRATIONS_ON_START` e `DJANGO_DEBUG`. O Render confere a saúde em
 `/api/v1/health/` (com barra final).
+
+**Ressalva do `THROTTLE_NUM_PROXIES`** (medido em 2026-12-11, [E-027](docs/DECISOES_E_ERROS.md)):
+no Render, o `X-Forwarded-For` que chega à API só traz endereços internos do próprio Render, não o
+de quem chama. Com `1`, os limites contam por intermediário do Render: quem erra a senha 5 vezes
+pode bloquear por 1 min o login de outras pessoas que passam pelo mesmo intermediário. Com `2` ou
+`3`, todos caem num balde só (`127.0.0.1`), o que é pior. Contar por pessoa exige ler outro
+cabeçalho, mudança de código registrada como melhoria M-030.
 
 ### Primeira conta da API em produção
 
@@ -630,16 +639,20 @@ poetry run python manage.py createsuperuser    # a senha é digitada sem eco
 unset DATABASE_URL
 ```
 
-Funciona porque a `DATABASE_URL` prevalece sobre as `POSTGRES_*` do `.env`.
+Funciona porque a `DATABASE_URL` prevalece sobre as `POSTGRES_*` do `.env`. No Windows, rode no
+**Git Bash**: no PowerShell, `read -rs` não existe e `&&` dá erro de sintaxe (PowerShell 5.1), e
+nada é definido.
 
 ### O que esperar do plano gratuito
 
 - O serviço do Render **suspende depois de 15 min sem tráfego**; a primeira chamada depois disso
-  leva cerca de 1 min para responder. Medido: a medir no primeiro deploy pela main.
+  leva cerca de 1 min para responder. Medido em 2026-12-11: **cerca de 49 s** até o primeiro 200.
 - O banco do Neon **suspende depois de 5 min sem uso** e volta sozinho na conexão seguinte.
-  Primeira chamada ao health depois de 6 min parado: a medir no primeiro deploy pela main.
+  Primeira chamada ao health depois de 6 min parado: **200 em 0,50 s** (enquanto o serviço está
+  ativo, o próprio Render chama o health a cada 5 s, então o banco não chega a suspender).
 - Com o banco fora do ar, o health responde 503. Se isso durar mais de 15 s, o Render tira a
-  instância do tráfego, e quem chama recebe a página de erro do Render, não o 503 da API.
+  instância do tráfego, e quem chama recebe a página de erro do Render, não o 503 da API. Medido
+  em 2026-12-11 com a senha do banco trocada: 503 em 0,27 a 0,60 s e, 13 s depois, 502 do Render.
 - Rollback pelo painel só alcança os **2 deploys anteriores**; restauração do banco só até **6 h**
   para trás. Procedimento completo em [docs/ROLLBACK.md](docs/ROLLBACK.md).
 
