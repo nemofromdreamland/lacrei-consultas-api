@@ -139,6 +139,11 @@ nova) e `.github/workflows/**` (o mock é o padrão; a CI não precisa de variá
 `ROTAS_PUBLICAS` ganha `"webhook_asaas"`. Precisa ser tarefa explícita no `tasks.md`, no mesmo
 commit da rota, para a suíte não ficar vermelha como na 005.
 
+**Segunda mudança da mesma natureza** (FR-031, "o schema OpenAPI ganha as rotas novas"; achado do
+`/speckit-analyze`): em `apps/core/tests/test_schema.py`, o número fixo de operações protegidas de
+`test_toda_operacao_protegida_declara_401_no_envelope` (hoje `12`) cresce no mesmo commit de cada
+rota nova (9 operações com JWT: 12 → 21). Nenhuma outra asserção existente muda.
+
 Outros arquivos (não compartilhados): `apps/pagamentos/**`; `apps/core/exceptions.py` (código
 `payment_gateway_error` e `GatewayError`, R15); testes de schema em `apps/core/tests/` se
 conferirem a lista de rotas; `README.md`; `AGENTS.md` (stack e estrutura); `docs/ASAAS.md` (novo);
