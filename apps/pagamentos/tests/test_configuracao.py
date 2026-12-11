@@ -4,6 +4,8 @@ As settings são importadas do zero com ambiente controlado (armadilha 10 do tas
 conferidas com override_settings.
 """
 
+import sys
+
 from django.core.exceptions import ImproperlyConfigured
 from django.test import SimpleTestCase
 
@@ -12,12 +14,28 @@ from apps.core.tests.utils import importar_settings
 
 BASE = "config.settings.base"
 CHAVE_FICTICIA = "$aact_chave_ficticia_de_teste"
-TOKEN_VALIDO = "t" * 48
+# O helper do core recarrega só base e production; as settings de teste herdam de development.
+MODULOS_DE_TESTE = ("config.settings.test", "config.settings.development")
 
 
 class ConfiguracaoDePagamentosTests(SimpleTestCase):
     def _importar(self, modulo: str, ambiente: dict[str, str]):
         return importar_settings(self, modulo, ambiente)
+
+    def _importar_settings_de_teste(self, ambiente: dict[str, str]):
+        originais = {nome: sys.modules.get(nome) for nome in MODULOS_DE_TESTE}
+
+        def restaurar() -> None:
+            for nome, original in originais.items():
+                if original is None:
+                    sys.modules.pop(nome, None)
+                else:
+                    sys.modules[nome] = original
+
+        self.addCleanup(restaurar)
+        for nome in MODULOS_DE_TESTE:
+            sys.modules.pop(nome, None)
+        return self._importar("config.settings.test", ambiente)
 
     def test_ambiente_padrao_e_mock_sem_variaveis(self):
         modulo = self._importar(BASE, {})
@@ -106,3 +124,16 @@ class ConfiguracaoDePagamentosTests(SimpleTestCase):
         self.assertEqual(modulo.ASAAS_API_KEY, "")
         self.assertEqual(modulo.ASAAS_WEBHOOK_TOKEN, "")
         self.assertEqual(modulo.PAGAMENTOS_PERCENTUAL_PROFISSIONAL, 80)
+
+    def test_settings_de_teste_fixam_o_mock_mesmo_com_sandbox_no_ambiente(self):
+        modulo = self._importar_settings_de_teste(
+            {"ASAAS_AMBIENTE": "sandbox", "ASAAS_API_KEY": "chave-ficticia"}
+        )
+        self.assertEqual(modulo.ASAAS_AMBIENTE, "mock")
+        self.assertEqual(modulo.ASAAS_API_KEY, "")
+
+    def test_settings_de_teste_tem_token_do_webhook_valido(self):
+        modulo = self._importar_settings_de_teste({})
+        token = modulo.ASAAS_WEBHOOK_TOKEN
+        self.assertTrue(32 <= len(token) <= 255)
+        self.assertFalse(any(caractere.isspace() for caractere in token))
