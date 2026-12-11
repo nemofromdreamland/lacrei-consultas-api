@@ -5,7 +5,9 @@ conferidas com override_settings.
 """
 
 import sys
+from pathlib import Path
 
+from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 from django.test import SimpleTestCase
 
@@ -137,3 +139,22 @@ class ConfiguracaoDePagamentosTests(SimpleTestCase):
         token = modulo.ASAAS_WEBHOOK_TOKEN
         self.assertTrue(32 <= len(token) <= 255)
         self.assertFalse(any(caractere.isspace() for caractere in token))
+
+    def test_env_example_documenta_as_variaveis_de_pagamento_sem_valor_real(self):
+        texto = (Path(settings.BASE_DIR) / ".env.example").read_text(encoding="utf-8")
+        for nome in (
+            "ASAAS_AMBIENTE",
+            "ASAAS_API_KEY",
+            "ASAAS_WEBHOOK_TOKEN",
+            "PAGAMENTOS_PERCENTUAL_PROFISSIONAL",
+        ):
+            with self.subTest(nome=nome):
+                self.assertIn(f"# {nome}=", texto)
+        for linha in texto.splitlines():
+            ativa = linha.strip()
+            if ativa.startswith("#"):
+                continue
+            with self.subTest(linha=ativa):
+                self.assertFalse(ativa.startswith("ASAAS_API_KEY"))
+                self.assertFalse(ativa.startswith("ASAAS_WEBHOOK_TOKEN"))
+        self.assertNotIn("$aact", texto)
