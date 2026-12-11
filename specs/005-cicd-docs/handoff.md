@@ -1,12 +1,12 @@
 # Handoff da spec 005-cicd-docs
 
-- **Agente e data/hora:** Claude Code (Opus 5.5), 2026-12-10/11 (sexta sessão: PR de
-  acompanhamento com E-026, T035, T036 e T037; a quinta fez a revisão e o merge do PR #6; as
-  anteriores, T001 a T034 e a fase 7).
+- **Agente e data/hora:** Claude Code (Opus 5.5), 2026-12-10/11 (sétima sessão: C15 a C25 da
+  T036 com a pessoa responsável, E-027 e E-028; a sexta fez o merge do PR #6, o E-026, a T035 e
+  o começo da T036; a quinta, a revisão do PR #6; as anteriores, T001 a T034 e a fase 7).
 - **Branch e último commit:** `005-cicd-docs`, `chore(handoff): 005 durante a tarefa T036`
-  (commit deste arquivo), sobre o merge `db53beb` do PR #6 (a branch avançou para ele com
-  `--ff-only`). Commits da sexta sessão **só locais, sem push**: `f2d30e8` (E-026), `c6fef49`
-  (T035) e este. Push, PR e merge do PR de acompanhamento só com confirmação.
+  (commit deste arquivo), sobre o merge `db53beb` do PR #6. Commits **só locais, sem push**:
+  `f2d30e8` (E-026), `c6fef49` (T035), `b08cb93` (handoff), `a232e93` (E-027 e M-030),
+  `528492c` (E-028) e este. `origin/main` = `db53beb` (conferido na sétima sessão).
 - **Concluído (IDs de tasks.md):** T001 a T035, T038 a T048 (T035 na sexta sessão, depois do
   merge, junto do E-026 em `f2d30e8`). **Abertas: T036 e T037** (antes: T035 a T037), de
   propósito (opção (b): o primeiro deploy é o job `deploy` da `main` depois do merge). A parte
@@ -168,52 +168,78 @@
   - armadilha para o README/quickstart: no Windows, os comandos com `read -rs` só funcionam no
     **Git Bash**; no PowerShell, `&&` dá erro de sintaxe (PowerShell 5.1) e nada é definido.
 
-- **T036 em andamento (quickstart parte C; resultados parciais da sexta sessão, 2026-12-11):**
+- **T036 em andamento (quickstart parte C; sexta e sétima sessões, 2026-12-11; nenhum segredo,
+  IP ou host do Neon registrado):**
   - **C12** (00:41:06 UTC): health 200, `database: ok`, `environment: production`, `version` =
-    `db53beb051ea6e524415e7c9c328d6fbf7e9275b` (SHA completo do merge). OK.
-  - **C13**: `curl -sI http://lacrei-consultas-api.onrender.com/api/v1/consultas/` → **301**
-    para `https://` (borda do Render); `curl -sI https://.../api/v1/consultas/` → **401** com
-    `www-authenticate: Bearer realm="api"`, sem 301 (o `X-Forwarded-Proto` chega; nenhum laço);
-    `strict-transport-security: max-age=31536000; includeSubDomains; preload`. OK.
-  - **C20** (SC-004): 10 chamadas seguidas ao health do computador da pessoa responsável (Brasil
-    → Virgínia): **10 de 10 em até 1 s** (0,22 a 0,57 s). OK.
-  - **C22** (FR-013): pedido sem token às 00:41:37 UTC → 401 com
-    `x-request-id: ed91fff2-9a00-440e-acdc-114bfb5e193b`. **Falta** a pessoa responsável achar
-    esse id na busca dos logs do Render e confirmar que a linha só tem método, caminho, status e
-    tempo. O log colado na T035 já mostrou as linhas de acesso em JSON com `request_id`.
-  - **C15 autorizado** pela pessoa responsável, **para a próxima sessão**: script Python que
-    repete os passos 2 a 12 do quickstart da 004 contra produção e a lista
-    `?ordering=nome_social`, pedindo usuário com `input` e senha com `getpass`, imprimindo só
-    "OK/FALHOU [status] passo" (nunca token, senha ou corpo). Ele cria em produção uma pessoa
-    profissional fictícia ("Ana Souza", `CRP 06/<5 dígitos aleatórios>`,
-    `ana.quickstart.<n>@exemplo.org`, Santos/SP) e consultas para amanhã às 10:00 e 10:50 (a
-    primeira remarcada para 14:00); no fim, as duas ficam canceladas e o cadastro excluído
-    (lógico). Rascunho na área temporária da sessão
-    (`C:\Users\rafaf\AppData\Local\Temp\claude\s\095956234335\scratchpad\c15_quickstart_004_producao.py`,
-    fora do repositório; pode ter sido apagado: se sumiu, reescreva com urllib da biblioteca
-    padrão). A pessoa roda no próprio terminal: `poetry run python <caminho do script>`.
-  - **Falta**: C15 (rodar), C16 e C17 (`THROTTLE_NUM_PROXIES` e contagem no deploy; o C17 pede
-    o gancho), C18 (documentação no navegador criando uma consulta), C19 (6 e 16 min parado),
-    C21 (`nslookup` do host do Neon, só a contagem de endereços, e troca de senha no Neon com 503
-    medido; depois atualizar `DATABASE_URL` no Render **e** no GitHub), C23 (remover
-    `DJANGO_SECRET_KEY` no Render e redeployar), C24 (ensaio de rollback, que também mede o
-    SC-002), C25 (busca de segredos, inclusive nos logs dos jobs `deploy` da `main`). Cada ação
-    externa só com confirmação da pessoa responsável, uma de cada vez.
-  - **Pergunta aberta para a pessoa responsável (C24 e SC-002):** o commit de ensaio precisa
-    chegar à `main` por merge antes do PR de acompanhamento, porque o tempo do ensaio vai para o
-    `docs/ROLLBACK.md` desse PR (T037). Opções: (1) um PR pequeno só com o commit de ensaio
-    (por exemplo, os commits do E-026 e da T035 já feitos), merge, medir o SC-002, rollback pelo
-    painel para `db53beb` medindo o SC-003; o PR de acompanhamento vem depois; (2) fazer o ensaio
-    com o merge do próprio PR de acompanhamento e registrar os dois tempos num terceiro PR, só de
-    documentação. Recomendação do agente: (1). Não decidir sem a pessoa.
-  - **Observação para o C19:** o Render chama o health a cada 5 s (visto no log da T035), e cada
-    chamada abre conexão com o banco; enquanto o serviço do Render não suspende, o Neon
-    provavelmente **não** chega a suspender aos 5 min. Medir mesmo assim e registrar o que
-    aconteceu, sem concluir antes.
-  - Pendência da T035 para a T037: no README (primeira conta), dizer que os comandos com
-    `read -rs` precisam do **Git Bash** no Windows (no PowerShell 5.1, `&&` dá erro de sintaxe);
-    vale como texto de documentação, sem mudar o procedimento.
-
+    `db53beb051ea6e524415e7c9c328d6fbf7e9275b`. OK.
+  - **C13**: `http://` → 301 para `https://` (borda do Render); `https://.../api/v1/consultas/`
+    → 401 com `www-authenticate: Bearer realm="api"`, sem laço; HSTS
+    `max-age=31536000; includeSubDomains; preload`. OK.
+  - **C14 (SC-002)**: **não medido**. A tentativa 1 do deploy do PR #6 não vale (E-026); medir
+    no merge do PR de ensaio (C24, abaixo).
+  - **C15 (SC-006)**: script da área temporária (urllib, `input`/`getpass`, só OK/FALHOU) rodado
+    pela pessoa responsável às 00:54 UTC: **25 de 25 OK**, passos 2 a 12 do quickstart da 004 e
+    `GET /api/v1/profissionais/?ordering=nome_social` → 200 (collation `pt-BR-x-icu` no Neon,
+    US1-AS4). Ficaram no banco uma pessoa profissional fictícia excluída ("Ana Souza", Santos/SP)
+    e duas consultas canceladas.
+  - **C16 (M-007, R6)**: **falhou → E-027**. Com `THROTTLE_NUM_PROXIES=1`, 6 pedidos de token
+    com senha errada e `X-Forwarded-For: 203.0.113.<n>` diferentes deram 6 × 401; a tabela
+    `cache_limites` (consulta só de leitura no console do Neon) mostrou chaves com três endereços
+    `10.x` diferentes (intermediários do Render). Com `2` (deploy pelo painel às 01:13 UTC) e `3`
+    (01:17 UTC), a 6ª deu 429, mas a chave foi `127.0.0.1` nas duas: um balde só para todos. O
+    `X-Forwarded-For` que chega à API não traz o endereço de quem chama. **Valor final no Render:
+    `THROTTLE_NUM_PROXIES=1`** (o menor dos males; terceiro deploy pelo painel, ~01:2x UTC). A
+    segunda parte do C16 (outra rede) não foi feita (sem rede móvel suficiente) e não é mais
+    necessária. Pista para a M-030: as respostas têm `server: cloudflare` e `cf-ray`, ou seja,
+    a Cloudflare fica na frente do Render e costuma entregar o endereço real em
+    `CF-Connecting-IP`/`True-Client-IP` (não conferido).
+  - **C17 (contagem compartilhada)**: **OK por evidência, sem gancho**. As linhas `10.x` de antes
+    das 01:13 UTC continuaram na tabela depois de dois deploys (a contagem fica no PostgreSQL), e
+    o 429 saiu com 2 workers (contagem compartilhada entre eles). O teste literal (deploy entre o
+    3º e o 4º pedido) não serve com 5/min: o deploy pelo painel leva ~50 s e a janela de 1 min se
+    esvazia antes. Registrar isso no ADR 0028 (T037).
+  - **C18 (FR-029, US2-AS7)**: pela página `/api/v1/docs/` em produção, token, Authorize, pessoa
+    profissional fictícia criada (201) e **consulta criada → 201** (01:36 UTC). Um clique anterior
+    criou outra consulta às 11:00 de 240 min (o segundo POST no mesmo horário deu 409 de
+    sobreposição, regra da 004 funcionando). Limpeza: as duas consultas canceladas (204) e o
+    cadastro excluído (204). Nenhuma origem nova no CORS. Armadilha: o Swagger mostra o "Example
+    Value" fixo abaixo do "Server response"; quem testa pode confundir os dois.
+  - **C19 (primeira chamada depois de parado)**: depois de 6 min sem tráfego, health **200 em
+    0,50 s** (o Render chama o health a cada 5 s, então o banco não suspende enquanto o serviço
+    está ativo). Segunda chamada (22:56 de Brasília) 200 em 0,54 s, sem intervalo de 16 min
+    confirmado. **Serviço suspenso acordando: ~49 s** (medido pelo monitor do C21: primeiro pedido
+    às 11:56:19 UTC depois de horas parado, quatro tempos esgotados de 10 s e o primeiro 200 às
+    11:57:08).
+  - **C20 (SC-004)**: 10 de 10 em até 1 s (0,22 a 0,57 s). OK.
+  - **C21 (FR-009, R7)**: `nslookup` **não feito** (pulado a pedido da pessoa; a contagem de
+    endereços fica "não medida" no ADR 0029 e sem nota no ADR 0006). Troca de senha do papel no
+    Neon às ~11:58 UTC (feita também por causa do E-028), com um monitor do agente chamando o
+    health a cada 2 s: **5 respostas 503 em 0,27 a 0,60 s** (meta: até 4 s), a primeira às
+    11:58:21; **502 a partir de 11:58:34** (o Render tirou a instância do tráfego 13 s depois);
+    `DATABASE_URL` nova no Render ("Save and deploy") e health **200 às 12:01:52**
+    (`database: ok`, `db53beb`); segredo `DATABASE_URL` do ambiente `producao` atualizado às
+    12:04:08 UTC (`gh secret list --env producao`). O segredo novo do GitHub **ainda não foi
+    usado por um job `deploy`**: o próximo merge confirma (se estiver errado, o job falha no
+    `migrate`, antes do gancho, e a produção não muda).
+  - **C22 (FR-013, US1-AS5)**: o `request_id` `ed91fff2-...` do 401 de 00:41 UTC aparece em duas
+    linhas JSON no log do Render: `api.auth` (só `código=not_authenticated`) e `api.access`
+    (método, caminho, status 401, 1 ms). Sem corpo, token, e-mail, nome ou IP. OK.
+  - **C23 (variável ausente)**: **não feito**, por decisão da pessoa responsável (o
+    `DJANGO_SECRET_KEY` do Render não foi guardado; recriar invalidaria os tokens; a mensagem de
+    variáveis ausentes tem testes automáticos). Registrar como não feito no README/ADR, se citado.
+  - **C24 (ensaio de rollback, SC-003, e SC-002)**: **decidido pela pessoa responsável: opção (1),
+    PR pequeno antes do PR de acompanhamento, com o agente fazendo tudo o que não exige o painel
+    do Render** (push, PR, CI, `gh pr merge <n> --merge` e medições; a pessoa disse "você faz
+    tudo"). Só o clique em **Rollback** no painel do Render fica com a pessoa (o agente não tem
+    acesso ao Render). Ver "Próxima tarefa".
+  - **C25 (SC-007)**: árvore e `git log -p origin/main..HEAD` sem segredo (só falsos positivos
+    como `primary_key=` e textos que citam os padrões); logs das duas tentativas da execução
+    48671887068 (única da `main` com job `deploy`): 0 ocorrências de `onrender.com/deploy`,
+    `neon.tech`, `postgres://` com senha, `key=`, `npg_`, `ep-...` ou `srv-...`; os 26 valores
+    sensíveis de cada tentativa aparecem como `***`. Repetir a busca antes de cada push.
+  - Deploys de `db53beb` pelo painel nesta sessão (todos "Environment updated by you", mesmo
+    commit, sem `migrate`, 2 workers, ~49 s): 01:13 (`THROTTLE_NUM_PROXIES=2`), 01:17 (`3`),
+    ~01:2x (`1`) e ~11:59 UTC (`DATABASE_URL` nova).
 - **Resultado do converge (T044):** 0 CRITICAL, 0 HIGH, 1 MEDIUM, 2 LOW, todos `partial` e já
   feitos: marcadores "a medir (T037)" do README e do `docs/ROLLBACK.md` trocados por "a medir no
   primeiro deploy pela main" (o `ROLLBACK.md` dizia que o ensaio já tinha sido feito; agora diz
@@ -229,17 +255,34 @@
 - **Rebase:** `origin/main` (`7d0c434`, merge do PR #5) já é ancestral da branch; o rebase não
   muda nada.
 - **Em andamento (o que ficou pela metade e onde):** **T036**, parada a pedido da pessoa
-  responsável depois de C12, C13 e C20 (OK) e do C22 pela metade; detalhes e o que falta em
-  "T036 em andamento" acima. Nenhum código pela metade; árvore limpa depois deste commit.
-- **Próxima tarefa (sétima sessão):** rotina de assumir; confirmar o C22 com a pessoa; rodar o
-  C15 (já autorizado); seguir C16 a C25 com uma confirmação por ação externa; decidir com a
-  pessoa a pergunta aberta do C24; depois T037 e o PR de acompanhamento (busca de segredos e
-  confirmação antes do push e do PR). Histórico da quinta
-  sessão: push dos commits da revisão (com confirmação), CI verde no PR #6, merge
-  `gh pr merge 6 --merge` (com confirmação), e acompanhar o job `deploy` da `main` sem corrigir
-  nada. Depois, em outra sessão: T035 (primeiro deploy e primeira conta, conferindo o resultado do
-  job `deploy` do merge), T036 (medições) e T037 (valores nos documentos, num PR de
-  acompanhamento).
+  responsável depois de C12 a C23 e C25 (resultados acima). Falta só o **C24** (com o C14). Nenhum
+  código pela metade; árvore limpa depois deste commit.
+- **Próxima tarefa (oitava sessão):** rotina de assumir. Depois:
+  1. **C24 pelo PR de ensaio** (opção (1), já decidida e autorizada pela pessoa: "você faz
+     tudo"): busca de segredos em `git log -p origin/main..HEAD`; `git push origin
+     005-cicd-docs`; PR para `main` só com os commits de documentação já feitos (E-026, T035,
+     E-027, E-028, handoffs; nenhum código, nenhuma migration), descrito como ensaio do C24;
+     acompanhar a CI até verde; `gh pr merge <n> --merge` (sem squash, sem rebase, sem apagar a
+     branch) e anotar o horário do merge; acompanhar o job `deploy` (ele usa a `DATABASE_URL`
+     nova do GitHub pela primeira vez) e o health até `version` = SHA do merge → **SC-002** (meta
+     15 min). Então pedir à pessoa, num passo simples, o clique em **Rollback** no deploy de
+     `db53beb` (Render → serviço → **Events**; conferir o nome real da aba e do botão, decisão
+     10), anotar o horário do clique e medir até o health mostrar `db53beb` → **SC-003** (meta
+     10 min). Ensaio só de documentação: o caminho 4 (revert) não se aplica; o merge seguinte
+     (PR de acompanhamento) publica a `main` de novo.
+  2. Anotar C14 e C24 aqui, marcar a T036 e fazer o commit `chore(handoff): medições da spec 005
+     em produção`.
+  3. **T037**: README (endereço `https://lacrei-consultas-api.onrender.com` no lugar de
+     `<serviço>`, só com confirmação; `THROTTLE_NUM_PROXIES=1` com a ressalva do E-027 e a
+     M-030; tempo do merge até a produção; 6 min parado → 200 em 0,50 s; serviço suspenso
+     acordando em ~49 s; `sslmode=require` com `channel_binding=require`, `verify-full` não
+     testado; nota de que os comandos com `read -rs` precisam do Git Bash no Windows),
+     `docs/ROLLBACK.md` (tempo do ensaio; nomes reais das telas do Render), ADRs 0026 a 0029
+     (0028: E-027, valor 1, C17 por evidência; 0029: 503 em 0,27 a 0,60 s, 502 depois de 13 s,
+     endereços não medidos; sem nota no 0006). Commit `docs(cicd): valores medidos em produção
+     no README e no rollback`.
+  4. PR de acompanhamento: busca de segredos, confirmação antes do push e do PR, CI verde,
+     merge só com confirmação e acompanhar o job `deploy`.
 - **Decisão da fase 6 (tomada pela pessoa responsável em 2026-12-10): opção (b), primeiro deploy
   depois do merge**, pelo job `deploy` da `main`. Consequências para quem continuar:
   - ordem: T033 (Neon) → T034 (Render e GitHub, com Auto-Deploy Off e o ambiente `producao`) →
@@ -365,7 +408,7 @@
     mensagem; `OperationalError` (conexão, senha) sai com o próprio erro e código 1, sem a senha.
     Teste novo: `test_falha_de_conexao_nao_e_acusada_como_collation_ausente`. Desvio do texto da
     T025 ("`DatabaseError`").
-  - E-021 a E-023 registrados em `docs/DECISOES_E_ERROS.md` na T042. Próximo erro: **E-026** (E-024 e E-025 vieram da revisão do PR #6).
+  - E-021 a E-023 registrados em `docs/DECISOES_E_ERROS.md` na T042. Próximo erro: **E-029** (E-024 e E-025 vieram da revisão do PR #6; E-026 a E-028, da T036). Próxima melhoria: **M-031**.
 - **Problemas abertos e armadilhas:**
   - O DRF acrescenta `head` ao mapa de ações do viewset na primeira requisição à rota; o teste de
     cobertura de rotas (`test_schema.py`) filtra pelos métodos HTTP. Sem isso, o resultado
