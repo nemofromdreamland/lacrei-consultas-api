@@ -128,7 +128,7 @@ pessoa responsável (quickstart, passo 7).
 - [X] T001 Atualizar `docs/ROADMAP.md`: linha `006-asaas-mock` com status "em implementação" (coluna "Branch / PR" continua `` `006-asaas-mock` ``). Antes, confirmar que o `/speckit-analyze` rodou sem achados CRITICAL (registro no `handoff.md`); se não, PARAR e avisar.
   - Cobre: regra do `docs/ROADMAP.md` ("em implementação" ao começar o `/speckit-implement`).
   - Commit: `docs(roadmap): spec 006 em implementação`
-- [ ] T002 Criar o esqueleto da app: `apps/pagamentos/__init__.py` (vazio), `apps/pagamentos/apps.py` com `PagamentosConfig(AppConfig)` (`name = "apps.pagamentos"`, `verbose_name = "Pagamentos"`, `default_auto_field` igual ao das outras apps), `apps/pagamentos/migrations/__init__.py`, `apps/pagamentos/gateway/__init__.py` e `apps/pagamentos/tests/__init__.py` (vazios). Nada de modelo ainda.
+- [X] T002 Criar o esqueleto da app: `apps/pagamentos/__init__.py` (vazio), `apps/pagamentos/apps.py` com `PagamentosConfig(AppConfig)` (`name = "apps.pagamentos"`, `verbose_name = "Pagamentos"`, `default_auto_field` igual ao das outras apps), `apps/pagamentos/migrations/__init__.py`, `apps/pagamentos/gateway/__init__.py` e `apps/pagamentos/tests/__init__.py` (vazios). Nada de modelo ainda.
   - Cobre: plan.md (Structure Decision). Verificação: suíte verde.
   - Commit: `feat(pagamentos): esqueleto da app`
 
