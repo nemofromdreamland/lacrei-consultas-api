@@ -6,13 +6,23 @@ from pathlib import Path
 from corsheaders.defaults import default_headers
 from django.core.exceptions import ImproperlyConfigured
 
+from apps.pagamentos.constants import (
+    AMBIENTES_ASAAS,
+    PERCENTUAL_MAXIMO,
+    PERCENTUAL_MINIMO,
+    PERCENTUAL_PADRAO,
+    TOKEN_WEBHOOK_MAXIMO,
+    TOKEN_WEBHOOK_MINIMO,
+)
 from config.env import (
     env_database_url,
     env_int,
+    env_int_faixa,
     env_origins,
     env_positive_int,
     env_rate,
     env_str,
+    require_env,
 )
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -150,6 +160,38 @@ CORS_ALLOWED_ORIGINS = env_origins()
 CORS_ALLOW_CREDENTIALS = False
 CORS_ALLOW_HEADERS = (*default_headers, "x-request-id")
 CORS_EXPOSE_HEADERS = ["X-Request-ID"]
+
+# Pagamentos (spec 006, research.md R4). Nada é obrigatório: sem variáveis, a API usa o mock da
+# Asaas, que não chama a rede. Com "sandbox", a chave da Asaas passa a ser obrigatória. O
+# endereço da Asaas é fixo no código (só o do sandbox). Nenhuma mensagem repete o valor lido.
+ASAAS_AMBIENTE = env_str("ASAAS_AMBIENTE", "").strip() or AMBIENTES_ASAAS[0]
+if ASAAS_AMBIENTE not in AMBIENTES_ASAAS:
+    raise ImproperlyConfigured(
+        "ASAAS_AMBIENTE inválido. Valores aceitos: " + ", ".join(AMBIENTES_ASAAS) + "."
+    )
+if ASAAS_AMBIENTE == "sandbox":
+    require_env("ASAAS_API_KEY")
+ASAAS_API_KEY = env_str("ASAAS_API_KEY", "").strip()
+
+# Token que a Asaas manda no cabeçalho asaas-access-token do webhook. Opcional; sem ele o webhook
+# recusa tudo com 401. Mesma regra do painel da Asaas: 32 a 255 caracteres, sem espaços.
+ASAAS_WEBHOOK_TOKEN = env_str("ASAAS_WEBHOOK_TOKEN", "").strip()
+if ASAAS_WEBHOOK_TOKEN and (
+    not TOKEN_WEBHOOK_MINIMO <= len(ASAAS_WEBHOOK_TOKEN) <= TOKEN_WEBHOOK_MAXIMO
+    or any(caractere.isspace() for caractere in ASAAS_WEBHOOK_TOKEN)
+):
+    raise ImproperlyConfigured(
+        f"ASAAS_WEBHOOK_TOKEN deve ter de {TOKEN_WEBHOOK_MINIMO} a {TOKEN_WEBHOOK_MAXIMO} "
+        "caracteres, sem espaços."
+    )
+
+# Percentual do valor da cobrança que vai para a pessoa profissional; o resto é da Lacrei Saúde.
+PAGAMENTOS_PERCENTUAL_PROFISSIONAL = env_int_faixa(
+    "PAGAMENTOS_PERCENTUAL_PROFISSIONAL",
+    PERCENTUAL_PADRAO,
+    minimo=PERCENTUAL_MINIMO,
+    maximo=PERCENTUAL_MAXIMO,
+)
 
 # Schema OpenAPI e Swagger UI (research.md R10 e R11 da spec 005). As duas rotas são públicas
 # (exceção "documentação da API" da P3) e ignoram o token do cabeçalho, como o health.
