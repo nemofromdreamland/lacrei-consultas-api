@@ -178,6 +178,30 @@ como **não informado** e tem uma decisão conservadora, a conferir no sandbox (
   (decidido no clarify: único por configuração); token sem tamanho mínimo (o painel da Asaas já
   exige 32).
 
+### Conferência (T004, 2026-12-11)
+
+Feita com `Docker Compose version v2.39.2-desktop.1`, só com chave fictícia e sem subir
+contêiner: `teste.env` e um `compose.yml` mínimo (serviço `t`, `image: python:3.13-slim`,
+`env_file: teste.env`) no scratchpad da sessão, fora do repositório, lidos com
+`docker compose -f compose.yml config`. Os dois arquivos foram apagados depois.
+
+| Linha no `env_file` | Valor que o contêiner recebe |
+| --- | --- |
+| `SEM_ASPAS=$aact_ficticia_123` | vazio (o compose interpola `$aact_ficticia_123` como variável) |
+| `ASPAS_SIMPLES='$aact_ficticia_123'` | `$aact_ficticia_123` (um par de aspas simples tirado, `$` literal) |
+| `ASPAS_DUPLAS="$aact_ficticia_123"` | vazio (aspas duplas interpolam) |
+| `DOLAR_DUPLO=$$aact_ficticia_123` | `$aact_ficticia_123` (`$$` vira `$`) |
+| `ASPAS_NO_MEIO=abc'def'` | `abc'def'` (aspas que não envolvem o valor inteiro ficam) |
+
+Avisos: dois `The "aact_ficticia_123" variable is not set. Defaulting to a blank string.`
+(um por `SEM_ASPAS` e outro por `ASPAS_DUPLAS`). Na saída do `config`, o `$` literal aparece
+escrito `$$`, que é o escape do próprio YAML do compose, não o valor.
+
+**Resultado**: o compose tira exatamente um par de aspas simples em volta do valor inteiro e
+mantém o `$`. A decisão acima vale sem mudança: `load_env_file` faz o mesmo (T007) e o
+`docs/ASAAS.md` manda escrever `ASAAS_API_KEY='...'`. Sem aspas ou com aspas duplas, a chave
+chegaria vazia ao contêiner, com aviso.
+
 ## R5. Divisão por valor fixo calculado pela API (ADR)
 
 - **Decisão**: a API calcula a parte da pessoa profissional em reais e envia
