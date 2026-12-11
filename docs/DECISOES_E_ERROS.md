@@ -484,6 +484,27 @@ exata do Python.
 - **Origem:** ambiente (formato do cabeçalho no Render) e Claude Code (suposição da R6),
   encontrado no quickstart C16 da T036
 
+### E-028 — Conexão de produção do Neon colada no chat com o agente
+- **Data / spec:** 2026-12-11 · 005
+- **Sintoma:** no quickstart C21 (T036), para o agente montar o comando do `nslookup`, a
+  conexão direta do Neon (com usuário e senha do papel da aplicação) foi colada inteira no chat.
+- **Causa raiz:** o passo pedia só o nome do servidor (o trecho entre `@` e `/`), mas a
+  instrução exigia recortar a conexão à mão, no fim de uma sessão longa. O agente não usou o
+  valor e não o repetiu em arquivo, commit ou log.
+- **Correção:** a senha foi trocada logo depois, como manda a seção "Segredo exposto por engano"
+  do `docs/ROLLBACK.md`: "Reset password" do papel no console do Neon, conexão nova na
+  `DATABASE_URL` do Render ("Save and deploy") e no segredo do ambiente `producao` do GitHub
+  (`gh secret set DATABASE_URL --env producao`, valor colado sem eco). A troca serviu também de
+  medida do C21: 5 respostas 503 em 0,27 a 0,60 s, o Render tirou a instância do tráfego 13 s
+  depois (502) e o deploy com a senha nova voltou a 200 cerca de 3,5 min depois da troca. A
+  senha exposta não vale mais.
+- **Como evitar:** nunca pedir à pessoa que recorte um segredo para extrair uma parte; quando o
+  dado não for indispensável (aqui, a contagem de endereços), pular o passo. Para comandos que
+  precisam de um pedaço da conexão, ler a conexão inteira sem eco (`read -rs`) e extrair o
+  pedaço dentro do próprio comando.
+- **Origem:** pessoa responsável (colagem) e Claude Code (instrução que pedia o recorte),
+  encontrado na hora pelo agente
+
 ### Desvios do `tasks.md` na spec 002
 1. **Contrato `texto.md`:** citava "Este campo não pode ser em branco." como a mensagem do DRF
    para campo vazio, mas a tradução pt-BR do DRF 3.18 é "Este campo pode não estar em branco."
