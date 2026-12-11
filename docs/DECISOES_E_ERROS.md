@@ -424,6 +424,32 @@ exata do Python.
   Estrutura com a árvore (`git ls-files`).
 - **Origem:** Claude Code (T043), encontrado pelo `/code-review` na revisão do PR #6
 
+### E-026 — Descrição colada no lugar do valor da `DATABASE_URL` no Render
+- **Data / spec:** 2026-12-10 · 005
+- **Sintoma:** no primeiro deploy pela `main` (merge `db53beb` do PR #6, execução 48671887068,
+  tentativa 1), lint, test, build, `migrate`, `createcachetable` e `conferir_banco` passaram e o
+  gancho foi aceito (HTTP 200) às 23:24:30 UTC, mas a fumaça ficou vermelha às 23:36:36: "Tempo
+  esgotado (12 min). Última resposta do health: HTTP 000:". Nos logs do Render, o contêiner
+  saía com `ImproperlyConfigured: DATABASE_URL inválida` e reiniciava, sem nunca responder.
+- **Causa raiz:** na T034, a variável `DATABASE_URL` do serviço no Render recebeu como valor o
+  texto "a conexão do Neon sem -pooler", a descrição que acompanhava o nome na lista de
+  variáveis preparada pelo agente, em vez da conexão. O segredo `DATABASE_URL` do ambiente
+  `producao` do GitHub estava certo, por isso os passos de banco do job passaram e só o Render
+  falhou. A conferência da T034 confirmou que cada variável existia, não o valor de cada uma.
+- **Correção:** a pessoa responsável colou a conexão direta do Neon na variável no painel do
+  Render (só "Save", sem deploy pelo painel) e o job `deploy` foi executado de novo (tentativa 2,
+  em 2026-12-11): "No migrations to apply.", collation conferida, gancho aceito às 00:09:53 e
+  fumaça verde às 00:11:09 com o SHA `db53beb`. Nenhum código mudou. A mensagem de erro do
+  `config/env.py` não repetiu o valor recebido, como o contrato pede, então nada vazou no log.
+- **Como evitar:** em toda lista de variáveis para colar num painel, separar o valor da
+  descrição (uma coluna "Valor a colar", só com o texto literal ou "cole aqui a conexão direta
+  do Neon", e outra "O que é"), e terminar com uma conferência de cada valor no painel antes do
+  primeiro deploy: para segredos, só o começo (`postgresql://`) e o fim (`?sslmode=require`),
+  sem copiar o valor para nenhum outro lugar. Um passo do job `deploy` que conferisse a variável
+  do Render não ajuda: o job não lê as variáveis do Render.
+- **Origem:** Claude Code (formato da lista da T034) e pessoa responsável (valor colado),
+  encontrado pela fumaça do job `deploy` e pelos logs do Render
+
 ### Desvios do `tasks.md` na spec 002
 1. **Contrato `texto.md`:** citava "Este campo não pode ser em branco." como a mensagem do DRF
    para campo vazio, mas a tradução pt-BR do DRF 3.18 é "Este campo pode não estar em branco."
