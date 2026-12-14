@@ -21,15 +21,20 @@ from apps.pagamentos.gateway.porta import (
     GatewayTempoEsgotado,
     PedidoCobranca,
 )
-from apps.pagamentos.models import Cobranca
+from apps.pagamentos.models import Cobranca, SituacaoCobranca
 from apps.pagamentos.services import (
     FUSO_VENCIMENTO,
+    MENSAGEM_CANCELAR_PAGA,
     MENSAGEM_COBRANCA_ATIVA,
     MENSAGEM_CONSULTA_CANCELADA_COBRANCA,
     MENSAGEM_CONSULTA_INICIADA_COBRANCA,
+    MENSAGEM_JA_CANCELADA,
     MENSAGEM_SEM_CONTA,
+    TRANSICOES_WEBHOOK,
+    aplicar_evento,
     calcular_divisao,
     calcular_vencimento,
+    cancelar_cobranca,
     criar_cobranca,
 )
 from apps.pagamentos.tests.utils import (
@@ -37,6 +42,7 @@ from apps.pagamentos.tests.utils import (
     CPFS_VALIDOS,
     cobranca_no_banco,
     conta_no_banco,
+    evento,
 )
 from apps.profissionais.tests.utils import criar_no_banco
 
@@ -363,3 +369,225 @@ class CriarCobrancaTests(TestCase):
         for texto in (texto_sucesso, texto_falha):
             for proibido in (DOCUMENTO, "529.982.247-25", NOME_PESSOA_ATENDIDA, "https://"):
                 self.assertNotIn(proibido, texto)
+
+
+class CancelarCobrancaTests(TestCase):
+    def assert_nada_mudou(self, cobranca: Cobranca) -> None:
+        antes = (cobranca.situacao, cobranca.atualizado_em)
+        cobranca.refresh_from_db()
+        self.assertEqual((cobranca.situacao, cobranca.atualizado_em), antes)
+
+    def test_cancela_pendente_e_vencida_na_porta_e_grava_cancelada(self):
+        for situacao in ("pendente", "vencida"):
+            with self.subTest(situacao=situacao):
+                cobranca = cobranca_no_banco(situacao=situacao)
+                gateway = GatewayDuble()
+                resultado = cancelar_cobranca(cobranca.pk, gateway)
+                cobranca.refresh_from_db()
+                self.assertEqual(cobranca.situacao, "cancelada")
+                self.assertEqual(resultado.situacao, "cancelada")
+                self.assertEqual(gateway.chamadas, [("cancelar_cobranca", cobranca.asaas_id)])
+
+    def test_cancelar_quando_a_asaas_ja_removeu_grava_cancelada(self):
+        cobranca = cobranca_no_banco()
+        gateway = GatewayDuble(falhas={"cancelar_cobranca": CobrancaRemotaInexistente()})
+        cancelar_cobranca(cobranca.pk, gateway)
+        cobranca.refresh_from_db()
+        self.assertEqual(cobranca.situacao, "cancelada")
+
+    def test_cancelar_paga_409_sem_chamar_a_porta(self):
+        cobranca = cobranca_no_banco(situacao="paga")
+        gateway = GatewayDuble()
+        with self.assertRaises(ConflictError) as contexto:
+            cancelar_cobranca(cobranca.pk, gateway)
+        self.assertEqual(contexto.exception.details, {"non_field_errors": [MENSAGEM_CANCELAR_PAGA]})
+        self.assertEqual(gateway.chamadas, [])
+        self.assert_nada_mudou(cobranca)
+
+    def test_cancelar_cancelada_ou_estornada_409_sem_chamar_a_porta(self):
+        for situacao in ("cancelada", "estornada"):
+            with self.subTest(situacao=situacao):
+                cobranca = cobranca_no_banco(situacao=situacao)
+                gateway = GatewayDuble()
+                with self.assertRaises(ConflictError) as contexto:
+                    cancelar_cobranca(cobranca.pk, gateway)
+                self.assertEqual(
+                    contexto.exception.details, {"non_field_errors": [MENSAGEM_JA_CANCELADA]}
+                )
+                self.assertEqual(gateway.chamadas, [])
+                self.assert_nada_mudou(cobranca)
+
+    def test_falha_da_porta_no_cancelamento_vira_502_e_nada_muda(self):
+        for erro in (GatewayIndisponivel(), GatewayRecusou(400), GatewayTempoEsgotado()):
+            with self.subTest(erro=type(erro).__name__):
+                cobranca = cobranca_no_banco()
+                gateway = GatewayDuble(falhas={"cancelar_cobranca": erro})
+                with self.assertRaises(GatewayError) as contexto:
+                    cancelar_cobranca(cobranca.pk, gateway)
+                self.assertIsNone(contexto.exception.__context__)
+                self.assertIsNone(contexto.exception.__cause__)
+                self.assert_nada_mudou(cobranca)
+
+    def test_cancelar_cobranca_nao_toca_a_consulta(self):
+        cobranca = cobranca_no_banco()
+        consulta = cobranca.consulta
+        antes = (consulta.situacao, consulta.atualizado_em)
+        cancelar_cobranca(cobranca.pk, GatewayDuble())
+        consulta.refresh_from_db()
+        self.assertEqual((consulta.situacao, consulta.atualizado_em), antes)
+
+
+# Os cinco eventos tratados e as cinco situações (matriz da tabela de eventos).
+EVENTOS_TRATADOS = tuple(TRANSICOES_WEBHOOK)
+SITUACOES = tuple(SituacaoCobranca.values)
+
+
+class AplicarEventoTests(TestCase):
+    def test_evento_aplica_cada_transicao_permitida(self):
+        for tipo, (origens, destino) in TRANSICOES_WEBHOOK.items():
+            for origem in sorted(origens):
+                with self.subTest(evento=tipo, origem=origem):
+                    cobranca = cobranca_no_banco(situacao=origem)
+                    resultado = aplicar_evento(evento(tipo, cobranca.asaas_id), AGORA)
+                    cobranca.refresh_from_db()
+                    self.assertEqual(resultado, "aplicado")
+                    self.assertEqual(cobranca.situacao, destino)
+
+    def test_transicoes_sao_exatamente_as_do_fr_016(self):
+        permitidas = {
+            (tipo, origem, destino)
+            for tipo, (origens, destino) in TRANSICOES_WEBHOOK.items()
+            for origem in origens
+        }
+        self.assertEqual(
+            permitidas,
+            {
+                ("PAYMENT_RECEIVED", "pendente", "paga"),
+                ("PAYMENT_RECEIVED", "vencida", "paga"),
+                ("PAYMENT_CONFIRMED", "pendente", "paga"),
+                ("PAYMENT_CONFIRMED", "vencida", "paga"),
+                ("PAYMENT_OVERDUE", "pendente", "vencida"),
+                ("PAYMENT_DELETED", "pendente", "cancelada"),
+                ("PAYMENT_DELETED", "vencida", "cancelada"),
+                ("PAYMENT_REFUNDED", "paga", "estornada"),
+            },
+        )
+
+    def test_evento_ignora_cada_transicao_nao_permitida(self):
+        casos = 0
+        for tipo in EVENTOS_TRATADOS:
+            origens, _destino = TRANSICOES_WEBHOOK[tipo]
+            for situacao in SITUACOES:
+                if situacao in origens:
+                    continue
+                casos += 1
+                with self.subTest(evento=tipo, situacao=situacao):
+                    cobranca = cobranca_no_banco(situacao=situacao)
+                    antes = (cobranca.situacao, cobranca.atualizado_em, cobranca.data_pagamento)
+                    resultado = aplicar_evento(evento(tipo, cobranca.asaas_id), AGORA)
+                    cobranca.refresh_from_db()
+                    self.assertEqual(resultado, "ignorado")
+                    self.assertEqual(
+                        (cobranca.situacao, cobranca.atualizado_em, cobranca.data_pagamento),
+                        antes,
+                    )
+        self.assertEqual(casos, 5 * 5 - 8)
+
+    def test_data_de_pagamento_segue_a_ordem_de_preferencia(self):
+        todas = {
+            "clientPaymentDate": "2026-12-12",
+            "paymentDate": "2026-12-13",
+            "confirmedDate": "2026-12-14",
+        }
+        casos = (
+            (todas, date(2026, 12, 12)),
+            ({"paymentDate": "2026-12-13", "confirmedDate": "2026-12-14"}, date(2026, 12, 13)),
+            ({"clientPaymentDate": None, "confirmedDate": "2026-12-14"}, date(2026, 12, 14)),
+            ({"paymentDate": date(2026, 12, 13)}, date(2026, 12, 13)),
+            # Sem nenhuma: o dia do recebimento em Brasília (02:30 UTC de 12/12 = 11/12).
+            ({}, date(2026, 12, 11)),
+        )
+        agora = datetime(2026, 12, 12, 2, 30, tzinfo=UTC)
+        for datas, esperada in casos:
+            with self.subTest(datas=datas):
+                cobranca = cobranca_no_banco()
+                aplicar_evento(evento("PAYMENT_RECEIVED", cobranca.asaas_id, **datas), agora)
+                cobranca.refresh_from_db()
+                self.assertEqual(cobranca.data_pagamento, esperada)
+
+    def test_data_de_pagamento_so_e_gravada_na_transicao_para_paga(self):
+        datas = {"paymentDate": "2026-12-13"}
+        vencida = cobranca_no_banco()
+        aplicar_evento(evento("PAYMENT_OVERDUE", vencida.asaas_id, **datas), AGORA)
+        vencida.refresh_from_db()
+        self.assertEqual(vencida.situacao, "vencida")
+        self.assertIsNone(vencida.data_pagamento)
+
+        paga = cobranca_no_banco(situacao="paga", data_pagamento=date(2026, 12, 10))
+        for tipo in ("PAYMENT_CONFIRMED", "PAYMENT_REFUNDED"):
+            aplicar_evento(evento(tipo, paga.asaas_id, **datas), AGORA)
+        paga.refresh_from_db()
+        self.assertEqual(paga.situacao, "estornada")
+        self.assertEqual(paga.data_pagamento, date(2026, 12, 10))
+
+    def test_mesmo_evento_cinco_vezes_muda_uma_vez(self):
+        cobranca = cobranca_no_banco()
+        corpo = evento("PAYMENT_RECEIVED", cobranca.asaas_id, paymentDate="2026-12-12")
+        resultados = [aplicar_evento(corpo, AGORA) for _ in range(5)]
+        cobranca.refresh_from_db()
+        self.assertEqual(resultados, ["aplicado"] + ["ignorado"] * 4)
+        self.assertEqual(cobranca.situacao, "paga")
+        self.assertEqual(cobranca.data_pagamento, date(2026, 12, 12))
+
+    def test_evento_fora_de_ordem_mantem_a_situacao_mais_avancada(self):
+        cobranca = cobranca_no_banco()
+        aplicar_evento(evento("PAYMENT_RECEIVED", cobranca.asaas_id), AGORA)
+        resultado = aplicar_evento(evento("PAYMENT_OVERDUE", cobranca.asaas_id), AGORA)
+        cobranca.refresh_from_db()
+        self.assertEqual(resultado, "ignorado")
+        self.assertEqual(cobranca.situacao, "paga")
+
+    def test_evento_busca_por_referencia_sem_payment_id(self):
+        cobranca = cobranca_no_banco()
+        corpo = evento("PAYMENT_OVERDUE", referencia=cobranca.referencia)
+        del corpo["payment"]["id"]
+        self.assertEqual(aplicar_evento(corpo, AGORA), "aplicado")
+        cobranca.refresh_from_db()
+        self.assertEqual(cobranca.situacao, "vencida")
+
+    def test_evento_de_orfa_com_a_mesma_referencia_nao_muda_a_cobranca(self):
+        # A órfã removida antes de criar de novo tem a mesma referência e outro id (R7).
+        cobranca = cobranca_no_banco()
+        corpo = evento("PAYMENT_DELETED", "pay_orfa_000001", referencia=cobranca.referencia)
+        self.assertEqual(aplicar_evento(corpo, AGORA), "desconhecida")
+        cobranca.refresh_from_db()
+        self.assertEqual(cobranca.situacao, "pendente")
+
+    def test_evento_de_cobranca_desconhecida_devolve_desconhecida(self):
+        cobranca_no_banco()
+        sem_id = evento("PAYMENT_RECEIVED", referencia="referencia-inexistente.1")
+        del sem_id["payment"]["id"]
+        for corpo in (evento("PAYMENT_RECEIVED", "pay_inexistente_0001"), sem_id):
+            with self.subTest(corpo=corpo["payment"]):
+                self.assertEqual(aplicar_evento(corpo, AGORA), "desconhecida")
+        self.assertFalse(Cobranca.objects.exclude(situacao="pendente").exists())
+
+    def test_evento_de_tipo_nao_tratado_devolve_ignorado(self):
+        cobranca = cobranca_no_banco()
+        for tipo in ("PAYMENT_CREATED", "PAYMENT_UPDATED", "TRANSFER_DONE", ""):
+            with self.subTest(tipo=tipo):
+                self.assertEqual(aplicar_evento(evento(tipo, cobranca.asaas_id), AGORA), "ignorado")
+        cobranca.refresh_from_db()
+        self.assertEqual(cobranca.situacao, "pendente")
+
+    def test_log_do_evento_tem_so_ids_tipo_e_resultado(self):
+        cobranca = cobranca_no_banco()
+        corpo = evento("PAYMENT_RECEIVED", cobranca.asaas_id)
+        with self.assertLogs("api.pagamentos", "INFO") as logs:
+            aplicar_evento(corpo, AGORA)
+        texto = "\n".join(logs.output)
+        self.assertIn(corpo["id"], texto)
+        self.assertIn("PAYMENT_RECEIVED", texto)
+        self.assertIn(str(cobranca.pk), texto)
+        self.assertIn("resultado=aplicado", texto)
+        self.assertNotIn(cobranca.link_pagamento, texto)

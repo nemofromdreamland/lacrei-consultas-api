@@ -22,7 +22,7 @@ from zoneinfo import ZoneInfo
 from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.utils import timezone
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import NotFound, ValidationError
 
 from apps.consultas.models import Consulta, SituacaoConsulta
 from apps.core.exceptions import ConflictError, GatewayError
@@ -34,7 +34,12 @@ from apps.pagamentos.gateway.porta import (
     GatewayPagamentos,
     PedidoCobranca,
 )
-from apps.pagamentos.models import SITUACOES_ATIVAS, Cobranca, ContaRecebimento
+from apps.pagamentos.models import (
+    SITUACOES_ATIVAS,
+    Cobranca,
+    ContaRecebimento,
+    SituacaoCobranca,
+)
 
 logger = logging.getLogger("api.pagamentos")
 
@@ -47,6 +52,10 @@ MENSAGEM_SEM_CONTA = (
     "Cadastre a conta antes de cobrar."
 )
 MENSAGEM_COBRANCA_ATIVA = "Esta consulta já tem cobrança pendente ou paga."
+MENSAGEM_CANCELAR_PAGA = (
+    "Esta cobrança já foi paga e não pode ser cancelada. Faça o estorno no painel da Asaas."
+)
+MENSAGEM_JA_CANCELADA = "Esta cobrança já está cancelada ou estornada."
 
 # Restrição parcial do banco: no máximo uma cobrança pendente ou paga por consulta (FR-002).
 RESTRICAO_COBRANCA_ATIVA = "cobranca_uma_ativa_por_consulta"
@@ -55,6 +64,34 @@ RESTRICAO_COBRANCA_ATIVA = "cobranca_uma_ativa_por_consulta"
 FUSO_VENCIMENTO = ZoneInfo("America/Sao_Paulo")
 
 _CENTAVO = Decimal("0.01")
+
+# Transições que o webhook aplica (FR-016, contracts/webhook-asaas.md): evento → (situações de
+# origem, situação de destino). Qualquer outra combinação é ignorada. Nenhum destino é origem do
+# mesmo evento, então repetir um evento não muda nada (FR-017, SC-004).
+TRANSICOES_WEBHOOK: dict[str, tuple[frozenset[str], str]] = {
+    "PAYMENT_RECEIVED": (
+        frozenset({SituacaoCobranca.PENDENTE, SituacaoCobranca.VENCIDA}),
+        SituacaoCobranca.PAGA,
+    ),
+    "PAYMENT_CONFIRMED": (
+        frozenset({SituacaoCobranca.PENDENTE, SituacaoCobranca.VENCIDA}),
+        SituacaoCobranca.PAGA,
+    ),
+    "PAYMENT_OVERDUE": (frozenset({SituacaoCobranca.PENDENTE}), SituacaoCobranca.VENCIDA),
+    "PAYMENT_DELETED": (
+        frozenset({SituacaoCobranca.PENDENTE, SituacaoCobranca.VENCIDA}),
+        SituacaoCobranca.CANCELADA,
+    ),
+    "PAYMENT_REFUNDED": (frozenset({SituacaoCobranca.PAGA}), SituacaoCobranca.ESTORNADA),
+}
+
+# Campos de data do pagamento no evento, em ordem de preferência (research.md R9).
+CAMPOS_DATA_PAGAMENTO = ("clientPaymentDate", "paymentDate", "confirmedDate")
+
+# Resultados de `aplicar_evento`, para o log do webhook.
+RESULTADO_APLICADO = "aplicado"
+RESULTADO_IGNORADO = "ignorado"
+RESULTADO_DESCONHECIDA = "desconhecida"
 
 
 def calcular_divisao(valor: Decimal, percentual: int) -> tuple[Decimal, Decimal]:
@@ -215,3 +252,124 @@ def criar_cobranca(
         cobranca.asaas_id,
     )
     return cobranca
+
+
+def _travar_cobranca(cobranca_id: uuid.UUID) -> Cobranca:
+    """Relê a cobrança com trava, sem `select_related` (armadilha 5); inexistente → 404."""
+    cobranca = Cobranca.objects.select_for_update().filter(pk=cobranca_id).first()
+    if cobranca is None:
+        raise NotFound()
+    return cobranca
+
+
+def cancelar_cobranca(cobranca_id: uuid.UUID, gateway: GatewayPagamentos | None = None) -> Cobranca:
+    """Cancela a cobrança na Asaas e grava `cancelada` (FR-036, research.md R6).
+
+    Trava só a linha da cobrança; a consulta não é tocada. `paga` → 409 (o estorno é no painel da
+    Asaas); `cancelada` ou `estornada` → 409; nos dois casos sem chamar a Asaas. `pendente` ou
+    `vencida` → remove na Asaas; se ela já não existe lá, conta como cancelada. Outra falha da
+    porta → `GatewayError` (502) e nada muda.
+    """
+    gateway = gateway or obter_gateway()
+    with transaction.atomic():
+        cobranca = _travar_cobranca(cobranca_id)
+        if cobranca.situacao == SituacaoCobranca.PAGA:
+            raise ConflictError({"non_field_errors": [MENSAGEM_CANCELAR_PAGA]})
+        if cobranca.situacao in (SituacaoCobranca.CANCELADA, SituacaoCobranca.ESTORNADA):
+            raise ConflictError({"non_field_errors": [MENSAGEM_JA_CANCELADA]})
+
+        falha: str | None = None
+        try:
+            gateway.cancelar_cobranca(cobranca.asaas_id)
+        except CobrancaRemotaInexistente:
+            pass  # Já removida na Asaas (no painel): o resultado desejado já existe (R6).
+        except GatewayFalhou as erro:
+            falha = type(erro).__name__
+        if falha is not None:
+            # Fora do `except`: nenhuma exceção da porta fica presa ao 502.
+            logger.warning(
+                "Falha ao cancelar cobrança na Asaas. cobranca=%s operacao=%s erro=%s",
+                cobranca.pk,
+                "cancelar_cobranca",
+                falha,
+            )
+            raise GatewayError()
+
+        cobranca.situacao = SituacaoCobranca.CANCELADA
+        cobranca.save(update_fields=["situacao", "atualizado_em"])
+    logger.info("cobranca_cancelada cobranca=%s asaas_id=%s", cobranca.pk, cobranca.asaas_id)
+    return cobranca
+
+
+def _como_data(valor: date | str | None) -> date | None:
+    """Data do evento: `date` (do serializer) ou texto `AAAA-MM-DD`; vazio → `None`."""
+    if not valor:
+        return None
+    if isinstance(valor, date):
+        return valor
+    return date.fromisoformat(valor)
+
+
+def _data_pagamento(pagamento: dict[str, Any], agora: datetime) -> date:
+    """Primeira data presente na ordem de preferência; sem nenhuma, o dia do recebimento."""
+    for campo in CAMPOS_DATA_PAGAMENTO:
+        data = _como_data(pagamento.get(campo))
+        if data is not None:
+            return data
+    return timezone.localdate(agora, timezone=FUSO_VENCIMENTO)
+
+
+def aplicar_evento(evento: dict[str, Any], agora: datetime | None = None) -> str:
+    """Aplica um evento do webhook da Asaas (FR-016 a FR-018, research.md R9).
+
+    `evento`: `event`, `payment` (`id`, `externalReference` e as datas) e `id` opcional, como o
+    serializer entrega. Busca a cobrança pelo `payment.id` (`asaas_id`) e, só sem ele, pela
+    `externalReference`: o evento de uma órfã removida (mesma referência, outro id) não pode
+    mexer na cobrança atual. Trava só a linha da cobrança e aplica a transição de
+    `TRANSICOES_WEBHOOK`; a `data_pagamento` só é gravada na transição para `paga`.
+
+    Devolve `"aplicado"`, `"ignorado"` (tipo não tratado, transição não permitida ou repetida) ou
+    `"desconhecida"` (nenhuma cobrança com o id ou a referência).
+    """
+    tipo = evento.get("event")
+    pagamento = evento.get("payment") or {}
+    asaas_id = pagamento.get("id")
+    referencia = pagamento.get("externalReference")
+
+    resultado = RESULTADO_IGNORADO
+    # Para o log: "-" quando o tipo não é tratado e a cobrança nem é procurada.
+    rotulo_cobranca = "-"
+    if tipo in TRANSICOES_WEBHOOK:
+        origens, destino = TRANSICOES_WEBHOOK[tipo]
+        if asaas_id:
+            filtro = {"asaas_id": asaas_id}
+        elif referencia:
+            filtro = {"referencia": referencia}
+        else:
+            filtro = None
+        with transaction.atomic():
+            cobranca = (
+                Cobranca.objects.select_for_update().filter(**filtro).first() if filtro else None
+            )
+            if cobranca is None:
+                resultado = rotulo_cobranca = RESULTADO_DESCONHECIDA
+            else:
+                rotulo_cobranca = str(cobranca.pk)
+                if cobranca.situacao in origens:
+                    agora = agora or timezone.now()
+                    campos = ["situacao", "atualizado_em"]
+                    cobranca.situacao = destino
+                    if destino == SituacaoCobranca.PAGA:
+                        cobranca.data_pagamento = _data_pagamento(pagamento, agora)
+                        campos.append("data_pagamento")
+                    cobranca.save(update_fields=campos)
+                    resultado = RESULTADO_APLICADO
+
+    logger.info(
+        "evento_webhook evento=%s tipo=%s cobranca=%s resultado=%s",
+        evento.get("id") or "-",
+        tipo,
+        rotulo_cobranca,
+        resultado,
+    )
+    return resultado
