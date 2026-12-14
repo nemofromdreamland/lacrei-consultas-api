@@ -351,7 +351,7 @@ a resposta da pessoa profissional na rota da 003 continua igual.
 - [X] T039 Validação pelo [quickstart.md](quickstart.md), **passos 1 a 6**, com o mock e `docker compose up --build`: lint, testes e cobertura ≥ 85%, schema sem aviso (1); conta e 409 sem conta (2); cobrança 201 com 79,99/20,00 e as recusas (3); webhook 200, ×5, os 401, fora de ordem, desconhecido, 400 e 70 chamadas sem 429 (4); lista e cancelamento, inclusive o `DELETE` da 004 (5); as 4 recusas de configuração com `docker compose run --rm` (6). Conferir SC-010 nos logs do contêiner (`docker compose logs web | grep -c 52998224725` → 0). Anotar resultados e tempo no `handoff.md` (sem token). O **passo 7 (sandbox) é da pessoa responsável** e fica registrado como pendente no handoff. Passo que falhar: PARAR, corrigir em tarefa nova com commit próprio e registrar o erro (E-029 em diante). Nunca `docker compose down -v`.
   - Cobre: SC-001, SC-002, SC-003, SC-004, SC-005, SC-010; US1 a US5 (ponta a ponta).
   - Commit: `docs(pagamentos): validação da spec 006 pelo quickstart`
-- [ ] T040 Rodar `/speckit-converge` (CLAUDE.md, antes do PR) e tratar o que ele acrescentar como tarefas novas neste arquivo, cada uma com commit próprio.
+- [X] T040 Rodar `/speckit-converge` (CLAUDE.md, antes do PR) e tratar o que ele acrescentar como tarefas novas neste arquivo, cada uma com commit próprio.
   - Commit: o que o converge gerar (ou só a marcação desta tarefa).
 - [ ] T041 Fechamento: `docs/ROADMAP.md` (006 "em revisão" ao abrir o PR, com o link), `specs/006-asaas-mock/handoff.md` pelo modelo do AGENTS.md (arquivos compartilhados alterados: T007, T008, T009, T010, T011, T021, T032; mudanças autorizadas em `apps/core/tests/`; pendência do passo 7), busca final de segredos (SC-007: `git log -p main..HEAD` e a árvore, por `$aact`, `access_token:` com valor, `asaas-access-token:` com valor, `api.asaas.com` fora de docs que só citam a produção como proibida), rebase na `origin/main` (conflito: PARAR e avisar). **PEDIR CONFIRMAÇÃO** antes do push e antes de abrir o PR (com `gh`: o que mudou, como testar por `curl`, checklist da Definição de Pronto, rodapé do Claude Code). Não fazer merge.
   - Cobre: P6, P7, SC-007; CLAUDE.md ("Ao terminar uma spec").
@@ -497,3 +497,19 @@ ser o ponto de passagem do bastão.
   `specs/006-asaas-mock/handoff.md` pelo modelo do AGENTS.md e fazer o commit
   `chore(handoff): 006 após tarefa <ID>`.
 - Ao assumir depois de outro agente: rotina de assumir do AGENTS.md antes de qualquer código.
+
+---
+
+## Phase 9: Convergence
+
+Achados do `/speckit-converge` (T040, 2026-12-14), conferidos no código. Os achados sobre o prazo
+total de 10 s por relógio (FR-008, SC-006) e sobre os campos `situacao_asaas` e `removida` de
+`CobrancaRemota` (código morto, constituição P1, previstos no data-model) dependem de decisão da
+pessoa responsável e não viraram tarefa nesta fase.
+
+- [ ] T043 CRITICAL: anotar `validate_consulta` em `apps/pagamentos/serializers.py` com type hints (`uuid.UUID` → `uuid.UUID`), como os outros validadores da app, per Constitution P1 (contradicts)
+  - Commit: `fix(pagamentos): type hints no validador da consulta`
+- [ ] T044 Responder `O valor deve ficar entre R$ 10,00 e R$ 5.000,00.` também quando o `valor` passa do número de dígitos do campo (`max_digits` e `max_whole_digits` do `DecimalField`, ex.: `1000000.00`), mantendo a mensagem padrão do DRF para mais de 2 casas, com teste em `test_criar_cobranca.py`, per contracts/cobrancas.md (contradicts)
+  - Commit: `fix(pagamentos): valor acima de R$ 999.999,99 recebe a mensagem da faixa`
+- [ ] T045 Testar os dois casos de borda sem teste: o webhook registra `paga` na cobrança de uma consulta já cancelada pela rota da 004; depois da exclusão lógica da pessoa profissional, a cobrança continua na busca e na lista e o webhook continua mudando a situação, per spec Edge Cases (missing)
+  - Commit: `test(pagamentos): cobrança de consulta cancelada e de profissional excluída`
