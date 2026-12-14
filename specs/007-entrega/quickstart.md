@@ -48,7 +48,7 @@ precisa mostrar o mesmo.
 
 | Item | Onde | Conferir |
 | --- | --- | --- |
-| 1 | README, "Uso de IA e Refatoração" | 4 partes; um caso por categoria com E-0xx e link; E-028 citado sem afirmação absoluta; revisão registrada no handoff e no PR ([contracts/readme.md](contracts/readme.md)) |
+| 1 | README, "Uso de IA e Refatoração" | 4 partes; um caso por categoria com E-0xx e link; sem afirmação absoluta sobre credenciais e sem citar o E-028 (FR-007); revisão registrada no handoff e no PR ([contracts/readme.md](contracts/readme.md)) |
 | 2 | README, "Rollback" | 4 caminhos, 2 deploys, 6 h, 44 s; nada contraditório com `docs/ROLLBACK.md` |
 | 3 | README, "Decisões técnicas" | 8 áreas; todo link abre um ADR existente |
 | 4 | README, "Testes, cobertura e lint" | `APITestCase`; comando de uma app funciona (`poetry run python manage.py test apps.core`) |

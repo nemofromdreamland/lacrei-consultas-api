@@ -23,7 +23,7 @@
 - **Problemas abertos e armadilhas:**
   - **O que a pessoa responsável confere na T015** (seção "Uso de IA e Refatoração" do README):
     1. os fatos de cada E-0xx citado, contra `docs/DECISOES_E_ERROS.md`: E-018 (segurança),
-       E-014 (modelagem), E-032 (testes), E-029 (tipagem) e E-028 (dados nos prompts);
+       E-014 (modelagem), E-032 (testes) e E-029 (tipagem);
     2. a classificação do **E-029 como tipagem** (tipo do dado de entrada: o inteiro `123`
        aceito no lugar de um UUID em texto); confirmar ou trocar;
     3. escrever onde decidiu diferente da IA no lugar do marcador
@@ -32,9 +32,19 @@
        viraram melhorias) e M-039 (documentada sem mudar código);
     4. dizer se usou o Codex fora do repositório (o texto diz que não há sessão dele
        registrada);
-    5. confirmar a frase da parte 4: "nenhum dado pessoal real e nenhuma chave, token ou senha
-       em uso ficou exposto aos agentes" (só ela pode atestar o que foi colado nos chats além do
-       E-028).
+    5. confirmar a frase da parte 4: "Nenhum dado pessoal real foi exposto, e nenhuma chave,
+       token ou senha exposta continua valendo" (só ela pode atestar o que foi colado nos
+       chats).
+  - **Já decidido pela pessoa responsável em 14/12/2026, antes da T015** (a T016 registra junto
+    com o resto da revisão):
+    - frase da parte 4 trocada para a versão acima (commit `40e9aaa`), porque a anterior ("nenhuma
+      senha em uso ficou exposta") contradizia o relato do E-028 logo em seguida;
+    - a seção **não cita o E-028**: o relato do incidente saiu do README, e o FR-007 da spec, o
+      cenário 3 da US1, o caso-limite, o contrato, o plan, o quickstart e a T005 foram ajustados.
+      O registro E-028 continua em `docs/DECISOES_E_ERROS.md` e no handoff da 005 (o cabeçalho
+      do arquivo manda nunca apagar, e o texto já está na `main` desde o PR #7); o histórico do
+      Git não foi reescrito. As Clarifications e o research da 007 guardam a decisão anterior
+      como histórico.
   - **Divergências entre o research e as fontes** (valeu a fonte):
     - R2 fala em 342 commits com coautoria de agente; na `origin/main` são 337 dos 338 commits
       fora os de merge (o que falta é o `Initial commit`). O README usa 337/338 "até a spec

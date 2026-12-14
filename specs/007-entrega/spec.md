@@ -95,9 +95,9 @@ texto como revisado.
    refatoradas e a garantia sobre dados nos prompts (LGPD).
 2. **Given** a seção escrita, **When** se confere cada falha citada, **Then** cada uma aponta
    para uma fonte registrada (E-0xx, revisão de PR, handoff ou ADR), e nenhuma é inventada.
-3. **Given** o registro E-028 (conexão de produção colada no chat com o agente), **When** a
-   seção fala da garantia sobre credenciais, **Then** ela não afirma que nenhuma credencial
-   entrou em prompt sem citar esse caso, a troca da senha e o que mudou no processo.
+3. **Given** a seção escrita, **When** ela fala da garantia sobre credenciais, **Then** não
+   afirma que nenhuma credencial entrou em prompt; afirma que nenhum dado pessoal real foi
+   exposto e que nenhuma chave, token ou senha exposta continua valendo (FR-007).
 4. **Given** o rascunho do agente, **When** a pessoa responsável o revisa, **Then** o texto final
    inclui os pontos em que ela decidiu diferente da IA, e a revisão fica registrada (FR-006).
 
@@ -207,7 +207,8 @@ passa uma requisição autenticada até a resposta de erro no envelope padrão.
   registrada, ela não entra no texto; a pessoa responsável pode acrescentá-la no próprio relato,
   marcada como lembrança dela.
 - **Fonte que contradiz uma afirmação desejada**: o E-028 contradiz a frase "nenhuma credencial
-  entrou nos prompts"; a fonte prevalece, e o texto é ajustado (User Story 1, cenário 3).
+  entrou nos prompts"; a fonte prevalece, e o texto não faz essa afirmação (User Story 1,
+  cenário 3). Revisão da pessoa responsável em 14/12/2026: a seção não cita o E-028; o registro continua em `docs/DECISOES_E_ERROS.md`.
 - **Origem da falha nem sempre é a IA**: vários E-0xx têm origem no ambiente, na plataforma ou
   numa dependência (por exemplo, E-003, E-013, E-016, E-022); a seção de IA cita como "falha
   gerada pela IA" só os que têm um agente como origem ou coautor (FR-005).
@@ -260,10 +261,9 @@ passa uma requisição autenticada até a resposta de erro no envelope padrão.
   fatos e acrescenta onde decidiu diferente da IA. A revisão MUST ficar registrada (no handoff da
   007 e na descrição do PR), e a tarefa da seção MUST NOT ser marcada como concluída sem ela.
 - **FR-007**: A parte (d) de FR-004 MUST NOT afirmar de forma absoluta que nenhuma credencial
-  entrou em prompt. MUST afirmar que nenhum dado pessoal real e nenhuma chave, token ou senha
-  **em uso** ficou exposto, e MUST citar o E-028 em 2 ou 3 linhas: o que houve, a troca imediata
-  da senha, que a senha exposta não vale mais e a regra nova (segredo lido sem eco, nunca
-  recortado à mão), com link para o registro.
+  entrou em prompt. MUST afirmar que nenhum dado pessoal real foi exposto e que nenhuma chave,
+  token ou senha exposta continua valendo, e a regra de ler segredos sem eco. Revisão da pessoa responsável em 14/12/2026: a seção não cita o E-028; o registro continua em `docs/DECISOES_E_ERROS.md`
+  (antes, este requisito pedia citar o E-028 em 2 ou 3 linhas).
 - **FR-008**: A seção "Uso de IA" de `docs/DECISOES_E_ERROS.md`, hoje vazia, MUST ser preenchida
   ou passar a apontar para a seção do README, sem duplicar o texto.
 

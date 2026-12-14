@@ -174,11 +174,10 @@ PR, ADR) que leva à fonte registrada. A revisão humana fecha a história na Ph
      sem mudar código. Deixe um marcador visível
      `<!-- REVISÃO: relato da pessoa responsável sobre onde decidiu diferente da IA -->` no lugar
      do relato dela.
-  4. **Dados nos prompts (LGPD)**: afirme que nenhum dado pessoal real e nenhuma chave, token ou
-     senha **em uso** ficou exposto. **Não** afirme que nenhuma credencial entrou em prompt
-     (FR-007). Cite o E-028 em 2 ou 3 linhas: o que houve, a troca imediata da senha, que a
-     senha exposta não vale mais e a regra nova (segredo lido sem eco, nunca recortado à mão),
-     com link para o registro e **sem nenhum valor**.
+  4. **Dados nos prompts (LGPD)**: afirme que nenhum dado pessoal real foi exposto e que
+     nenhuma chave, token ou senha exposta continua valendo, e a regra de ler segredos sem eco.
+     **Não** afirme que nenhuma credencial entrou em prompt (FR-007). Não cite o E-028
+     (revisão da pessoa responsável em 14/12/2026; o rascunho da T005 o citava).
 
   Não escreva "revisado por" no texto (R10). Nada de falha, número, episódio ou participação do
   Codex que os registros não mostrem. **Esta tarefa fecha só o rascunho**: a seção conta como

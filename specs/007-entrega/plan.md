@@ -16,8 +16,8 @@ rollback, decisões técnicas, testes com `APITestCase`) e três opcionais (ambi
   "Ambientes", "Decisões técnicas", "LGPD e dados pessoais" e "Uso de IA e Refatoração"
   ([R3](research.md#r3-lugar-das-seções-novas-no-readme), [contracts/readme.md](contracts/readme.md)).
 - **Uso de IA**: fatos levantados pelo agente nas fontes registradas (28 dos 32 E-0xx têm um
-  agente como origem; um caso por categoria do desafio, inclusive tipagem pelo E-029), E-028
-  citado com franqueza, rascunho revisado pela pessoa responsável antes da tarefa fechar
+  agente como origem; um caso por categoria do desafio, inclusive tipagem pelo E-029), sem
+  citar o E-028 (FR-007, revisão de 14/12/2026), rascunho revisado pela pessoa responsável antes da tarefa fechar
   ([R1](research.md#r1-fontes-da-seção-uso-de-ia-e-refatoração), [R2](research.md#r2-participação-do-codex-e-do-spec-kit), [R10](research.md#r10-registro-da-revisão-da-pessoa-responsável)).
 - **`docs/`**: `ARQUITETURA.md` novo; ADR 0040 (produção única, staging documentado); em
   `DECISOES_E_ERROS.md`, a seção "Uso de IA" passa a apontar para o README, a linha do ADR 0040
@@ -66,7 +66,7 @@ ambientes, uma tela para uso de IA); português do Brasil com linguagem neutra (
 | --- | --- | --- |
 | **P1 Qualidade** | ✅ | Nenhum código muda; `ruff check` e `ruff format --check` continuam limpos (rodados ao fim de cada tarefa, como manda o fluxo). |
 | **P2 Testes** | ✅ | Nenhum teste é apagado, pulado ou alterado; a suíte inteira roda na CI do PR com a mesma contagem da `main` (SC-006). A seção de testes do README descreve o que a P2 já exige (FR-011). |
-| **P3 Segurança** | ✅ | Textos sem chave, token, senha, conexão de banco nem o host de produção da Asaas; exemplos com marcadores (`<token>`, `'...'`) como manda o handoff da 006; teste transversal de segredos rodado depois de escrever (FR-021). O E-028 é citado sem nenhum valor. |
+| **P3 Segurança** | ✅ | Textos sem chave, token, senha, conexão de banco nem o host de produção da Asaas; exemplos com marcadores (`<token>`, `'...'`) como manda o handoff da 006; teste transversal de segredos rodado depois de escrever (FR-021). O E-028 não é citado no README (FR-007). |
 | **P4 JSON padronizado** | ✅ N/A | Nenhuma resposta da API muda. |
 | **P5 Linguagem e dados mínimos** | ✅ | Linguagem neutra; a seção de LGPD descreve a minimização que já existe e diz o que falta, sem prometer conformidade (FR-015). Nenhum dado pessoal real nos exemplos. |
 | **P6 Commits** | ✅ | Um commit por tarefa, `docs(<escopo>)`, na branch `007-entrega`, PR para a `main` com a CI verde. |

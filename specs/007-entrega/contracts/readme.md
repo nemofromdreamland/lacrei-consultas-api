@@ -65,9 +65,9 @@ Ordem no arquivo: [research.md R3](../research.md#r3-lugar-das-seções-novas-no
      sem fonte.
   3. **Como foi refatorado**: a correção de cada caso, em uma linha; e como as falhas foram
      achadas (revisão com `/code-review`, `/speckit-analyze`, testes, quickstart).
-  4. **Dados nos prompts (LGPD)**: nenhum dado pessoal real e nenhuma chave, token ou senha em
-     uso exposto; E-028 em 2 ou 3 linhas (o que houve, troca imediata da senha, senha exposta sem
-     validade, regra de segredo lido sem eco), com link.
+  4. **Dados nos prompts (LGPD)**: nenhum dado pessoal real exposto; nenhuma chave, token ou
+     senha exposta continua valendo; regra de segredo lido sem eco. Sem citar o E-028 (FR-007,
+     revisão da pessoa responsável em 14/12/2026).
 - Onde a pessoa responsável decidiu diferente da IA: acrescentado por ela na revisão.
 - Sem "revisado por" no texto ([research.md R10](../research.md#r10-registro-da-revisão-da-pessoa-responsável)).
 
