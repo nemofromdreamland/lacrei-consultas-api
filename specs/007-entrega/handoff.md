@@ -1,11 +1,11 @@
 # Handoff · 007-entrega
 
 - **Agente e data/hora:** Claude Code (Opus 5.5) · 2026-12-14
-- **Branch e último commit:** `007-entrega` · `3871aed` docs(entrega): conferências do quickstart
-  (antes do commit da T019). Na origin, `origin/007-entrega` só tem os 3 commits de ROADMAP
-  anteriores à spec (até `d94cf0c`); a especificação e a implementação da 007 esperam o push da
-  T020, com confirmação da pessoa responsável.
-- **Concluído (IDs de tasks.md):** T001 a T019; T015 marcada por pedido da pessoa responsável,
+- **Branch e último commit:** `007-entrega` · commit `docs(roadmap): 007 concluída` (o último
+  antes do merge). Branch enviada à origin em 14/12/2026, com confirmação da pessoa responsável;
+  [PR #11](https://github.com/nemofromdreamland/lacrei-consultas-api/pull/11) aberto para a
+  `main`. O merge é da pessoa responsável.
+- **Concluído (IDs de tasks.md):** T001 a T021; T015 marcada por pedido da pessoa responsável,
   com as respostas dela (abaixo).
   - T001 `875dc93` ROADMAP "em implementação"; T002 `063a178` testes; T003 `f115697` rollback;
     T004 `504aa49` decisões técnicas; T005 `984bfc6` rascunho de IA; T006 `a136a1a` DECISOES →
@@ -75,9 +75,15 @@
   (Phase 10: Convergence), feita antes da T020: texto corrigido para "Seis rotas" e o erro
   registrado como **E-033** em `docs/DECISOES_E_ERROS.md`. FR-003, FR-006, SC-003, SC-006 e
   SC-007 dependem da T020, que já está no `tasks.md`.
-- **Próxima tarefa:** T020, que começa pedindo confirmação da pessoa responsável antes do push.
-  A linha do PR fica "Seção 'Uso de IA e Refatoração' revisada pela pessoa responsável em
-  14/12/2026".
+- **T020 (14/12/2026):** a `main` não andou (sem rebase); push; PR #11; ROADMAP "em revisão"
+  (`b5d3af4`) e depois "concluída" (este commit). No GitHub, na branch do PR: as 6 âncoras do
+  bloco "Para quem avalia" e as 51 âncoras internas do README existem no HTML gerado, as 4
+  âncoras de E-0xx em `docs/DECISOES_E_ERROS.md` também, e o `docs/ARQUITETURA.md` aparece com
+  os diagramas Mermaid. CI do PR verde em `b5d3af4` (push e pull_request): lint, build, test com
+  722 testes OK e cobertura de 99%; `deploy` pulado fora da `main`.
+- **Próxima tarefa:** nenhuma na 007. Falta o merge do PR #11 pela pessoa responsável; depois,
+  os passos de "Depois da 007-entrega" do `docs/ROADMAP.md` (deploy com o health no SHA do
+  merge, verificação como quem avalia, acesso de avaliação, e-mail até 18/12/2026, 23h59).
 - **Estado de testes e lint:** `ruff check` e `ruff format --check` limpos; suíte inteira com
   cobertura na T018: 722 testes OK, 99%.
 - **Decisões tomadas que ainda não viraram ADR:** nenhuma (a da spec é o ADR 0040, já escrito).

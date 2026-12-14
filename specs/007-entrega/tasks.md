@@ -373,7 +373,7 @@ passa uma requisição autenticada até a resposta de erro no envelope padrão.
   Depois desta tarefa roda o `/speckit-converge` (CLAUDE.md), que confere o código contra a spec
   e o plano. Achados dele viram tarefas novas no fim deste arquivo. Commit
   `docs(entrega): fechamento da documentação da 007`.
-- [ ] T020 Com a T016 marcada e o `/speckit-converge` sem pendência, e **com confirmação da
+- [X] T020 Com a T016 marcada e o `/speckit-converge` sem pendência, e **com confirmação da
   pessoa responsável antes do push**:
   1. rebase na `main`, se ela andou;
   2. `docs/ROADMAP.md` com a 007 "em revisão" e o link do PR, em commit
