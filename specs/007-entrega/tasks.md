@@ -343,7 +343,7 @@ passa uma requisição autenticada até a resposta de erro no envelope padrão.
 
 **Purpose**: o bloco de navegação, as conferências e os arquivos de fechamento (FR-022).
 
-- [ ] T017 Criar o bloco `## Para quem avalia` em `README.md`, logo depois da tabela de endereços
+- [X] T017 Criar o bloco `## Para quem avalia` em `README.md`, logo depois da tabela de endereços
   do topo, com 5 a 8 linhas ([contracts/readme.md](contracts/readme.md), SC-001). Uma linha por
   item, com link-âncora: Uso de IA e Refatoração; Rollback; Decisões técnicas; Testes, cobertura
   e lint; Ambientes; LGPD e dados pessoais; `docs/ARQUITETURA.md`. Escreva as âncoras como o

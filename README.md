@@ -15,6 +15,18 @@ token em cada chamada. Todas as respostas são JSON, e todo erro sai no mesmo fo
 | Schema OpenAPI 3 em JSON | `/api/v1/schema/` |
 | Saúde do serviço | `/api/v1/health/` |
 
+## Para quem avalia
+
+Os itens que o desafio pede no README, cada um com link direto:
+
+- [Uso de IA e Refatoração](#uso-de-ia-e-refatoração): onde a IA foi usada, falhas e correções.
+- [Rollback](#rollback): como voltar produção para uma versão anterior.
+- [Decisões técnicas](#decisões-técnicas): escolhas principais, com link para cada ADR.
+- [Testes, cobertura e lint](#testes-cobertura-e-lint): `APITestCase` e como rodar os de uma app.
+- [Ambientes](#ambientes): local e produção hoje, e como seria um staging.
+- [LGPD e dados pessoais](#lgpd-e-dados-pessoais): o que a API faz e o que ainda não faz.
+- [docs/ARQUITETURA.md](docs/ARQUITETURA.md): apps, caminho de uma requisição e fluxo da cobrança.
+
 ## O que esta versão entrega
 
 Esta versão reúne a **fundação** (spec `001-fundacao`), a camada de **segurança, autenticação e
