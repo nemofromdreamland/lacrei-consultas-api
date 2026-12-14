@@ -77,7 +77,7 @@ token), e as conferências do [quickstart.md](quickstart.md).
 
 **Purpose**: marcar o início da implementação, como mandam as regras de status do ROADMAP.
 
-- [ ] T001 Mudar o status da linha `007-entrega` em `docs/ROADMAP.md` de "em especificação" para
+- [X] T001 Mudar o status da linha `007-entrega` em `docs/ROADMAP.md` de "em especificação" para
   "em implementação". Antes, confirme que nenhuma outra spec está "em implementação" (a regra do
   ROADMAP permite só uma por vez). Não mude mais nada no arquivo. Commit
   `docs(roadmap): 007 em implementação`.
