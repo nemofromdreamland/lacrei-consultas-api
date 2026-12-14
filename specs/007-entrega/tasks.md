@@ -241,7 +241,7 @@ staging, sem consultar outro arquivo.
   - links para o ADR 0040 e para a M-045.
 
   Depende da T008 e da T009. Commit `docs(readme): seção Ambientes`.
-- [ ] T011 [US4] Acrescentar a 15ª linha à tabela "Decisões técnicas" de `README.md`: ADR 0040,
+- [X] T011 [US4] Acrescentar a 15ª linha à tabela "Decisões técnicas" de `README.md`: ADR 0040,
   na área "Deploy, CI e ambientes", logo depois do 0026, com o motivo tirado da "Decisão" do ADR
   (FR-010, R4). Depende da T004 e da T008. Commit `docs(readme): ADR 0040 em Decisões técnicas`.
 

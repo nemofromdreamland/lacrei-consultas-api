@@ -884,11 +884,12 @@ arquitetura: contexto, opções, decisão e do que abrimos mão).
 | Exclusão e cancelamento | Cancelamento lógico e consulta imutável depois do início | a consulta cancelada é histórico da agenda e base da cobrança | [0022](docs/adr/0022-cancelamento-logico-e-consulta-imutavel-depois-do-inicio.md) |
 | Sobreposição de consultas | Trava (`select_for_update`) na linha da pessoa profissional | conferir antes de gravar não basta: dois pedidos simultâneos passariam juntos; sem dependência nova | [0021](docs/adr/0021-sobreposicao-e-exclusao-serializadas-por-trava-na-pessoa-profissional.md) |
 | Deploy, CI e ambientes | Deploy pela CI, com migrations e conferência do banco antes do gancho do Render no commit exato | só publica o commit que passou na CI; erro de migration para tudo antes de a versão nova ir ao ar | [0026](docs/adr/0026-deploy-pela-ci-com-gancho-do-render-no-commit-exato.md) |
+| Deploy, CI e ambientes | Produção única, sem staging, com o staging documentado em [Ambientes](#ambientes) | criar um segundo ambiente custaria 1 a 2 dias que o prazo não tem; os passos ficam registrados para quem continuar | [0040](docs/adr/0040-producao-unica-sem-staging-com-staging-documentado.md) |
 | Documentação da API | Schema OpenAPI com drf-spectacular e uma AutoSchema própria | o gerador não conhece o envelope de erro; a classe o acrescenta, e testes reprovam rota sem documentação | [0031](docs/adr/0031-schema-openapi-com-drf-spectacular-e-autoschema-propria.md) |
 | Asaas | Porta de pagamentos com mock padrão, sandbox fixo, `urllib` e prazo de 10 s | rodar e testar sem conta na Asaas e sem rede; nunca a produção da Asaas; nenhuma dependência nova | [0033](docs/adr/0033-porta-de-pagamentos-com-mock-padrao-sandbox-fixo-urllib-e-prazo-de-10-s.md) |
 | Asaas | CPF/CNPJ da pessoa pagadora só em trânsito | o documento vai só para a Asaas e é descartado: nunca é guardado, devolvido nem registrado em log | [0037](docs/adr/0037-cpf-cnpj-da-pessoa-pagadora-so-em-transito.md) |
 
-A lista completa (39 ADRs), com os erros encontrados e as melhorias registradas, está no índice
+A lista completa (40 ADRs), com os erros encontrados e as melhorias registradas, está no índice
 de [docs/DECISOES_E_ERROS.md](docs/DECISOES_E_ERROS.md).
 
 ## Uso de IA e Refatoração
