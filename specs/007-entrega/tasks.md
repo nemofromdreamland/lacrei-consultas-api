@@ -146,7 +146,7 @@ responsável para a revisão de 16/12.
 **Independent Test**: ler só a seção e conferir que cada falha citada tem um identificador (E-0xx,
 PR, ADR) que leva à fonte registrada. A revisão humana fecha a história na Phase 8.
 
-- [ ] T005 [US1] Escrever o **rascunho** da seção `## Uso de IA e Refatoração` em `README.md`,
+- [X] T005 [US1] Escrever o **rascunho** da seção `## Uso de IA e Refatoração` em `README.md`,
   logo antes de `## Documentação` e depois de "Decisões técnicas". A LGPD entra entre as duas na
   T012. Requisitos: FR-004, FR-005 e FR-007, [contracts/readme.md](contracts/readme.md),
   [research.md R1 e R2](research.md#r1-fontes-da-seção-uso-de-ia-e-refatoração). No máximo cerca

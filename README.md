@@ -867,6 +867,52 @@ arquitetura: contexto, opções, decisão e do que abrimos mão).
 A lista completa (39 ADRs), com os erros encontrados e as melhorias registradas, está no índice
 de [docs/DECISOES_E_ERROS.md](docs/DECISOES_E_ERROS.md).
 
+## Uso de IA e Refatoração
+
+**Onde a IA foi usada.** Cada spec passou pelo Spec Kit 1.0.6 (especificação, clarificação,
+plano, tarefas e análise de consistência com `/speckit-analyze`). O Claude Code implementou as
+tarefas, revisou os PRs com `/code-review` e escreveu os `handoff.md` das specs 002 a 006; até
+a spec 006, 337 dos 338 commits da `main` (fora os de merge; o que falta é o commit inicial) têm
+coautoria dele. O Codex está configurado como segundo agente do revezamento definido no
+[AGENTS.md](AGENTS.md), mas não há sessão dele registrada no repositório. O merge de cada PR é da
+pessoa responsável.
+
+**Falhas que a IA gerou** (registros com o Claude Code como origem; nenhum cita o Codex):
+
+| Categoria | Registro | O que a IA gerou |
+| --- | --- | --- |
+| Segurança | [E-018](docs/DECISOES_E_ERROS.md#e-018--consulta-podia-ser-cancelada-ou-remarcada-depois-de-começar-se-o-pedido-esperasse-uma-trava) | o relógio era lido antes de esperar a trava; um pedido que esperava podia cancelar ou remarcar uma consulta que já tinha começado |
+| Modelagem | [E-014](docs/DECISOES_E_ERROS.md#e-014--atualização-podia-reativar-um-cadastro-excluído) | a atualização gravava todas as colunas com os valores lidos antes e podia reativar um cadastro excluído |
+| Testes | [E-032](docs/DECISOES_E_ERROS.md#e-032--teste-do-502-falhava-quando-o-request_id-continha-400) | um teste procurava "400" na resposta inteira e falhava em cerca de 0,7% das execuções, quando o `request_id` aleatório continha esse trecho |
+| Tipagem | [E-029](docs/DECISOES_E_ERROS.md#e-029--carteira-e-consulta-aceitavam-um-número-no-lugar-do-uuid) | o campo de UUID aceitava o número `123` como carteira de recebimento e gravava um UUID que ninguém informou |
+
+**Como foi refatorado.**
+
+- E-018: o relógio passou a ser lido depois de todas as travas do pedido, com um teste que
+  simula a espera.
+- E-014: o serviço relê a linha com trava, só se o cadastro estiver ativo, e grava só os campos
+  enviados.
+- E-032: o teste procura os termos no envelope com o `request_id` zerado, sem afrouxar nenhuma
+  verificação.
+- E-029: um campo próprio só aceita texto no formato UUID, com o número `123` entre os casos
+  recusados.
+
+As falhas foram achadas pelo `/code-review` nos PRs (E-014, E-018), pela suíte de testes (E-029,
+E-032), pelo `/speckit-analyze` e pelas conferências do quickstart de cada spec; o índice
+completo está em [docs/DECISOES_E_ERROS.md](docs/DECISOES_E_ERROS.md). A pessoa responsável
+decidiu diferente da IA em pontos registrados: na revisão do PR #9, mandou corrigir só os achados
+1 e 3 e transformar os achados 2, 4, 5 e 6 em melhorias; e o achado do prazo da Asaas medido por
+relógio (M-039) ficou documentado, sem mudar código.
+
+<!-- REVISÃO: relato da pessoa responsável sobre onde decidiu diferente da IA -->
+
+**Dados nos prompts (LGPD).** Os testes e os exemplos usam só dados fictícios, e nenhum dado
+pessoal real e nenhuma chave, token ou senha em uso ficou exposto aos agentes. Houve um
+incidente: a conexão de produção do banco, com a senha, foi colada no chat com o agente
+([E-028](docs/DECISOES_E_ERROS.md#e-028--conexão-de-produção-do-neon-colada-no-chat-com-o-agente)).
+A senha foi trocada logo depois e a exposta não vale mais. A regra nova: segredo é lido sem eco
+(`read -rs`), nunca recortado à mão.
+
 ## Documentação
 
 - [docs/ROADMAP.md](docs/ROADMAP.md): ordem das specs e status.
