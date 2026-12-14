@@ -20,7 +20,7 @@ from apps.core.exceptions import (
     server_error,
 )
 from apps.core.logging import RequestIdFilter
-from apps.core.tests.urls_falha import MENSAGEM_INTERNA
+from apps.core.tests.urls_falha import MENSAGEM_DA_ASAAS, MENSAGEM_INTERNA
 from apps.core.tests.utils import EnvelopeAssertionsMixin
 
 CHAVES_DO_ERRO = {"code", "message", "details", "request_id"}
@@ -276,6 +276,24 @@ class ErrosPontaAPontaTests(EnvelopeAssertionsMixin, APITestCase):
         response = self.client.get("/conflito-sem-detalhes/")
         erro = self.assertEnvelope(response, 409, "conflict")
         self.assertIsNone(erro["details"])
+
+    def test_gateway_error_responde_502_no_envelope_com_payment_gateway_error(self):
+        response = self.client.get("/falha-gateway/")
+        erro = self.assertEnvelope(response, 502, "payment_gateway_error")
+        self.assertEqual(erro["message"], MENSAGENS["payment_gateway_error"])
+
+    def test_gateway_error_tem_details_nulo(self):
+        response = self.client.get("/falha-gateway/")
+        erro = self.assertEnvelope(response, 502, "payment_gateway_error")
+        self.assertIsNone(erro["details"])
+
+    def test_gateway_error_nao_repete_mensagem_passada_ao_construtor(self):
+        response = self.client.get("/falha-gateway-com-mensagem/")
+        erro = self.assertEnvelope(response, 502, "payment_gateway_error")
+        self.assertEqual(erro["message"], MENSAGENS["payment_gateway_error"])
+        texto = response.content.decode("utf-8")
+        self.assertNotIn(MENSAGEM_DA_ASAAS, texto)
+        self.assertNotIn("walletId", texto)
 
     def test_respostas_de_erro_sao_application_json(self):
         self._capturar("django.request")

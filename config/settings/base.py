@@ -6,13 +6,23 @@ from pathlib import Path
 from corsheaders.defaults import default_headers
 from django.core.exceptions import ImproperlyConfigured
 
+from apps.pagamentos.constants import (
+    AMBIENTES_ASAAS,
+    PERCENTUAL_MAXIMO,
+    PERCENTUAL_MINIMO,
+    PERCENTUAL_PADRAO,
+    TOKEN_WEBHOOK_MAXIMO,
+    TOKEN_WEBHOOK_MINIMO,
+)
 from config.env import (
     env_database_url,
     env_int,
+    env_int_faixa,
     env_origins,
     env_positive_int,
     env_rate,
     env_str,
+    require_env,
 )
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -46,6 +56,7 @@ INSTALLED_APPS = [
     "apps.core",
     "apps.profissionais",
     "apps.consultas",
+    "apps.pagamentos",
     "drf_spectacular",
 ]
 
@@ -151,6 +162,38 @@ CORS_ALLOW_CREDENTIALS = False
 CORS_ALLOW_HEADERS = (*default_headers, "x-request-id")
 CORS_EXPOSE_HEADERS = ["X-Request-ID"]
 
+# Pagamentos (spec 006, research.md R4). Nada é obrigatório: sem variáveis, a API usa o mock da
+# Asaas, que não chama a rede. Com "sandbox", a chave da Asaas passa a ser obrigatória. O
+# endereço da Asaas é fixo no código (só o do sandbox). Nenhuma mensagem repete o valor lido.
+ASAAS_AMBIENTE = env_str("ASAAS_AMBIENTE", "").strip() or AMBIENTES_ASAAS[0]
+if ASAAS_AMBIENTE not in AMBIENTES_ASAAS:
+    raise ImproperlyConfigured(
+        "ASAAS_AMBIENTE inválido. Valores aceitos: " + ", ".join(AMBIENTES_ASAAS) + "."
+    )
+if ASAAS_AMBIENTE == "sandbox":
+    require_env("ASAAS_API_KEY")
+ASAAS_API_KEY = env_str("ASAAS_API_KEY", "").strip()
+
+# Token que a Asaas manda no cabeçalho asaas-access-token do webhook. Opcional; sem ele o webhook
+# recusa tudo com 401. Mesma regra do painel da Asaas: 32 a 255 caracteres, sem espaços.
+ASAAS_WEBHOOK_TOKEN = env_str("ASAAS_WEBHOOK_TOKEN", "").strip()
+if ASAAS_WEBHOOK_TOKEN and (
+    not TOKEN_WEBHOOK_MINIMO <= len(ASAAS_WEBHOOK_TOKEN) <= TOKEN_WEBHOOK_MAXIMO
+    or any(caractere.isspace() for caractere in ASAAS_WEBHOOK_TOKEN)
+):
+    raise ImproperlyConfigured(
+        f"ASAAS_WEBHOOK_TOKEN deve ter de {TOKEN_WEBHOOK_MINIMO} a {TOKEN_WEBHOOK_MAXIMO} "
+        "caracteres, sem espaços."
+    )
+
+# Percentual do valor da cobrança que vai para a pessoa profissional; o resto é da Lacrei Saúde.
+PAGAMENTOS_PERCENTUAL_PROFISSIONAL = env_int_faixa(
+    "PAGAMENTOS_PERCENTUAL_PROFISSIONAL",
+    PERCENTUAL_PADRAO,
+    minimo=PERCENTUAL_MINIMO,
+    maximo=PERCENTUAL_MAXIMO,
+)
+
 # Schema OpenAPI e Swagger UI (research.md R10 e R11 da spec 005). As duas rotas são públicas
 # (exceção "documentação da API" da P3) e ignoram o token do cabeçalho, como o health.
 SPECTACULAR_SETTINGS = {
@@ -159,8 +202,9 @@ SPECTACULAR_SETTINGS = {
         "API para gerenciar pessoas profissionais de saúde e as consultas marcadas com elas.\n\n"
         "**Autenticação**: obtenha um token em `POST /api/v1/auth/token/` e envie o token de "
         "acesso no cabeçalho `Authorization: Bearer <token de acesso>`. O token de acesso vale "
-        "15 min; renove em `POST /api/v1/auth/token/refresh/`. Só o health, as rotas de token e "
-        "esta documentação dispensam token.\n\n"
+        "15 min; renove em `POST /api/v1/auth/token/refresh/`. Só o health, as rotas de token, "
+        "esta documentação e o webhook da Asaas dispensam o token de acesso; o webhook usa o "
+        "próprio token, cadastrado no painel da Asaas, no cabeçalho `asaas-access-token`.\n\n"
         "**Erros**: toda resposta de erro usa o envelope "
         '`{"error": {"code", "message", "details", "request_id"}}`. O `request_id` também volta '
         "no cabeçalho `X-Request-ID` e liga a resposta ao log. A única exceção é o 503 do health, "
@@ -172,7 +216,12 @@ SPECTACULAR_SETTINGS = {
         "por IP sem token e 1000 pedidos por hora por conta. Acima do limite, a resposta é 429 "
         "`throttled` no envelope, com o cabeçalho `Retry-After`.\n\n"
         "**Paginação**: as listas devolvem `count`, `next`, `previous` e `results`, com 20 itens "
-        "por página; `page_size` escolhe até 100. Página inexistente responde 404."
+        "por página; `page_size` escolhe até 100. Página inexistente responde 404.\n\n"
+        "**Pagamentos**: as cobranças das consultas são criadas na Asaas, com a divisão entre a "
+        "pessoa profissional e a Lacrei Saúde. Por padrão, a API usa um simulador (mock) que "
+        "não chama a rede; o sandbox da Asaas é opcional e ligado por configuração. Se a Asaas "
+        "falhar, recusar o pedido ou não responder em 10 s, a resposta é 502 "
+        "`payment_gateway_error` no envelope e nada muda na API."
     ),
     # Versão das rotas, não do código; o commit publicado aparece no `version` do health.
     "VERSION": "v1",

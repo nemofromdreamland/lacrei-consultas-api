@@ -40,6 +40,13 @@ Cada decisão tem um arquivo próprio em `docs/adr/`. Esta tabela é o índice.
 | [0030](adr/0030-versao-do-health-pelo-render-git-commit.md) | `version` do health lida na execução: `APP_VERSION`, senão `RENDER_GIT_COMMIT`, senão `dev` | Imagem construída fora da CI e do Render mostra `dev`; depende de variável da plataforma | 005 | aceita |
 | [0031](adr/0031-schema-openapi-com-drf-spectacular-e-autoschema-propria.md) | Schema OpenAPI com drf-spectacular, envelope de erro por `AutoSchemaLacrei` e teste de cobertura de rotas | Dependência nova com DRF 3.18 fora da lista oficial; exemplos à mão podem envelhecer; 405 só na descrição geral | 005 | aceita |
 | [0032](adr/0032-swagger-ui-publica-de-cdn-com-versao-fixa.md) | Swagger UI pública, do jsDelivr com versão fixa (5.33.1), e só o 200 da página em HTML (interpretação da P4) | Script de terceiro na nossa origem (M-022); token colado de novo a cada recarga | 005 | aceita |
+| [0033](adr/0033-porta-de-pagamentos-com-mock-padrao-sandbox-fixo-urllib-e-prazo-de-10-s.md) | Porta de pagamentos com mock padrão e sandbox fixo, cliente `urllib` e prazo de 10 s | Conveniências de `requests`/`httpx`; produção da Asaas só com mudança de código; o mock não reproduz regras internas da Asaas; redirecionamento repete a chave (M-037) | 006 | aceita |
+| [0034](adr/0034-divisao-por-valor-fixo-e-percentual-unico.md) | Divisão por valor fixo calculado pela API, percentual único por configuração (padrão 80%) | Percentual por pessoa profissional; taxa da Asaas só da parte da Lacrei Saúde (`valor_lacrei` bruto); percentual alto com valor baixo pode dar 502 | 006 | aceita |
+| [0035](adr/0035-uma-cobranca-ativa-por-consulta-com-trava-restricao-parcial-e-referencia-deterministica.md) | Uma cobrança ativa por consulta: trava na consulta, restrição parcial única e referência determinística | Remarcar ou cancelar a consulta espera até 10 s durante a criação; órfã removida, não aproveitada; um cliente Asaas por cobrança | 006 | aceita |
+| [0036](adr/0036-webhook-com-token-proprio-fora-dos-limites-e-idempotente-pela-maquina-de-estados.md) | Webhook com token próprio em tempo constante, fora dos limites, idempotente pela máquina de estados | Sem limite de requisições no webhook; auditoria só pelo log (M-031); processamento síncrono | 006 | aceita |
+| [0037](adr/0037-cpf-cnpj-da-pessoa-pagadora-so-em-transito.md) | CPF/CNPJ da pessoa pagadora só em trânsito: validado, enviado à Asaas e nunca guardado nem registrado | Reaproveitar o cliente da Asaas (M-036); documento informado a cada cobrança; o teste de segredos procura padrões | 006 | aceita |
+| [0038](adr/0038-conta-de-recebimento-no-app-de-pagamentos-sem-exclusao.md) | Conta de recebimento no app de pagamentos, uma por pessoa profissional, sem exclusão | Carteira não conferida na Asaas no cadastro (M-033, 502 na cobrança); conta de pessoa inativa continua no banco | 006 | aceita |
+| [0039](adr/0039-cobranca-e-consulta-canceladas-por-rotas-separadas.md) | Cobrança e consulta canceladas por rotas separadas, sem estorno pela API | **Risco aceito**: pagar a cobrança de consulta cancelada; estorno manual no painel da Asaas (M-034) | 006 | aceita |
 
 <!-- uma linha por ADR, na ordem de criação; ex.:
 | [0001](adr/0001-autenticacao-jwt.md) | Autenticação com JWT (simplejwt) | Sem revogação de token nesta versão | 002 | aceita |
@@ -505,6 +512,74 @@ exata do Python.
 - **Origem:** pessoa responsável (colagem) e Claude Code (instrução que pedia o recorte),
   encontrado na hora pelo agente
 
+### E-029 — Carteira e consulta aceitavam um número no lugar do UUID
+- **Data / spec:** 2026-12-12 · 006
+- **Sintoma:** na T023, um teste com `"carteira": 123` no `POST /api/v1/contas-recebimento/`
+  respondeu 201 e gravou a carteira `00000000-0000-0000-0000-00000000007b`, que ninguém informou.
+- **Causa raiz:** o `UUIDField` do DRF aceita um inteiro e o converte em UUID
+  (`uuid.UUID(int=...)`). Para a carteira, isso grava um destino de dinheiro inventado; o
+  contrato pede texto no formato UUID.
+- **Correção:** `UUIDEmTextoField` em `apps/pagamentos/serializers.py`, que recusa o que não é
+  texto com a mesma mensagem do formato inválido, usado na `carteira` e na `consulta` do pedido de
+  cobrança (commit `028d781`, junto da rota, antes de qualquer commit com o defeito).
+- **Como evitar:** `test_carteira_fora_do_formato_400` (`test_contas.py`) inclui o número `123`
+  entre os valores recusados. Nas specs 001 a 004 o
+  mesmo campo do DRF existe, mas lá um UUID inventado só vira "não encontrado"; nada mudou nelas
+  (SC-009).
+- **Origem:** Claude Code, encontrado pelo próprio teste
+
+### E-030 — Pagamento de cobrança vencida já substituída derrubava o webhook com 500
+- **Data / spec:** 2026-12-14 · 006
+- **Sintoma:** com uma cobrança `vencida` e outra `pendente` na mesma consulta, o
+  `PAYMENT_RECEIVED` da vencida respondia 500 (`IntegrityError` da restrição
+  `cobranca_uma_ativa_por_consulta`). A Asaas repete o aviso, que falha de novo, e depois de 15
+  falhas seguidas interrompe a fila: nenhuma cobrança receberia mais atualização.
+- **Causa raiz:** duas regras da spec se chocam. Nova cobrança é aceita quando a anterior está
+  `vencida` (FR-002), e `vencida` → `paga` é transição permitida (FR-016). A segunda cobrança ativa
+  na mesma consulta esbarra na restrição do banco, e `aplicar_evento` não tratava o erro.
+- **Correção:** `_gravar_transicao` em `apps/pagamentos/services.py` grava a transição dentro de
+  um `atomic` próprio; a violação dessa restrição (e só dela) vira o resultado `conflito`: a
+  cobrança não muda, a resposta é 200 e o log sai como aviso (`WARNING`), com o id da cobrança.
+  O estorno do pagamento repetido é feito no painel da Asaas (`docs/ASAAS.md`); a reconciliação
+  automática fica na M-040.
+- **Como evitar:** `test_vencida_paga_com_outra_cobranca_ativa_devolve_conflito_sem_mudar`
+  (`test_services.py`) e `test_vencida_paga_com_outra_cobranca_ativa_200_sem_mudanca`
+  (`test_webhook.py`), que falhavam antes da correção. Ao combinar uma regra de criação com uma
+  transição do webhook, conferir as restrições do banco nos dois caminhos.
+- **Origem:** Claude Code, `/code-review` do PR #9
+
+### E-031 — A espera pela trava consumia o prazo de 10 s da Asaas
+- **Data / spec:** 2026-12-14 · 006
+- **Sintoma:** no sandbox, um pedido de criar ou cancelar cobrança que esperava a trava de outro
+  pedido (até 10 s) chegava à primeira chamada à Asaas com o prazo já gasto e recebia 502 sem
+  chamar a Asaas.
+- **Causa raiz:** `criar_cobranca` e `cancelar_cobranca` chamavam `obter_gateway()` antes de
+  `transaction.atomic()` e da trava; o `GatewayAsaasSandbox` marca o início do prazo ao ser
+  criado. É o mesmo tipo de erro do E-018, que já tinha levado o relógio para depois da trava,
+  mas não o gateway.
+- **Correção:** as duas funções criam o gateway dentro da transação, depois da trava (e, no
+  criar, depois de ler o relógio). Sem efeito no mock, que não tem prazo.
+- **Como evitar:** `GatewayDepoisDaTravaTests` (`test_services.py`) confere a ordem trava →
+  gateway nas duas funções; os dois testes falhavam antes da correção. Tudo que mede tempo começa
+  depois da última espera.
+- **Origem:** Claude Code, `/code-review` do PR #9
+
+### E-032 — Teste do 502 falhava quando o `request_id` continha "400"
+- **Data / spec:** 2026-12-14 · 006
+- **Sintoma:** na suíte inteira antes do push das correções da revisão do PR #9,
+  `test_falha_recusa_e_tempo_esgotado_502_sem_gravar` (`test_criar_cobranca.py`) falhou com
+  `'400' unexpectedly found`; rodado de novo sozinho, passou. O `request_id` daquela execução era
+  `14000cd5-...`.
+- **Causa raiz:** o teste procurava os termos proibidos (`asaas`, `pay_`, `cus_`, o status `400`
+  da Asaas e o nome da exceção) no corpo inteiro da resposta, que inclui o `request_id`, um UUID
+  aleatório. Um UUID contém `400` em cerca de 0,7% das execuções. O defeito era do teste, não da
+  API (commit `a91b058`).
+- **Correção:** o teste procura os termos no envelope com o `request_id` zerado; `code`,
+  `message` e `details` continuam conferidos, então nenhuma verificação foi afrouxada.
+- **Como evitar:** ao procurar números ou trechos curtos numa resposta, excluir os campos
+  gerados ao acaso (ids, `request_id`, datas).
+- **Origem:** Claude Code, suíte inteira antes do push
+
 ### Desvios do `tasks.md` na spec 002
 1. **Contrato `texto.md`:** citava "Este campo não pode ser em branco." como a mensagem do DRF
    para campo vazio, mas a tradução pt-BR do DRF 3.18 é "Este campo pode não estar em branco."
@@ -613,6 +688,45 @@ Achados do analyze que entraram no plan e na spec antes do implement (não são 
 próprias de documentação com erros no envelope (armadilha 6, I1) e o ajuste dos testes da lista de
 variáveis de produção na T015 (I2, FR-034).
 
+### Desvios do `tasks.md` na spec 006
+1. **Log do webhook só no serviço** (T026, decisão da pessoa responsável): a view não grava um
+   log próprio; vale a linha de `aplicar_evento` em `api.pagamentos`
+   (`evento_webhook evento=<id ou -> tipo=<tipo> cobranca=<id, desconhecida ou -> resultado=<...>`).
+   O log de acesso da 002 já registra o status, e as falhas de token saem em `api.auth`.
+2. **Resultado `desconhecida` no log do evento**: o contrato (`webhook-asaas.md`) lista
+   `aplicado` e `ignorado` como resultados e `desconhecida` só como cobrança; o serviço devolve e
+   registra também `resultado=desconhecida`, para separar no log um evento de cobrança
+   inexistente de uma transição ignorada. Sem dado pessoal; a resposta continua 200.
+3. **Mensagem própria do corpo sem identificador**: o contrato só diz 400 `validation_error`; a
+   API responde `Informe payment.id ou payment.externalReference.` em
+   `details.payment.non_field_errors` (constante `MENSAGEM_PAGAMENTO_SEM_IDENTIFICADOR`).
+4. **Campo desconhecido → 400** nas rotas de cobranças e contas (`Campo não permitido: <nome>.`,
+   em `non_field_errors`, como o contrato pede). O `tasks.md` dizia "como na 004", mas a 004
+   ignora campos desconhecidos; valeu o contrato. Campos só de leitura (`id`, `criado_em`...) são
+   aceitos e ignorados, para o `PUT` aceitar de volta o que o `GET` devolveu.
+5. **Mensagens que o contrato não fixava**: filtro de situação inválida → `Situação inválida. Use
+   pendente, paga, vencida, cancelada ou estornada.`; `forma_pagamento` vazia ou nula recebe a
+   mesma mensagem da forma inválida.
+6. **Schema**: as docstrings dos serializers viram a descrição dos componentes, então ficaram
+   escritas para quem lê a documentação (notas internas em comentário); as listas não têm exemplo,
+   porque o drf-spectacular embrulharia o exemplo na paginação com um endereço de exemplo do DRF.
+   Lacuna conhecida: o `PUT` de conta mostra `profissional` como obrigatório (M-038).
+7. **T042, fora do `tasks.md` original**: o comentário acima de `ROTAS_PUBLICAS` em
+   `apps/core/tests/test_autenticacao.py` passou a citar o webhook, com autorização da pessoa
+   responsável (só o comentário; as mudanças autorizadas pelo FR-031 foram a própria lista, na
+   T026, e a contagem de operações protegidas, de 12 para 21).
+8. **Detalhes do gateway do sandbox**: valores vão como número JSON com 2 casas; o id do `DELETE`
+   passa por `urllib.parse.quote`; 3xx não seguido, `OSError` e `http.client.HTTPException` viram
+   `GatewayIndisponivel`; o `__repr__` do gateway não mostra a chave; `GatewayError` descarta
+   qualquer argumento, para nenhum texto da Asaas chegar ao envelope.
+
+**Conferência do compose com `$` (T004, 2026-12-11)**: com o `docker compose` v2.39.2 e só chave
+fictícia, uma linha sem aspas ou com aspas duplas entregou a chave **vazia** ao contêiner (com
+aviso de variável não definida); com aspas simples, o compose tirou um par de aspas e manteve o
+`$`. O `load_env_file` passou a fazer o mesmo (T007), e o `docs/ASAAS.md` manda escrever
+`ASAAS_API_KEY='...'`. Tabela completa em `specs/006-asaas-mock/research.md`, R4, "Conferência".
+As regras do teste que procura chave e token no repositório estão no ADR 0037.
+
 ## Melhorias propostas
 
 | ID | Melhoria | Motivo | Esforço (P/M/G) | Prioridade |
@@ -647,6 +761,20 @@ variáveis de produção na T015 (I2, FR-034).
 | M-028 | Limites da descrição do schema lidos das settings | A descrição geral do schema (`SPECTACULAR_SETTINGS`) e o resumo da rota de token escrevem 5/min, 60/hora e 1000/hora fixos, mas as taxas vêm de `THROTTLE_RATE_*`; trocar a taxa no ambiente deixaria a documentação errada. Montar o texto a partir de `DEFAULT_THROTTLE_RATES`. Não aplicado na revisão do PR #6: as taxas de produção são as padrão (ADR 0031) | P | Baixa |
 | M-029 | `test_entrypoint.py` sem depender do PyYAML transitivo | O teste importa `yaml`, que só está instalado porque o `drf-spectacular` depende do PyYAML; se essa dependência mudar, o módulo de testes quebra. Conferir o compose por texto ou declarar o PyYAML no grupo de desenvolvimento (com confirmação). Não aplicado na revisão do PR #6 | P | Baixa |
 | M-030 | Identificar quem chama pelo endereço real no Render | O `X-Forwarded-For` que chega à API só tem intermediários do Render (`127.0.0.1` e `10.x`), então os limites de requisição contam por intermediário, não por pessoa (E-027): uma pessoa errando a senha 5 vezes bloqueia, por 1 min, o login de quem passa pelo mesmo intermediário, e quem tenta senhas ganha 5 tentativas por minuto por intermediário. Descobrir em produção onde o Render entrega o endereço de quem chama (outro cabeçalho, como `True-Client-IP` ou `CF-Connecting-IP`, conferido sem registrar o valor em log) e usar esse cabeçalho num `get_ident` próprio dos limites, com teste e ADR. Mudança de código fora do plano da spec 005: precisa de decisão da pessoa responsável | M | Alta |
+| M-031 | Tabela de eventos do webhook com retenção curta | Hoje a auditoria dos avisos da Asaas é só o log (id do evento, tipo, cobrança, resultado); se for preciso provar o que chegou e quando, uma tabela com o `id` do evento único e limpeza automática (por exemplo, 90 dias) atenderia sem crescer sem limite (ADR 0036) | M | Baixa |
+| M-032 | Reconciliação periódica das cobranças `pendente` com a Asaas | Se a fila do webhook ficar interrompida por mais de 14 dias, a Asaas apaga os eventos e a cobrança fica `pendente` na API para sempre. Um comando agendado que consulte na Asaas as pendentes vencidas há mais de N dias corrigiria a situação (ADR 0036) | M | Média |
+| M-033 | Conferir a carteira na Asaas no cadastro da conta de recebimento | Hoje uma carteira errada ou da própria conta só aparece como 502 na primeira cobrança (ADR 0038) | P | Média |
+| M-034 | Cancelar a cobrança junto com a consulta | Hoje são rotas separadas, e uma cobrança esquecida pode ser paga depois de a consulta ser cancelada (risco aceito no ADR 0039; estorno manual). Muda a resposta do `DELETE` da 004, que passaria a depender da Asaas | M | Média |
+| M-035 | Limite de tamanho do corpo JSON nas rotas das specs 001 a 004 | O `DATA_UPLOAD_MAX_MEMORY_SIZE` (2,5 MB) do Django não vale para JSON lido pelo DRF; só o webhook confere o `Content-Length`. As rotas com JWT aceitam corpo de qualquer tamanho (achado H1 do `/speckit-analyze` da 006) | P | Média |
+| M-036 | Reaproveitar clientes da Asaas sem guardar o documento | Cada cobrança cria um cliente novo na conta da Lacrei Saúde, porque a API não guarda CPF/CNPJ (ADR 0037). Ex.: guardar o id do cliente da Asaas por consulta ou por pessoa atendida, sem o documento | M | Baixa |
+| M-037 | Gateway do sandbox sem seguir redirecionamento | O `urllib.request.urlopen` segue até 10 redirecionamentos e repete os cabeçalhos do pedido, inclusive `access_token` (a chave), mesmo que o destino seja outro servidor. Hoje o endereço é o HTTPS fixo do sandbox e não se espera redirecionamento. Um opener sem `HTTPRedirectHandler` (30x vira `GatewayIndisponivel`, 502), com 2 testes; obrigatório antes de qualquer uso fora do sandbox (ADR 0033) | P | Alta |
+| M-038 | `PUT` de conta de recebimento sem `profissional` obrigatório no schema | O drf-spectacular monta o corpo do `PUT` sem instância e marca `profissional` como obrigatório, mas a API aceita o `PUT` sem ele (a descrição da operação diz isso). Um serializer só de documentação para o `PUT` corrigiria o componente | P | Baixa |
+| M-039 | Prazo total da Asaas medido por relógio | O `timeout` do `urlopen` vale por operação de rede (conexão e cada leitura): uma resposta enviada aos poucos ou um DNS lento podem passar dos 10 s do FR-008, e o mínimo de 1 s por chamada deixa a última passar até 1 s do prazo (SC-006 pede 502 em até 11 s). Ex.: chamada numa thread com `join(prazo restante)`, ou prazo conferido a cada leitura, com teste de resposta lenta. Achado do `/speckit-converge`; a pessoa responsável decidiu documentar sem mudar código (ADR 0033) | M | Média |
+| M-040 | Tratar o pagamento de cobrança vencida já substituída | Hoje o webhook responde 200 sem mudar nada e registra `resultado=conflito` (E-030); a pessoa pode ter pagado duas vezes e o estorno é manual. Ex.: registrar o pagamento na cobrança vencida e cancelar a nova na Asaas, ou impedir nova cobrança enquanto a anterior estiver `vencida` (muda o FR-002) | M | Alta |
+| M-041 | Recusar remarcação de consulta com cobrança ativa | A cobrança guarda a carteira e o vencimento da criação; o `PUT`/`PATCH` da 004 aceita trocar a pessoa profissional ou a data, e a divisão iria para a carteira de quem atendia antes (ADR 0035). Ex.: 409 ao trocar profissional ou início com cobrança `pendente` ou `paga`; muda uma regra da 004, então precisa de spec própria. Achado 2 do `/code-review` do PR #9 | M | Alta |
+| M-042 | Evento do webhook sem `payment` responder 200 | O contrato diz 200 para "outro tipo de evento" e 400 para corpo sem `payment.id` e `payment.externalReference`; a validação vem antes, então um evento de outro tipo sem `payment` recebe 400 e conta como falha na fila da Asaas. Hoje só chegam os eventos marcados no painel, e os de cobrança sempre trazem `payment` (`docs/ASAAS.md`). Ex.: `payment` opcional e conferido só para os tipos de `TRANSICOES_WEBHOOK`. Achado 4 do `/code-review` do PR #9 | P | Média |
+| M-043 | Cancelar na Asaas a cobrança que o banco recusou | Se a restrição de uma cobrança ativa recusar a gravação depois de `criar_cobranca` na Asaas, a API responde 409 e a cobrança remota fica viva, sem registro na API (ADR 0035). Hoje nenhum caminho chega lá sem a trava. Ex.: chamar `cancelar_cobranca` da porta antes do 409, ou registrar o `asaas_id` em log de aviso. Achado 5 do `/code-review` do PR #9 | P | Baixa |
+| M-044 | Conferir a situação da órfã antes de removê-la | Uma órfã de tempo esgotado já paga (pelo painel) faz a Asaas recusar a remoção, e toda nova tentativa daquela consulta dá 502 (ADR 0035). Ex.: órfã paga vira a cobrança da consulta, ou um 409 claro. Achado 6 do `/code-review` do PR #9 | P | Baixa |
 
 ## Dependências adicionadas
 
@@ -674,6 +802,12 @@ A spec 005 acrescentou só o `drf-spectacular`. Ficaram de fora, de propósito: 
 `drf-spectacular-sidecar` e o `whitenoise` (a Swagger UI vem do CDN com versão fixa, M-022), o
 `dj-database-url` (leitor próprio de `DATABASE_URL`, ADR 0027) e o Redis (contagem dos limites em
 cache no banco, ADR 0028).
+
+A spec 006 não acrescentou dependência: a conversa com a Asaas usa `urllib.request` da
+biblioteca padrão (ADR 0033), e os dígitos verificadores de CPF e CNPJ são conferidos por código
+próprio em `apps/pagamentos/fields.py`. Ficaram de fora, de propósito: `requests` e `httpx`
+(sessão e reenvio automático não pagam a dependência para 4 chamadas), SDKs não oficiais da Asaas,
+`django-filter` (como na 003 e na 004) e `validate-docbr`.
 
 ## Emendas da constituição
 

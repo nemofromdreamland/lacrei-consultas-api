@@ -22,6 +22,16 @@ from apps.consultas.services import (
 )
 from apps.core.exceptions import MENSAGENS
 from apps.core.parametros import MENSAGEM_PARAMETRO_REPETIDO
+from apps.pagamentos.filtros import FiltrosCobrancasSerializer
+from apps.pagamentos.services import (
+    MENSAGEM_CANCELAR_PAGA,
+    MENSAGEM_COBRANCA_ATIVA,
+    MENSAGEM_CONSULTA_CANCELADA_COBRANCA,
+    MENSAGEM_CONSULTA_INICIADA_COBRANCA,
+    MENSAGEM_CONTA_REPETIDA,
+    MENSAGEM_JA_CANCELADA,
+    MENSAGEM_SEM_CONTA,
+)
 from apps.profissionais.filtros import FiltrosProfissionaisSerializer
 from apps.profissionais.services import MENSAGEM_EMAIL_EM_USO, MENSAGEM_REGISTRO_EM_USO
 
@@ -143,7 +153,7 @@ class SchemaTests(SchemaMixin, APITestCase):
 
     def test_toda_operacao_protegida_declara_401_no_envelope(self):
         protegidas = [(c, m, o) for c, m, o in _operacoes(self.schema) if o.get("security")]
-        self.assertEqual(len(protegidas), 12)
+        self.assertEqual(len(protegidas), 21)
         for caminho, metodo, operacao in protegidas:
             with self.subTest(operacao=f"{metodo.upper()} {caminho}"):
                 self.assertEqual(_ref(operacao["responses"]["401"]), REF_ENVELOPE)
@@ -267,3 +277,82 @@ class SchemaDeConsultasTests(SchemaMixin, APITestCase):
                 (self.ITEM, "delete"): [iniciada, cancelada],
             }
         )
+
+
+class SchemaDePagamentosTests(SchemaMixin, APITestCase):
+    COBRANCAS = "/api/v1/cobrancas/"
+    COBRANCA = "/api/v1/cobrancas/{id}/"
+    CONTAS = "/api/v1/contas-recebimento/"
+    WEBHOOK = "/api/v1/webhooks/asaas/"
+
+    def test_rotas_de_cobrancas_descrevem_os_motivos_do_409(self):
+        self.assertDescreveOs409(
+            {
+                (self.COBRANCAS, "post"): [
+                    {"consulta": [MENSAGEM_CONSULTA_CANCELADA_COBRANCA]},
+                    {"consulta": [MENSAGEM_CONSULTA_INICIADA_COBRANCA]},
+                    {"consulta": [MENSAGEM_SEM_CONTA]},
+                    {"consulta": [MENSAGEM_COBRANCA_ATIVA]},
+                ],
+                (self.COBRANCA, "delete"): [
+                    {"non_field_errors": [MENSAGEM_CANCELAR_PAGA]},
+                    {"non_field_errors": [MENSAGEM_JA_CANCELADA]},
+                ],
+            }
+        )
+
+    def test_rotas_de_contas_descrevem_o_409(self):
+        self.assertDescreveOs409(
+            {(self.CONTAS, "post"): [{"profissional": [MENSAGEM_CONTA_REPETIDA]}]}
+        )
+
+    def test_criar_e_cancelar_cobranca_declaram_502_no_envelope(self):
+        for caminho, metodo in ((self.COBRANCAS, "post"), (self.COBRANCA, "delete")):
+            with self.subTest(operacao=f"{metodo.upper()} {caminho}"):
+                resposta = self.operacao(caminho, metodo)["responses"]["502"]
+                self.assertEqual(_ref(resposta), REF_ENVELOPE)
+                self.assertEqual(self.codes_dos_exemplos(resposta), {"payment_gateway_error"})
+                self.assertEqual(self.details_dos_exemplos(resposta), [None])
+
+    def test_lista_de_cobrancas_descreve_filtros_ordem_e_paginacao(self):
+        self.assertListaDescreveFiltrosOrdemEPaginacao(
+            self.COBRANCAS, FiltrosCobrancasSerializer, "PaginatedCobrancaList"
+        )
+        self.assertDescreve400DeParametroRepetido(self.COBRANCAS)
+        self.assertIn("mais recente", self.operacao(self.COBRANCAS, "get")["description"])
+
+    def test_webhook_sem_seguranca_com_cabecalho_do_token_obrigatorio(self):
+        operacao = self.operacao(self.WEBHOOK, "post")
+        self.assertFalse(operacao.get("security"))
+        cabecalhos = [p for p in operacao["parameters"] if p["in"] == "header"]
+        self.assertEqual([p["name"] for p in cabecalhos], ["asaas-access-token"])
+        self.assertTrue(cabecalhos[0]["required"])
+        resposta = operacao["responses"]["401"]
+        self.assertEqual(_ref(resposta), REF_ENVELOPE)
+        self.assertEqual(self.codes_dos_exemplos(resposta), {"authentication_failed"})
+
+    def test_pedido_de_cobranca_documenta_cpf_cnpj_so_de_escrita(self):
+        componentes = self.schema["components"]["schemas"]
+        corpo = self.operacao(self.COBRANCAS, "post")["requestBody"]["content"]["application/json"]
+        pedido = componentes[corpo["schema"]["$ref"].rsplit("/", 1)[1]]
+        self.assertTrue(pedido["properties"]["cpf_cnpj_pagador"]["writeOnly"])
+        self.assertIn("cpf_cnpj_pagador", pedido["required"])
+        self.assertNotIn("cpf_cnpj_pagador", componentes["Cobranca"]["properties"])
+        # O exemplo do pedido traz o documento; nenhum exemplo de resposta o devolve.
+        self.assertTrue(all("cpf_cnpj_pagador" in valor for valor in _exemplos(corpo)))
+        for caminho, metodo in ((self.COBRANCAS, "post"), (self.COBRANCA, "get")):
+            respostas = self.operacao(caminho, metodo)["responses"]
+            sucesso = respostas.get("201") or respostas["200"]
+            exemplos = list(_exemplos(sucesso))
+            self.assertTrue(exemplos)
+            for valor in exemplos:
+                self.assertNotIn("cpf_cnpj_pagador", valor)
+
+    def test_descricao_cita_o_webhook_entre_as_rotas_sem_token_de_acesso(self):
+        descricao = self.schema["info"]["description"]
+        frase = next(frase for frase in descricao.split(". ") if "dispensam" in frase)
+        for rota in ("health", "rotas de token", "esta documentação", "webhook da Asaas"):
+            self.assertIn(rota, frase)
+        self.assertIn("`asaas-access-token`", descricao)
+        self.assertIn("**Pagamentos**", descricao)
+        self.assertIn("502 `payment_gateway_error`", descricao)

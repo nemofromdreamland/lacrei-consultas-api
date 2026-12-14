@@ -16,8 +16,9 @@ URL_OBTER = "/api/v1/auth/token/"
 URL_RENOVAR = "/api/v1/auth/token/refresh/"
 URL_PROTEGIDA = "/api/v1/protegida/"
 WWW_AUTHENTICATE = 'Bearer realm="api"'
-# Exceções da P3: health, token e documentação da API (schema e Swagger UI, spec 005).
-ROTAS_PUBLICAS = {"health", "token_obter", "token_renovar", "schema", "docs"}
+# Exceções da P3: health, token, documentação da API (schema e Swagger UI, spec 005) e o webhook
+# da Asaas, que tem token próprio no cabeçalho asaas-access-token (spec 006).
+ROTAS_PUBLICAS = {"health", "token_obter", "token_renovar", "schema", "docs", "webhook_asaas"}
 SENHA = "senha-de-teste-1234"
 
 User = get_user_model()

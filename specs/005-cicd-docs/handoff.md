@@ -4,8 +4,10 @@
   de ensaio #7, T036 concluída, T037 e PR de acompanhamento; a sétima fez C15 a C25 menos o C24,
   E-027 e E-028; a sexta, o merge do PR #6, o E-026, a T035 e o começo da T036; a quinta, a
   revisão do PR #6; as anteriores, T001 a T034 e a fase 7).
-- **Branch e último commit:** `005-cicd-docs`, `chore(handoff): 005 após tarefa T037` (commit
-  deste arquivo), depois de `e109c5b` (medições, T036) e `9f3c28f` (T037). Os commits até `4f5e277` foram publicados e entraram na `main` pelo PR
+- **Branch e último commit:** `005-cicd-docs`, `chore(handoff): PR #8 da spec 005 na main` (commit
+  deste arquivo, só local). Antes dele, `e109c5b` (medições, T036), `9f3c28f` (T037) e `aae184a`
+  (handoff) entraram na `main` pelo PR de acompanhamento #8 (merge `9d6270d`). `origin/main` =
+  `9d6270d`. Os commits até `4f5e277` foram publicados e entraram na `main` pelo PR
   de ensaio #7 (merge `f75633a`, oitava sessão). `origin/main` = `f75633a`.
 - **Concluído (IDs de tasks.md):** **todas, T001 a T048** (T035 na sexta sessão, depois do
   merge, junto do E-026 em `f2d30e8`; T036 e T037 na oitava). T035 a T037 ficaram abertas no PR #6
@@ -270,16 +272,21 @@
   confirmar o preenchimento (escopo da T037).
 - **Rebase:** `origin/main` (`7d0c434`, merge do PR #5) já é ancestral da branch; o rebase não
   muda nada.
-- **Em andamento (o que ficou pela metade e onde):** nada de código. T036 (C12 a C25; C16 falhou
-  e virou E-027/M-030; C23 e o `nslookup` do C21 não feitos por decisão da pessoa responsável) e
-  T037 concluídas na oitava sessão. Produção em `db53beb` depois do ensaio de rollback, até o
-  merge do PR de acompanhamento.
-- **Próxima tarefa:** PR de acompanhamento da spec 005 (commits `e109c5b`, `9f3c28f` e este):
-  busca de segredos (árvore e `git log -p origin/main..HEAD`), push, PR (o que mudou, curl contra
-  produção, Definição de Pronto), CI verde. **Merge só com confirmação da pessoa responsável**;
-  depois, acompanhar o job `deploy` até o health mostrar o SHA do merge (a produção sai de
-  `db53beb` e volta para a `main`). Depois disso, a spec 005 está encerrada; a M-030 (endereço
-  real no Render) precisa de decisão da pessoa responsável antes de virar trabalho.
+- **Em andamento (o que ficou pela metade e onde):** nada. **Spec 005 encerrada.** T036 (C12 a
+  C25; C16 falhou e virou E-027/M-030; C23 e o `nslookup` do C21 não feitos por decisão da pessoa
+  responsável) e T037 concluídas na oitava sessão.
+- **PR de acompanhamento #8 (oitava sessão, 2026-12-11):** CI verde no PR; merge confirmado pela
+  pessoa responsável e feito com `gh pr merge 8 --merge` às 12:26:41 UTC (merge
+  `9d6270d3603f04ec138ed02d8ba6226df3b17693`). Execução 48782420680 da `main`: lint, test, build e
+  `deploy` verdes; "No migrations to apply." às 12:27:36, collation conferida às 12:27:39, gancho
+  aceito (HTTP 200) às 12:27:39 e fumaça verde às 12:28:40 ("Produção no ar com 9d6270d..."),
+  **1 min 59 s** depois do merge. Health: `status: ok`, `database: ok`, `environment:
+  production`, `version` = `9d6270d...`. Log do job sem nenhum dos padrões de segredo. A produção
+  saiu de `db53beb` (ensaio de rollback) e voltou para a `main`.
+- **Próxima tarefa:** nenhuma na spec 005. Este commit fica só local: publicá-lo exige outro PR
+  (ou ir junto do primeiro PR da próxima spec), decisão da pessoa responsável. A M-030 (contar os
+  limites pelo endereço real de quem chama no Render) precisa de decisão da pessoa responsável
+  antes de virar trabalho.
 - **Decisão da fase 6 (tomada pela pessoa responsável em 2026-12-10): opção (b), primeiro deploy
   depois do merge**, pelo job `deploy` da `main`. Consequências para quem continuar:
   - ordem: T033 (Neon) → T034 (Render e GitHub, com Auto-Deploy Off e o ambiente `producao`) →

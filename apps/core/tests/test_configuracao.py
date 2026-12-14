@@ -21,6 +21,7 @@ from apps.core.tests.utils import EnvelopeAssertionsMixin, importar_settings
 from config.env import (
     env_bool,
     env_int,
+    env_int_faixa,
     env_list,
     env_origins,
     env_positive_int,
@@ -70,6 +71,34 @@ class EnvFileTests(APITestCase):
         with mock.patch.dict(os.environ, {}, clear=True):
             load_env_file(caminho)
             self.assertNotIn("DJANGO_SETTINGS_MODULE", os.environ)
+
+    def test_load_env_file_tira_um_par_de_aspas_simples_e_mantem_cifrao(self):
+        caminho = self._arquivo("CHAVE='$aact_ficticia_123'\nOUTRA = ' com espaço '\n")
+        with mock.patch.dict(os.environ, {}, clear=True):
+            load_env_file(caminho)
+            self.assertEqual(os.environ["CHAVE"], "$aact_ficticia_123")
+            self.assertEqual(os.environ["OUTRA"], " com espaço ")
+
+    def test_load_env_file_mantem_aspas_simples_no_meio_ou_de_um_lado(self):
+        caminho = self._arquivo("MEIO=abc'def'\nINICIO='abc\nFIM=abc'\nUMA='\n")
+        with mock.patch.dict(os.environ, {}, clear=True):
+            load_env_file(caminho)
+            self.assertEqual(os.environ["MEIO"], "abc'def'")
+            self.assertEqual(os.environ["INICIO"], "'abc")
+            self.assertEqual(os.environ["FIM"], "abc'")
+            self.assertEqual(os.environ["UMA"], "'")
+
+    def test_load_env_file_nao_muda_aspas_duplas(self):
+        caminho = self._arquivo('CHAVE="$aact_ficticia_123"\n')
+        with mock.patch.dict(os.environ, {}, clear=True):
+            load_env_file(caminho)
+            self.assertEqual(os.environ["CHAVE"], '"$aact_ficticia_123"')
+
+    def test_load_env_file_valor_so_com_duas_aspas_simples_fica_vazio(self):
+        caminho = self._arquivo("CHAVE=''\n")
+        with mock.patch.dict(os.environ, {}, clear=True):
+            load_env_file(caminho)
+            self.assertEqual(os.environ["CHAVE"], "")
 
 
 class EnvHelpersTests(APITestCase):
@@ -205,6 +234,30 @@ class EnvHelpersSpec002Tests(APITestCase):
             ):
                 env_origins()
             self.assertIn(f"origem inválida: '{valor}'", str(ctx.exception))
+
+
+class EnvIntFaixaTests(APITestCase):
+    """Inteiro em faixa fechada (spec 006, R4: percentual da divisão)."""
+
+    def test_env_int_faixa_usa_padrao_quando_ausente_ou_vazio(self):
+        for ambiente in ({}, {"X": ""}, {"X": "   "}):
+            with self.subTest(ambiente=ambiente), mock.patch.dict(os.environ, ambiente, clear=True):
+                self.assertEqual(env_int_faixa("X", 80, minimo=1, maximo=99), 80)
+
+    def test_env_int_faixa_aceita_os_limites(self):
+        for valor, esperado in (("1", 1), ("99", 99), (" 50 ", 50)):
+            with self.subTest(valor=valor), mock.patch.dict(os.environ, {"X": valor}, clear=True):
+                self.assertEqual(env_int_faixa("X", 80, minimo=1, maximo=99), esperado)
+
+    def test_env_int_faixa_recusa_fora_da_faixa_e_texto_sem_repetir_valor(self):
+        for valor in ("0", "100", "-7", "abc", "12.5"):
+            with (
+                self.subTest(valor=valor),
+                mock.patch.dict(os.environ, {"X": valor}, clear=True),
+                self.assertRaises(ImproperlyConfigured) as ctx,
+            ):
+                env_int_faixa("X", 80, minimo=1, maximo=99)
+            self.assertEqual(str(ctx.exception), "X deve ser um número inteiro de 1 a 99.")
 
 
 class SettingsPorAmbienteTests(APITestCase):

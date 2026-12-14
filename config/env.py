@@ -18,8 +18,23 @@ TRUE_VALUES = frozenset({"1", "true", "yes", "on"})
 FALSE_VALUES = frozenset({"0", "false", "no", "off"})
 
 
+def _tirar_aspas_simples(value: str) -> str:
+    """Tira um par de aspas simples em volta do valor inteiro, como o docker compose faz.
+
+    O conteúdo entre as aspas fica literal, com `$` e tudo: as chaves da Asaas começam com `$`
+    (research.md R4 da spec 006, conferido no T004). Aspas só de um lado, no meio ou duplas
+    ficam como estão.
+    """
+    if len(value) >= 2 and value.startswith("'") and value.endswith("'"):
+        return value[1:-1]
+    return value
+
+
 def load_env_file(path: str | Path) -> None:
-    """Carrega CHAVE=valor do arquivo sem sobrescrever variáveis já definidas no ambiente."""
+    """Carrega CHAVE=valor do arquivo sem sobrescrever variáveis já definidas no ambiente.
+
+    Um valor entre aspas simples perde as aspas e mantém o conteúdo literal (spec 006, R4).
+    """
     file_path = Path(path)
     if not file_path.is_file():
         return
@@ -31,7 +46,7 @@ def load_env_file(path: str | Path) -> None:
         key = key.strip()
         if key in IGNORED_FILE_KEYS:
             continue
-        os.environ.setdefault(key, value.strip())
+        os.environ.setdefault(key, _tirar_aspas_simples(value.strip()))
 
 
 def env_str(name: str, default: str = "") -> str:
@@ -73,6 +88,25 @@ def env_positive_int(name: str, default: int, *, minimo: int = 1) -> int:
     if value < minimo:
         raise ImproperlyConfigured(f"{name} deve ser um número inteiro maior ou igual a {minimo}.")
     return value
+
+
+def env_int_faixa(name: str, default: int, *, minimo: int, maximo: int) -> int:
+    """Inteiro de `minimo` a `maximo`; ausente ou vazio vale `default` (spec 006, R4).
+
+    Fora da faixa ou texto não numérico impedem a inicialização com uma mensagem que nomeia a
+    variável e a faixa, sem repetir o valor.
+    """
+    mensagem = f"{name} deve ser um número inteiro de {minimo} a {maximo}."
+    value = os.environ.get(name)
+    if value is None or value.strip() == "":
+        return default
+    try:
+        numero = int(value)
+    except ValueError:
+        raise ImproperlyConfigured(mensagem) from None
+    if not minimo <= numero <= maximo:
+        raise ImproperlyConfigured(mensagem)
+    return numero
 
 
 # Lista fechada de unidades: o DRF aceitaria qualquer palavra que comece com s, m, h ou d.

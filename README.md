@@ -3,8 +3,9 @@
 API REST (Django 5.2 + Django REST Framework) para gerenciar profissionais de saúde e consultas.
 Desafio técnico da Lacrei Saúde.
 
-A API cadastra pessoas profissionais de saúde (identificadas pelo nome social) e agenda consultas
-com elas, sem horários sobrepostos. Quem usa a API obtém um token com usuário e senha e envia esse
+A API cadastra pessoas profissionais de saúde (identificadas pelo nome social), agenda consultas
+com elas, sem horários sobrepostos, e cobra as consultas por PIX ou boleto, dividindo o valor entre
+a pessoa profissional e a Lacrei Saúde. Quem usa a API obtém um token com usuário e senha e envia esse
 token em cada chamada. Todas as respostas são JSON, e todo erro sai no mesmo formato.
 
 | O quê | Endereço |
@@ -18,8 +19,9 @@ token em cada chamada. Todas as respostas são JSON, e todo erro sai no mesmo fo
 
 Esta versão reúne a **fundação** (spec `001-fundacao`), a camada de **segurança, autenticação e
 logs** (spec `002-seguranca-auth-logs`), o **cadastro de profissionais** (spec
-`003-profissionais`), o **agendamento de consultas** (spec `004-consultas`) e a **entrega
-contínua, o deploy e a documentação da API** (spec `005-cicd-docs`). Próximos passos em
+`003-profissionais`), o **agendamento de consultas** (spec `004-consultas`), a **entrega
+contínua, o deploy e a documentação da API** (spec `005-cicd-docs`) e a **cobrança das consultas
+com divisão de valores** (spec `006-asaas-mock`). Próximos passos em
 [docs/ROADMAP.md](docs/ROADMAP.md). Hoje o serviço já tem:
 
 - subida completa (banco PostgreSQL 17 + API) com **um comando**;
@@ -27,8 +29,9 @@ contínua, o deploy e a documentação da API** (spec `005-cicd-docs`). Próximo
 - **toda** resposta em JSON, inclusive erros fora do DRF (rota inexistente, método não permitido,
   host inválido, falha interna), sempre no mesmo formato de erro;
 - identificador de requisição `X-Request-ID` em toda resposta, no corpo dos erros e nos logs;
-- **autenticação JWT**: obter e renovar token; toda rota, exceto token, health e documentação da
-  API, exige `Authorization: Bearer <token>` e responde 401 sem ele;
+- **autenticação JWT**: obter e renovar token; toda rota, exceto token, health, documentação da
+  API e o webhook da Asaas (que tem token próprio), exige `Authorization: Bearer <token>` e
+  responde 401 sem ele;
 - **limites de requisição** (5 pedidos de token por minuto por IP, por exemplo), com 429;
 - **CORS** só para as origens listadas em `CORS_ALLOWED_ORIGINS`;
 - **regra única de texto** de entrada: recusa HTML e caracteres de controle e limita o tamanho;
@@ -40,6 +43,16 @@ contínua, o deploy e a documentação da API** (spec `005-cicd-docs`). Próximo
   profissional (por período e situação), remarcar e cancelar, com duração de 15 a 240 minutos,
   bloqueio de horário sobreposto (409), só o nome social da pessoa atendida e cancelamento lógico;
   a exclusão de uma pessoa profissional com consulta agendada passa a responder 409;
+- **cobranças** em `/api/v1/cobrancas/`: pedir a cobrança de uma consulta (PIX ou boleto, de
+  R$ 10,00 a R$ 5.000,00), com a parte da pessoa profissional (80% por padrão) enviada à carteira
+  dela na Asaas; buscar, listar e cancelar; uma cobrança ativa por consulta; o CPF ou CNPJ de
+  quem paga é conferido e repassado, mas nunca guardado;
+- **contas de recebimento** em `/api/v1/contas-recebimento/`: a carteira da Asaas de cada pessoa
+  profissional, exigida antes da primeira cobrança;
+- **webhook da Asaas** em `/api/v1/webhooks/asaas/`: o aviso de pagamento, vencimento, remoção
+  ou estorno muda a situação da cobrança, com token próprio e sem efeito repetido;
+- **mock da Asaas** como padrão, sem rede e sem conta na Asaas; o sandbox (ambiente de testes da
+  Asaas) é opcional ([docs/ASAAS.md](docs/ASAAS.md));
 - **produção endurecida**: HTTPS obrigatório, HSTS e cookies seguros, conferidos pela checagem de
   segurança do Django na CI;
 - verificação automática (GitHub Actions) de lint, formatação, schema OpenAPI, checagem de
@@ -112,6 +125,10 @@ Cada variável está descrita no [.env.example](.env.example).
 | `THROTTLE_RATE_USER` | Limite de requisições autenticadas por conta | `1000/hour` | não |
 | `THROTTLE_NUM_PROXIES` | Proxies confiáveis na frente do serviço, para achar o IP real | `0` | não (no Render: `1`, com a ressalva da seção [Variáveis do serviço no Render](#variáveis-do-serviço-no-render)) |
 | `DJANGO_SECURE_HSTS_SECONDS` | Duração do HSTS em segundos (só produção) | `31536000` (1 ano) | não |
+| `ASAAS_AMBIENTE` | Implementação da Asaas: `mock` (sem rede) ou `sandbox` (ambiente de testes da Asaas); não há opção de produção | `mock` | não |
+| `ASAAS_API_KEY` | Chave da API do sandbox; obrigatória só com `sandbox`. No `.env`, entre aspas simples (`ASAAS_API_KEY='...'`), porque começa com `$`. **Segredo** | vazia | não |
+| `ASAAS_WEBHOOK_TOKEN` | Token que a Asaas envia no cabeçalho `asaas-access-token`; de 32 a 255 caracteres, sem espaço. Vazia, o webhook recusa tudo com 401. **Segredo** | vazia | não (sem ela, o webhook fica desligado) |
+| `PAGAMENTOS_PERCENTUAL_PROFISSIONAL` | Percentual do valor da cobrança que vai para a pessoa profissional (inteiro de 1 a 99) | `80` | não |
 
 Com as settings de produção (`config.settings.production`), faltar qualquer variável obrigatória
 (ou deixá-la vazia) impede a inicialização, com uma mensagem que lista só os nomes, por exemplo:
@@ -123,7 +140,10 @@ padrão; o `docker-compose.yml` troca para development.
 
 Em qualquer ambiente, um valor inválido nas variáveis novas da spec 002 (por exemplo
 `CORS_ALLOWED_ORIGINS=*`, `THROTTLE_RATE_TOKEN=muitos` ou `JWT_ACCESS_TOKEN_MINUTES=0`) também
-impede a inicialização, com uma mensagem que diz o nome da variável e a regra.
+impede a inicialização, com uma mensagem que diz o nome da variável e a regra. O mesmo vale para
+as variáveis da Asaas (spec 006): `ASAAS_AMBIENTE=producao`, `sandbox` sem `ASAAS_API_KEY`, token
+curto ou percentual `100` impedem a subida, sem repetir o valor. Detalhes em
+[docs/ASAAS.md](docs/ASAAS.md).
 
 ## Conferir a saúde
 
@@ -200,6 +220,21 @@ motivo vai em `details`, sem dados de outra consulta):
 | `PUT`, `PATCH`, `DELETE /consultas/<id>/` | consulta cancelada | `{"non_field_errors": ["Esta consulta está cancelada e não pode ser alterada nem cancelada."]}` |
 | `DELETE /profissionais/<id>/` | consulta agendada que ainda não terminou | `{"non_field_errors": ["Há consulta agendada com esta pessoa profissional que ainda não terminou. Cancele ou remarque as futuras e aguarde o término das que estão em andamento antes de excluir o cadastro."]}` |
 
+Código e motivos que a spec 006 acrescentou:
+
+| Código | Status | Quando |
+| --- | --- | --- |
+| `payment_gateway_error` | 502 | a Asaas (ou o mock) não respondeu em 10 s, recusou o pedido ou respondeu algo ilegível, ao criar ou cancelar uma cobrança. Nada é gravado na criação e nada muda no cancelamento; `details` é `null` e nunca traz a mensagem da Asaas. Pode-se tentar de novo em alguns minutos |
+
+| Rota | Motivo do 409 `conflict` | `details` |
+| --- | --- | --- |
+| `POST /cobrancas/` | consulta cancelada ou que já começou | `{"consulta": ["Esta consulta está cancelada e não pode receber cobrança."]}` (ou `já começou`) |
+| `POST /cobrancas/` | pessoa profissional sem conta de recebimento | `{"consulta": ["A pessoa profissional desta consulta não tem conta de recebimento. Cadastre a conta antes de cobrar."]}` |
+| `POST /cobrancas/` | a consulta já tem cobrança pendente ou paga | `{"consulta": ["Esta consulta já tem cobrança pendente ou paga."]}` |
+| `DELETE /cobrancas/<id>/` | cobrança paga | `{"non_field_errors": ["Esta cobrança já foi paga e não pode ser cancelada. Faça o estorno no painel da Asaas."]}` |
+| `DELETE /cobrancas/<id>/` | cobrança cancelada ou estornada | `{"non_field_errors": ["Esta cobrança já está cancelada ou estornada."]}` |
+| `POST /contas-recebimento/` | a pessoa profissional já tem conta | `{"profissional": ["Esta pessoa profissional já tem conta de recebimento. Altere a existente."]}` |
+
 Toda resposta 401 traz `WWW-Authenticate: Bearer realm="api"`. A mensagem é sempre a da tabela
 do projeto, em português, sem o motivo técnico da biblioteca de JWT.
 
@@ -241,8 +276,10 @@ Também não há logout nem revogação de token nesta versão (melhoria M-001).
 curl -i -H "Authorization: Bearer <access>" http://localhost:8000/api/v1/<rota>/
 ```
 
-As rotas de profissionais e de consultas (seções abaixo) são as rotas protegidas de domínio. Sem o
-cabeçalho, qualquer rota protegida responde 401 `not_authenticated`. O health ignora o
+As rotas de profissionais, consultas, contas de recebimento e cobranças (seções abaixo) são as
+rotas protegidas de domínio. Sem o cabeçalho, qualquer rota protegida responde 401
+`not_authenticated`. O webhook da Asaas não usa este token: tem o próprio, no cabeçalho
+`asaas-access-token` ([Webhook da Asaas](#webhook-da-asaas)). O health ignora o
 cabeçalho: um token inválido enviado a ele continua recebendo 200.
 
 ## Profissionais
@@ -436,6 +473,113 @@ curl -i -X DELETE http://localhost:8000/api/v1/consultas/$CONSULTA/ -H "$AUTH"
 Roteiro completo de validação em
 [specs/004-consultas/quickstart.md](specs/004-consultas/quickstart.md).
 
+## Contas de recebimento
+
+A carteira da Asaas (`walletId`) de cada pessoa profissional, para onde vai a parte dela em cada
+cobrança (spec `006-asaas-mock`). Uma conta por pessoa profissional, exigida antes da primeira
+cobrança. Todas as rotas exigem `Authorization: Bearer <access>`.
+
+| Método | Rota | Sucesso | Erros possíveis |
+| --- | --- | --- | --- |
+| `GET` | `/api/v1/contas-recebimento/` | 200 lista paginada (filtro `profissional`) | 400, 401, 404 (página), 429 |
+| `POST` | `/api/v1/contas-recebimento/` | 201 conta | 400, 401, 409, 415, 429 |
+| `GET` | `/api/v1/contas-recebimento/<id>/` | 200 conta | 401, 404, 429 |
+| `PUT`, `PATCH` | `/api/v1/contas-recebimento/<id>/` | 200 conta (só a carteira muda) | 400, 401, 404, 415, 429 |
+
+- `profissional`: UUID de um cadastro ativo; não pode ser trocado depois. `carteira`: UUID, o
+  formato do `walletId` da Asaas. A API não confere na Asaas se a carteira existe: uma carteira
+  errada só aparece como 502 ao pedir a cobrança.
+- `DELETE` responde 405: a conta não é apagada. Trocar a carteira vale para cobranças novas.
+
+```bash
+curl -s -X POST http://localhost:8000/api/v1/contas-recebimento/ -H "$AUTH" \
+  -H "Content-Type: application/json" \
+  -d '{"profissional": "'"$PROF"'", "carteira": "7bafd95a-e783-4a62-9be1-23999af742c6"}'
+# 201 {"id": "<uuid>", "profissional": "<uuid>", "carteira": "7bafd95a-...", "criado_em": "...", "atualizado_em": "..."}
+```
+
+## Cobranças
+
+A cobrança de uma consulta agendada, criada na Asaas com a divisão do valor (spec
+`006-asaas-mock`). Todas as rotas exigem `Authorization: Bearer <access>`. Como funciona a
+divisão, o mock e o sandbox: [docs/ASAAS.md](docs/ASAAS.md).
+
+| Método | Rota | Sucesso | Erros possíveis |
+| --- | --- | --- | --- |
+| `GET` | `/api/v1/cobrancas/` | 200 lista paginada (filtros `consulta` e `situacao`) | 400, 401, 404 (página), 429 |
+| `POST` | `/api/v1/cobrancas/` | 201 cobrança | 400, 401, 409, 415, 429, 502 |
+| `GET` | `/api/v1/cobrancas/<id>/` | 200 cobrança | 401, 404, 429 |
+| `DELETE` | `/api/v1/cobrancas/<id>/` | 204 sem corpo (cancela) | 401, 404, 409, 429, 502 |
+
+`PUT` e `PATCH` respondem 405: para mudar valor ou forma, cancele e peça outra. Contrato completo
+em [specs/006-asaas-mock/contracts/cobrancas.md](specs/006-asaas-mock/contracts/cobrancas.md).
+
+| Campo do pedido | Obrigatório | Regra |
+| --- | --- | --- |
+| `consulta` | sim | UUID de uma consulta agendada que ainda não começou |
+| `valor` | sim | de `10.00` a `5000.00`, até 2 casas |
+| `forma_pagamento` | não | `pix` (padrão) ou `boleto`; cartão não é aceito |
+| `cpf_cnpj_pagador` | sim | CPF ou CNPJ válido, com ou sem pontuação; vai para a Asaas e **nunca** é guardado nem devolvido |
+
+- A resposta traz `situacao` (`pendente`, `paga`, `vencida`, `cancelada` ou `estornada`),
+  `vencimento` (3 dias depois, ou o dia da consulta, se for antes), `link_pagamento`, `asaas_id`
+  e a divisão: `percentual_profissional`, `valor_profissional` e `valor_lacrei` (que somam o
+  `valor`; a taxa da Asaas sai de `valor_lacrei`).
+- Uma cobrança `pendente` ou `paga` por consulta: um segundo pedido responde 409, e dois pedidos
+  simultâneos resultam em uma cobrança e um 409.
+- **Cancelamento**: `DELETE` de cobrança `pendente` ou `vencida` cancela na Asaas e responde 204;
+  paga, cancelada ou estornada responde 409 (estorno só no painel da Asaas).
+- Cobrança e consulta são canceladas por **rotas separadas**: o `DELETE` da consulta não cancela
+  a cobrança, nem o contrário (ADR 0039).
+
+```bash
+# Pedir (201; PIX por padrão)
+curl -s -X POST http://localhost:8000/api/v1/cobrancas/ -H "$AUTH" \
+  -H "Content-Type: application/json" \
+  -d '{"consulta": "'"$CONSULTA"'", "valor": "99.99", "cpf_cnpj_pagador": "529.982.247-25"}'
+# 201 {"id": "<uuid>", "situacao": "pendente", "valor_profissional": "79.99", "valor_lacrei": "20.00", "link_pagamento": "https://pagamento.mock.invalid/...", ...}
+
+# Listar as pagas
+curl -s "http://localhost:8000/api/v1/cobrancas/?situacao=paga" -H "$AUTH"
+
+# Cancelar (204 sem corpo)
+curl -i -X DELETE http://localhost:8000/api/v1/cobrancas/$COB_ID/ -H "$AUTH"
+```
+
+O CPF do exemplo é um número de teste com dígitos válidos.
+
+## Webhook da Asaas
+
+`POST /api/v1/webhooks/asaas/` recebe os avisos da Asaas sobre as cobranças. É a única rota de
+domínio sem o token de acesso: a Asaas se identifica pelo cabeçalho `asaas-access-token`, que
+precisa ser igual a `ASAAS_WEBHOOK_TOKEN` (sem a variável, tudo é recusado com 401). Não conta
+nos limites de requisição.
+
+| Evento | Efeito |
+| --- | --- |
+| `PAYMENT_RECEIVED`, `PAYMENT_CONFIRMED` | `pendente` ou `vencida` → `paga`, com `data_pagamento` |
+| `PAYMENT_OVERDUE` | `pendente` → `vencida` |
+| `PAYMENT_DELETED` | `pendente` ou `vencida` → `cancelada` |
+| `PAYMENT_REFUNDED` | `paga` → `estornada` |
+
+Responde 200 `{"recebido": true}` também para evento repetido, fora de ordem, de outro tipo ou de
+cobrança desconhecida, sem mudar nada (a Asaas só considera entregue o que recebe 200); também
+para o pagamento de uma cobrança vencida que já foi substituída, com aviso `resultado=conflito`
+no log (E-030, ver `docs/ASAAS.md`). Corpo sem
+`event`, ou sem `payment.id` e `payment.externalReference`, responde 400; token ausente ou
+diferente, 401.
+
+```bash
+WEBHOOK_TOKEN=$(grep '^ASAAS_WEBHOOK_TOKEN=' .env | cut -d= -f2-)   # lê sem exibir
+curl -s -X POST http://localhost:8000/api/v1/webhooks/asaas/ \
+  -H "Content-Type: application/json" -H "asaas-access-token: $WEBHOOK_TOKEN" \
+  -d '{"id": "evt_1", "event": "PAYMENT_RECEIVED", "payment": {"id": "<asaas_id da cobrança>"}}'
+# 200 {"recebido": true}
+```
+
+Ciclo completo com o mock, sandbox, fila interrompida e configuração do painel em
+[docs/ASAAS.md](docs/ASAAS.md).
+
 ## Limites de requisição
 
 | Onde | Contado por | Padrão | Variável |
@@ -444,6 +588,7 @@ Roteiro completo de validação em
 | Requisições anônimas (na prática, a renovação de token) | IP | 60 por hora | `THROTTLE_RATE_ANON` |
 | Requisições autenticadas | conta | 1000 por hora | `THROTTLE_RATE_USER` |
 | `GET /api/v1/health/` | — | sem limite | — |
+| `POST /api/v1/webhooks/asaas/` | — | sem limite (protegido pelo token próprio) | — |
 
 Ao exceder, a resposta é `429` com `code` `throttled` e o cabeçalho `Retry-After` em segundos.
 Pedidos de token com senha errada também contam, para frear tentativas de adivinhar senhas.
@@ -523,7 +668,8 @@ poetry run ruff format --check .
 
 Os testes rodam sempre contra PostgreSQL (nunca SQLite). O `manage.py` usa as settings de teste
 automaticamente no subcomando `test`. A cobertura mínima é 70% (o relatório reprova abaixo
-disso); ao fim da spec 005, são 494 testes e a cobertura total está em 99%.
+disso); ao fim da spec 006, são 722 testes e a cobertura total está em 99%. Nenhum teste chama
+a rede: as settings de teste fixam o mock da Asaas.
 
 ## O que a CI verifica
 
@@ -663,8 +809,10 @@ nada é definido.
   melhorias e dependências.
 - [docs/adr/](docs/adr/): uma decisão técnica por arquivo, com o que abrimos mão.
 - [docs/ROLLBACK.md](docs/ROLLBACK.md): como voltar a produção para uma versão boa.
+- [docs/ASAAS.md](docs/ASAAS.md): cobranças com a Asaas, mock e sandbox, passo a passo.
 - [specs/001-fundacao/](specs/001-fundacao/),
   [specs/002-seguranca-auth-logs/](specs/002-seguranca-auth-logs/),
   [specs/003-profissionais/](specs/003-profissionais/),
-  [specs/004-consultas/](specs/004-consultas/) e
-  [specs/005-cicd-docs/](specs/005-cicd-docs/): especificação, plano e contratos desta versão.
+  [specs/004-consultas/](specs/004-consultas/),
+  [specs/005-cicd-docs/](specs/005-cicd-docs/) e
+  [specs/006-asaas-mock/](specs/006-asaas-mock/): especificação, plano e contratos desta versão.
