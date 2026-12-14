@@ -239,7 +239,7 @@ a resposta da pessoa profissional na rota da 003 continua igual.
 
 - [X] T020 [US5] Criar `apps/pagamentos/urls.py` com `SimpleRouter()` vazio e `urlpatterns = router.urls` (as rotas entram nas tarefas seguintes). Sem teste próprio; suíte verde.
   - Commit: `feat(pagamentos): roteador da app`
-- [ ] T021 [US5] [compartilhado] Em `config/urls.py`, acrescentar `path("api/v1/", include("apps.pagamentos.urls"))` depois do include de `apps.consultas.urls`. Nada mais.
+- [X] T021 [US5] [compartilhado] Em `config/urls.py`, acrescentar `path("api/v1/", include("apps.pagamentos.urls"))` depois do include de `apps.consultas.urls`. Nada mais.
   - Cobre: plan.md (Arquivos compartilhados). Verificação: suíte verde (nenhuma rota nova ainda).
   - Commit: `build(config): rotas da app pagamentos`
 - [ ] T022 [P] [US5] Criar `apps/pagamentos/filtros.py` com os serializers de filtro das listas (padrão de `apps/consultas/filtros.py` e `apps/core/parametros.py`, armadilha 7): `FiltrosContasSerializer` (`profissional`: UUID) e `FiltrosCobrancasSerializer` (`consulta`: UUID; `situacao`: `ChoiceField(SituacaoCobranca.choices)` com mensagem listando os valores) e o backend `FiltroPagamentos` que só age em `action == "list"`. Testes em `apps/pagamentos/tests/test_filtros.py` (`SimpleTestCase`): `test_filtros_aceitam_uuid_e_situacao_valida`, `test_uuid_invalido_e_situacao_fora_da_lista_sao_recusados`.
