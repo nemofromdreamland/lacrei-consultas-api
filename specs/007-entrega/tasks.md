@@ -208,7 +208,7 @@ faltaria, com a decisão registrada.
 **Independent Test**: ler só a seção "Ambientes" e listar os passos que faltariam para ter um
 staging, sem consultar outro arquivo.
 
-- [ ] T008 [P] [US4] Criar `docs/adr/0040-producao-unica-sem-staging-com-staging-documentado.md`
+- [X] T008 [P] [US4] Criar `docs/adr/0040-producao-unica-sem-staging-com-staging-documentado.md`
   no modelo de `docs/adr/0000-modelo.md`, em uma página
   ([research.md R11](research.md#r11-adr-0040-e-m-045),
   [contracts/docs.md](contracts/docs.md)). Seções:
