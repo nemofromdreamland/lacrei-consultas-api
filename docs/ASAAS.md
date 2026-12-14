@@ -231,6 +231,11 @@ curl -s -o /dev/null -w "%{http_code}\n" -X DELETE $API/consultas/$CONSULTA/ -H 
 ser cancelada. O pagamento é registrado (`paga`), e a devolução do dinheiro é feita **à mão, no
 painel da Asaas**: a API não faz estorno. Juntar os dois cancelamentos é a melhoria M-034.
 
+**Remarcar uma consulta cobrada**: a cobrança guarda a carteira e o vencimento do momento em que
+foi criada, e a remarcação da spec 004 não a atualiza (ADR 0035). Antes de trocar a pessoa
+profissional ou a data de uma consulta com cobrança `pendente`, cancele a cobrança e, depois de
+remarcar, peça outra. Recusar a remarcação nesse caso é a melhoria M-041.
+
 ## Sandbox da Asaas (pessoa responsável)
 
 Exige login no sandbox, e o aviso de pagamento só chega a um endereço público. Por isso o roteiro

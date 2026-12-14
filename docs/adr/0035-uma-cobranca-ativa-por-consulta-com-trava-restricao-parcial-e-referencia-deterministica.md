@@ -37,7 +37,19 @@ um 409 e uma única chamada de criação (`test_concorrencia.py`).
   `threading.Barrier`).
 - **Uma cobrança órfã de tempo esgotado é removida, não aproveitada:** uma regra só, sem comparar
   valor e divisão. Mitigação: a órfã nunca teve o link exposto e o cliente é criado com
-  notificações desligadas, então não pode ter sido paga.
+  notificações desligadas, então não pode ter sido paga. Se ainda assim estiver paga (pelo
+  painel), a Asaas recusa a remoção e toda nova tentativa daquela consulta dá 502; conferir a
+  situação da órfã antes de removê-la é a M-044.
+- **Remarcar a consulta não atualiza a cobrança ativa:** a cobrança guarda a carteira e o
+  vencimento do momento da criação, e o `PUT`/`PATCH` da 004 continua aceitando outra pessoa
+  profissional ou outra data. A divisão vai para a carteira de quem atendia antes, e o vencimento
+  pode cair depois do novo início. Mitigação: as regras da 004 não mudam nesta spec; antes de
+  remarcar uma consulta cobrada, cancele a cobrança (`DELETE /api/v1/cobrancas/<id>/`) e peça
+  outra. Recusar a remarcação com cobrança ativa é a M-041.
+- **Cobrança criada na Asaas fica órfã se a restrição do banco recusar a gravação:** só acontece
+  num caminho que não passa pela trava, que hoje não existe; a API responde 409 e não cancela a
+  cobrança na Asaas. Mitigação: a trava na consulta vem antes de qualquer chamada; cancelar a
+  órfã nesse caso é a M-043.
 - **Um cliente Asaas novo por cobrança:** a API não guarda o documento (ADR 0037), então não sabe
   se a pessoa pagadora já é cliente; a conta da Lacrei Saúde acumula clientes repetidos.
   Mitigação: a Asaas aceita duplicados; reaproveitar sem guardar o documento é a M-036.
