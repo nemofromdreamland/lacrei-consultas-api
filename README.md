@@ -668,7 +668,7 @@ poetry run ruff format --check .
 
 Os testes rodam sempre contra PostgreSQL (nunca SQLite). O `manage.py` usa as settings de teste
 automaticamente no subcomando `test`. A cobertura mínima é 70% (o relatório reprova abaixo
-disso); ao fim da spec 006, são 718 testes e a cobertura total está em 99%. Nenhum teste chama
+disso); ao fim da spec 006, são 722 testes e a cobertura total está em 99%. Nenhum teste chama
 a rede: as settings de teste fixam o mock da Asaas.
 
 ## O que a CI verifica
