@@ -24,10 +24,10 @@ Quem muda o status, sempre na branch da spec (nunca commit direto na `main` para
 ## Escopo da 007-entrega (entrada para o `/speckit-specify`)
 
 Origem: a versão do desafio publicada no Notion da Lacrei Saúde e conferida em 14/12/2026. A
-pessoa responsável se candidata à trilha de **Voluntariado (Desenvolvimento Back-end)**, não à de
-Tech Lead. A entrega vence em **18/12/2026, 23h59 (Brasília)**. Depois da 006 (PR #9), todo o
-código pedido pelo desafio, obrigatório e bônus, está na `main` e em produção. Faltam itens de
-documentação, alguns obrigatórios. Esta spec **não muda código da aplicação**; ao rodar o
+pessoa responsável se candidata à trilha de **Voluntariado (Desenvolvimento Back-end)**. A
+entrega vence em **18/12/2026, 23h59 (Brasília)**. Depois da 006 (PR #9), todo o código pedido
+pelo desafio, obrigatório e bônus, está na `main` e em produção. Faltam itens de documentação,
+alguns obrigatórios. Esta spec **não muda código da aplicação**; ao rodar o
 `/speckit-specify`, use o nome curto `entrega` para a pasta ser `specs/007-entrega/`, igual à
 branch.
 
