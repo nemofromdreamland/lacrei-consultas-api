@@ -143,7 +143,7 @@ class SchemaTests(SchemaMixin, APITestCase):
 
     def test_toda_operacao_protegida_declara_401_no_envelope(self):
         protegidas = [(c, m, o) for c, m, o in _operacoes(self.schema) if o.get("security")]
-        self.assertEqual(len(protegidas), 20)
+        self.assertEqual(len(protegidas), 21)
         for caminho, metodo, operacao in protegidas:
             with self.subTest(operacao=f"{metodo.upper()} {caminho}"):
                 self.assertEqual(_ref(operacao["responses"]["401"]), REF_ENVELOPE)

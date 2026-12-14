@@ -11,6 +11,7 @@ from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
     OpenApiExample,
     OpenApiParameter,
+    OpenApiResponse,
     extend_schema,
     extend_schema_view,
     inline_serializer,
@@ -46,16 +47,19 @@ from apps.pagamentos.serializers import (
     PedidoCobrancaSerializer,
 )
 from apps.pagamentos.services import (
+    MENSAGEM_CANCELAR_PAGA,
     MENSAGEM_COBRANCA_ATIVA,
     MENSAGEM_CONSULTA_CANCELADA_COBRANCA,
     MENSAGEM_CONSULTA_INEXISTENTE,
     MENSAGEM_CONSULTA_INICIADA_COBRANCA,
     MENSAGEM_CONTA_REPETIDA,
+    MENSAGEM_JA_CANCELADA,
     MENSAGEM_PROFISSIONAL_IMUTAVEL,
     MENSAGEM_SEM_CONTA,
     alterar_conta,
     aplicar_evento,
     cadastrar_conta,
+    cancelar_cobranca,
     criar_cobranca,
 )
 
@@ -296,8 +300,43 @@ FALHA_DA_ASAAS = resposta_de_erro(
         summary="Ver uma cobrança",
         description="Cobrança cancelada também é encontrada, com `situacao` igual a `cancelada`.",
     ),
+    destroy=extend_schema(
+        summary="Cancelar uma cobrança",
+        description=(
+            "Cancela na Asaas uma cobrança `pendente` ou `vencida` e, com a confirmação, grava "
+            "`cancelada` (não apaga: continua na lista e na busca). Se a Asaas já não tem a "
+            "cobrança (removida no painel), também cancela. Cobrança paga não é cancelada aqui: "
+            "o estorno é feito no painel da Asaas. Não muda a consulta."
+        ),
+        responses={
+            204: OpenApiResponse(description="Cobrança cancelada."),
+            409: resposta_de_erro(
+                "Cobrança paga, cancelada ou estornada (`conflict`). Nada é enviado à Asaas.",
+                [
+                    exemplo_de_erro(
+                        "Cobrança paga",
+                        "conflict",
+                        {"non_field_errors": [MENSAGEM_CANCELAR_PAGA]},
+                        409,
+                    ),
+                    exemplo_de_erro(
+                        "Cobrança já cancelada ou estornada",
+                        "conflict",
+                        {"non_field_errors": [MENSAGEM_JA_CANCELADA]},
+                        409,
+                    ),
+                ],
+            ),
+            502: FALHA_DA_ASAAS,
+        },
+    ),
 )
-class CobrancaViewSet(mixins.RetrieveModelMixin, mixins.ListModelMixin, viewsets.GenericViewSet):
+class CobrancaViewSet(
+    mixins.RetrieveModelMixin,
+    mixins.ListModelMixin,
+    mixins.DestroyModelMixin,
+    viewsets.GenericViewSet,
+):
     # Sem PUT e PATCH (405): para mudar valor ou forma, cancele e peça outra cobrança.
     serializer_class = CobrancaSerializer
     filter_backends = [FiltroPagamentos]
@@ -311,6 +350,12 @@ class CobrancaViewSet(mixins.RetrieveModelMixin, mixins.ListModelMixin, viewsets
         pedido.is_valid(raise_exception=True)
         cobranca = criar_cobranca(pedido.validated_data)
         return Response(CobrancaSerializer(cobranca).data, status=status.HTTP_201_CREATED)
+
+    def destroy(self, request, *args, **kwargs):
+        # DELETE cancela (não apaga), como o da consulta na 004 (research.md R6). get_object dá o
+        # 404 de inexistente ou id fora do formato; o serviço relê com trava e decide.
+        cancelar_cobranca(self.get_object().pk)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 def _tamanho_declarado(request: Request) -> int:
