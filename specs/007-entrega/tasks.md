@@ -189,7 +189,7 @@ PR, ADR) que leva à fonte registrada. A revisão humana fecha a história na Ph
   `<!-- o que cada agente fez, onde o humano corrigiu ou decidiu diferente -->` por uma frase com
   link para a seção "Uso de IA e Refatoração" do README, sem duplicar o texto (FR-008). Depende da
   T005. Commit `docs(decisoes): seção Uso de IA aponta para o README`.
-- [ ] T007 [US1] Criar `specs/007-entrega/handoff.md` no modelo do `AGENTS.md`. Registre que o
+- [X] T007 [US1] Criar `specs/007-entrega/handoff.md` no modelo do `AGENTS.md`. Registre que o
   rascunho da seção de IA (commit da T005) está **em revisão** pela pessoa responsável, com a
   revisão prevista para 16/12/2026. Liste o que ela deve conferir: os fatos de cada E-0xx citado,
   a classificação do E-029 como tipagem, o relato de onde decidiu diferente da IA no lugar do
