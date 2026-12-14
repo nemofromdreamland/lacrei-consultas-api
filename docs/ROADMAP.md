@@ -65,6 +65,36 @@ branch.
 **Descartado:** a antiga `007-demo-estatica` (página estática que provaria o CORS). O desafio
 não pede, e o CORS já tem testes e exemplo `curl` no README.
 
-**Fora do código, depois do merge** (a pessoa responsável faz): enviar o e-mail de entrega para o
-endereço indicado no desafio, com a trilha no assunto, o link do repositório público, o link do
-deploy e o texto sobre a motivação.
+## Depois da 007-entrega
+
+Passos para depois do merge da 007, em ordem. Não são spec: não mudam código. Se um deles exigir
+mudança no repositório, ela entra por branch e PR, como qualquer outra.
+
+1. **Merge e deploy.** Com a CI verde, o merge publica em produção. Conferir que o `version` de
+   `GET /api/v1/health/` em produção é o commit do merge.
+2. **Verificação como quem avalia.** Clonar o repositório público numa pasta nova e seguir o
+   README ao pé da letra: `cp .env.example .env` → `docker compose up --build` → criar usuário →
+   token → um `curl` de cada CRUD → testes com cobertura. Também: abrir os links relativos do
+   README e de `docs/` no GitHub; procurar `.env`, chaves e tokens em todo o histórico do Git (não
+   só na versão atual); abrir a Swagger UI em produção; conferir as contagens do README (testes,
+   cobertura) contra a última CI. O que falhar vira correção por PR antes do e-mail.
+3. **Acesso de quem avalia à produção.** Sem conta, a Swagger UI em produção só mostra as rotas.
+   A pessoa responsável decide entre: (a) criar uma conta de avaliação em produção, só com dados
+   fictícios, e mandar usuário e senha **só no e-mail**, nunca no repositório; (b) deixar o teste
+   só no ambiente local com Docker, como o README ensina. Recomendado: (a).
+4. **E-mail de entrega** (a pessoa responsável envia), para o endereço indicado no desafio.
+   Assunto: `[Desafio Técnico - Back-end - Voluntariado] - <nome>`. Corpo: link do repositório
+   público, link da Swagger UI em produção, acesso de avaliação (se escolhida a opção a), aviso
+   de que a primeira chamada demora alguns segundos (plano gratuito do Render suspende o serviço
+   sem uso) e o texto sobre a motivação, escrito pela pessoa responsável. Acordar o serviço antes
+   de enviar. Enviar até o meio do dia 18/12, com folga para o prazo das 23h59.
+5. **Congelamento durante a avaliação (21 a 31/12/2026).** Nada de merge na `main` (cada merge
+   publica em produção), salvo correção indispensável, pelo fluxo normal e com o health conferido
+   depois. Conferir de tempos em tempos que o serviço no Render e o banco no Neon continuam de pé.
+6. **Backlog sem prazo** (só se o projeto continuar): staging de verdade (segundo serviço no Render,
+   branch do banco no Neon e job na CI) e as melhorias M-0xx de `docs/DECISOES_E_ERROS.md`.
+
+Cronograma sugerido: **15/12** `/speckit-specify` → `/speckit-clarify` → `/speckit-plan` →
+`/speckit-tasks` → `/speckit-analyze`; **16/12** implementação, com o rascunho de "Uso de IA e
+Refatoração" revisado pela pessoa responsável no mesmo dia; **17/12** `/speckit-converge`, PR,
+merge e os passos 1 a 3; **18/12** folga para correções e o e-mail (passo 4).
