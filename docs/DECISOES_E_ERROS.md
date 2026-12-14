@@ -548,6 +548,22 @@ exata do Python.
   transição do webhook, conferir as restrições do banco nos dois caminhos.
 - **Origem:** Claude Code, `/code-review` do PR #9
 
+### E-031 — A espera pela trava consumia o prazo de 10 s da Asaas
+- **Data / spec:** 2026-12-14 · 006
+- **Sintoma:** no sandbox, um pedido de criar ou cancelar cobrança que esperava a trava de outro
+  pedido (até 10 s) chegava à primeira chamada à Asaas com o prazo já gasto e recebia 502 sem
+  chamar a Asaas.
+- **Causa raiz:** `criar_cobranca` e `cancelar_cobranca` chamavam `obter_gateway()` antes de
+  `transaction.atomic()` e da trava; o `GatewayAsaasSandbox` marca o início do prazo ao ser
+  criado. É o mesmo tipo de erro do E-018, que já tinha levado o relógio para depois da trava,
+  mas não o gateway.
+- **Correção:** as duas funções criam o gateway dentro da transação, depois da trava (e, no
+  criar, depois de ler o relógio). Sem efeito no mock, que não tem prazo.
+- **Como evitar:** `GatewayDepoisDaTravaTests` (`test_services.py`) confere a ordem trava →
+  gateway nas duas funções; os dois testes falhavam antes da correção. Tudo que mede tempo começa
+  depois da última espera.
+- **Origem:** Claude Code, `/code-review` do PR #9
+
 ### Desvios do `tasks.md` na spec 002
 1. **Contrato `texto.md`:** citava "Este campo não pode ser em branco." como a mensagem do DRF
    para campo vazio, mas a tradução pt-BR do DRF 3.18 é "Este campo pode não estar em branco."

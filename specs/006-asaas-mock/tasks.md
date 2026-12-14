@@ -526,3 +526,5 @@ achados 2, 4, 5 e 6 como melhorias (M-041 a M-044), sem mudar código.
 
 - [X] T048 Pagamento de cobrança `vencida` já substituída por outra cobrança ativa: `aplicar_evento` responde 200 sem mudar nada, com log de aviso `resultado=conflito`, em vez de 500 pela restrição `cobranca_uma_ativa_por_consulta`; testes em `test_services.py` e `test_webhook.py`; contrato, ADR 0036, `docs/ASAAS.md`, README, E-030 e M-040
   - Commit: `fix(pagamentos): pagamento de cobrança vencida já substituída não derruba o webhook`
+- [X] T049 Criar o gateway depois da trava em `criar_cobranca` e `cancelar_cobranca`, para a espera não consumir o prazo de 10 s do sandbox; testes de ordem em `test_services.py` e E-031
+  - Commit: `fix(pagamentos): prazo da Asaas começa depois da trava`

@@ -378,6 +378,56 @@ class CriarCobrancaTests(TestCase):
                 self.assertNotIn(proibido, texto)
 
 
+def registrar_ordem(nome_da_trava: str):
+    """Patches que anotam em `ordem` quando a trava é pega e quando o gateway é criado."""
+    ordem: list[str] = []
+    travar = getattr(services, nome_da_trava)
+
+    def travar_e_anotar(identificador):
+        resultado = travar(identificador)
+        ordem.append("trava")
+        return resultado
+
+    def criar_gateway():
+        ordem.append("gateway")
+        return GatewayDuble()
+
+    patches = (
+        mock.patch.object(services, nome_da_trava, side_effect=travar_e_anotar),
+        mock.patch.object(services, "obter_gateway", side_effect=criar_gateway),
+    )
+    return ordem, patches
+
+
+class GatewayDepoisDaTravaTests(TestCase):
+    """E-031: o prazo de 10 s do sandbox começa na criação do gateway; a espera pela trava não
+    pode consumi-lo."""
+
+    def test_criar_cobranca_cria_o_gateway_depois_da_trava(self):
+        profissional = criar_no_banco()
+        conta_no_banco(profissional)
+        consulta = consulta_no_banco(
+            profissional, inicio=INICIO_CONSULTA, nome_social_pessoa_atendida=NOME_PESSOA_ATENDIDA
+        )
+        corpo = {
+            "consulta": consulta,
+            "valor": Decimal("150.00"),
+            "forma_pagamento": "pix",
+            "cpf_cnpj_pagador": DOCUMENTO,
+        }
+        ordem, (patch_trava, patch_gateway) = registrar_ordem("_travar_consulta")
+        with patch_trava, patch_gateway:
+            criar_cobranca(corpo, AGORA)
+        self.assertEqual(ordem, ["trava", "gateway"])
+
+    def test_cancelar_cobranca_cria_o_gateway_depois_da_trava(self):
+        cobranca = cobranca_no_banco()
+        ordem, (patch_trava, patch_gateway) = registrar_ordem("_travar_cobranca")
+        with patch_trava, patch_gateway:
+            cancelar_cobranca(cobranca.pk)
+        self.assertEqual(ordem, ["trava", "gateway"])
+
+
 class CancelarCobrancaTests(TestCase):
     def assert_nada_mudou(self, cobranca: Cobranca) -> None:
         antes = (cobranca.situacao, cobranca.atualizado_em)

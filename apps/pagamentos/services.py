@@ -180,11 +180,12 @@ def criar_cobranca(
     gravado.
     """
     consulta_id = getattr(dados["consulta"], "pk", dados["consulta"])
-    gateway = gateway or obter_gateway()
     with transaction.atomic():
         consulta = _travar_consulta(consulta_id)
         # O relógio é lido depois da trava: a espera não conta a favor (E-018).
         agora = agora or timezone.now()
+        # O prazo de 10 s da Asaas começa quando o gateway é criado: só depois da trava (E-031).
+        gateway = gateway or obter_gateway()
         conta = _verificar_cobravel(consulta, agora)
 
         valor = dados["valor"]
@@ -281,9 +282,10 @@ def cancelar_cobranca(cobranca_id: uuid.UUID, gateway: GatewayPagamentos | None 
     `vencida` → remove na Asaas; se ela já não existe lá, conta como cancelada. Outra falha da
     porta → `GatewayError` (502) e nada muda.
     """
-    gateway = gateway or obter_gateway()
     with transaction.atomic():
         cobranca = _travar_cobranca(cobranca_id)
+        # Depois da trava: a espera não consome o prazo de 10 s da Asaas (E-031).
+        gateway = gateway or obter_gateway()
         if cobranca.situacao == SituacaoCobranca.PAGA:
             raise ConflictError({"non_field_errors": [MENSAGEM_CANCELAR_PAGA]})
         if cobranca.situacao in (SituacaoCobranca.CANCELADA, SituacaoCobranca.ESTORNADA):
