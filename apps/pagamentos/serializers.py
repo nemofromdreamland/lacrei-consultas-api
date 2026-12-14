@@ -7,6 +7,7 @@ entre os 400 de formato (o serviço confere de novo, já com a trava). Campo des
 silêncio (US1, cenário 5).
 """
 
+import uuid
 from collections.abc import Mapping
 from typing import Any
 
@@ -123,7 +124,7 @@ class PedidoCobrancaSerializer(RecusaCamposDesconhecidosMixin, serializers.Seria
     )
     cpf_cnpj_pagador = CpfCnpjField()
 
-    def validate_consulta(self, valor):
+    def validate_consulta(self, valor: uuid.UUID) -> uuid.UUID:
         # Sem trava: só o 400 do contrato. O serviço relê a consulta travada antes de decidir.
         if not Consulta.objects.filter(pk=valor).exists():
             raise serializers.ValidationError(MENSAGEM_CONSULTA_INEXISTENTE)
