@@ -111,7 +111,7 @@ roda os testes de uma app.
   Mantenha a contagem de 722 testes e a cobertura de 99%, a menos que a seção atual ou a última
   CI mostre outro número. Não reescreva o resto da seção. Commit
   `docs(readme): testes com APITestCase e comando por app`.
-- [ ] T003 [US2] Criar a subseção `### Rollback` dentro de "Deploy e produção" em `README.md`
+- [X] T003 [US2] Criar a subseção `### Rollback` dentro de "Deploy e produção" em `README.md`
   (FR-009, [research.md R5](research.md#r5-resumo-do-rollback)). Leia `docs/ROLLBACK.md` inteiro
   antes de escrever. O conteúdo: (a) uma tabela com os 4 caminhos de `docs/ROLLBACK.md` (só
   código; com migration; dados; impedir que o defeito volte), com "quando usar" e "como" em uma

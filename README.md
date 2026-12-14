@@ -815,7 +815,32 @@ nada é definido.
   instância do tráfego, e quem chama recebe a página de erro do Render, não o 503 da API. Medido
   em 2026-12-11 com a senha do banco trocada: 503 em 0,27 a 0,60 s e, 13 s depois, 502 do Render.
 - Rollback pelo painel só alcança os **2 deploys anteriores**; restauração do banco só até **6 h**
-  para trás. Procedimento completo em [docs/ROLLBACK.md](docs/ROLLBACK.md).
+  para trás. Resumo em [Rollback](#rollback).
+
+### Rollback
+
+Como voltar a produção para uma versão boa. O procedimento completo, passo a passo, está em
+[docs/ROLLBACK.md](docs/ROLLBACK.md); antes de escolher o caminho, ele manda conferir o SHA no
+ar (campo `version` do health) e se o merge com problema trouxe migration.
+
+| Caminho | Quando usar | Como |
+| --- | --- | --- |
+| 1. Só código | o caso comum: a versão nova tem defeito e não trouxe migration | no painel do Render, **Rollback** no deploy com o SHA bom (só os **2 deploys anteriores**); mais antigo que isso, o gancho de deploy com o commit exato |
+| 2. Com migration | o merge com problema trouxe migration | se ela só acrescenta, caminho 1 e correção num PR novo; desfazer a migration só se a regra abaixo foi quebrada |
+| 3. Dados | dados errados ou apagados; vem **antes** dos outros | restauração do Neon para um momento anterior ao deploy, até **6 h** para trás; o que foi gravado depois se perde |
+| 4. Impedir que volte | sempre, no fim | `git revert` do merge num PR novo, senão o próximo merge publica o defeito de novo |
+
+A regra de migrations ([acima](#regra-para-migrations)) é o que torna o revert seguro: coluna
+nova entra com valor padrão ou como opcional, e remover coluna ou tabela só num deploy seguinte.
+Assim a versão anterior do código funciona com o banco novo.
+
+Ensaio do caminho 1 em produção, em 2026-12-11: **44 s** do clique em Rollback até o health
+mostrar o SHA anterior, com 104 chamadas ao health (uma a cada 2 s), todas 200.
+
+Segredo exposto por engano (em commit, log, PR ou chat): trocar o segredo em todo lugar onde ele
+é usado e, no caso da chave do Django e da senha do banco, publicar de novo o mesmo commit;
+apagar a mensagem não basta. Detalhes por segredo em
+[docs/ROLLBACK.md](docs/ROLLBACK.md#segredo-exposto-por-engano).
 
 ## Documentação
 
