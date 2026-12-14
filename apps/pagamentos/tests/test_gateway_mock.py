@@ -52,9 +52,7 @@ class GatewayMockTests(SimpleTestCase):
                 cobranca = self.gateway.criar_cobranca(pedido(forma=forma))
 
                 self.assertRegex(cobranca.id, r"^pay_mock_[0-9a-f]{12}$")
-                self.assertEqual(cobranca.situacao_asaas, "PENDING")
                 self.assertEqual(cobranca.link, f"https://pagamento.mock.invalid/i/{cobranca.id}")
-                self.assertFalse(cobranca.removida)
 
     def test_buscar_por_referencia_devolve_none(self):
         self.gateway.criar_cobranca(pedido())
@@ -94,7 +92,7 @@ class GatewayMockTests(SimpleTestCase):
         objetos = {
             "pedido": (pedido(), "valor", Decimal("1.00")),
             "cobrança remota": (
-                CobrancaRemota(id="pay", situacao_asaas="PENDING", link=""),
+                CobrancaRemota(id="pay", link=""),
                 "id",
                 "x",
             ),

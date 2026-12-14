@@ -96,7 +96,7 @@ estão `vencida`, `cancelada` ou `estornada`.
   `PRAZO_ASAAS_SEGUNDOS = 10`, `ASAAS_URL_SANDBOX = "https://api-sandbox.asaas.com/v3"`.
 - **Tipos da porta** (`gateway/porta.py`, dataclasses congeladas): `PedidoCobranca` (cliente,
   forma, valor, vencimento, referência, carteira, valor da parte da pessoa profissional),
-  `CobrancaRemota` (`id`, `situacao_asaas`, `link`, `removida`).
+  `CobrancaRemota` (`id`, `link`); a situação na Asaas e a marca de removida não entram na porta, porque o serviço não as lê (a busca da órfã já descarta as removidas; T047).
 
 ## Serviços (`apps/pagamentos/services.py`)
 

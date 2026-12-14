@@ -175,9 +175,7 @@ class GatewayAsaasSandbox(GatewayPagamentos):
     def _cobranca_remota(self, dados: dict[str, Any], operacao: str) -> CobrancaRemota:
         return CobrancaRemota(
             id=self._texto(dados, "id", operacao),
-            situacao_asaas=self._texto(dados, "status", operacao),
             link=self._texto(dados, "invoiceUrl", operacao),
-            removida=bool(dados.get("deleted", False)),
         )
 
     def _texto(self, dados: dict[str, Any], campo: str, operacao: str) -> str:

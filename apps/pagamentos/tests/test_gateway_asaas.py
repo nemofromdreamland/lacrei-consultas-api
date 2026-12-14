@@ -161,7 +161,6 @@ class GatewayAsaasSandboxTests(SimpleTestCase):
             remota,
             CobrancaRemota(
                 id="pay_080225913252",
-                situacao_asaas="PENDING",
                 link="https://sandbox.asaas.com/i/080225913252",
             ),
         )
@@ -179,6 +178,17 @@ class GatewayAsaasSandboxTests(SimpleTestCase):
             },
         )
         self.assertNotIn(b"percentualValue", falso.pedido.data)
+
+    def test_resposta_sem_status_nao_vira_erro(self):
+        # O serviço só lê o id e o link; a situação na Asaas não faz parte da porta (T047).
+        sem_status = {chave: v for chave, v in COBRANCA_ASAAS.items() if chave != "status"}
+
+        remota, _ = self.executar(lambda g: g.criar_cobranca(pedido()), sem_status)
+
+        self.assertEqual(
+            remota,
+            CobrancaRemota(id="pay_080225913252", link="https://sandbox.asaas.com/i/080225913252"),
+        )
 
     def test_nunca_envia_undefined_nem_credit_card(self):
         for forma, esperado in (("pix", "PIX"), ("boleto", "BOLETO")):
@@ -207,7 +217,6 @@ class GatewayAsaasSandboxTests(SimpleTestCase):
         )
 
         self.assertEqual(remota.id, "pay_ativa")
-        self.assertFalse(remota.removida)
         self.assertEqual(falso.pedido.get_method(), "GET")
         self.assertEqual(
             falso.pedido.full_url,

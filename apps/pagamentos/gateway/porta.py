@@ -31,9 +31,7 @@ class CobrancaRemota:
     """A cobrança como a Asaas a devolve, só com o que o serviço usa."""
 
     id: str
-    situacao_asaas: str
     link: str
-    removida: bool = False
 
 
 class GatewayFalhou(Exception):

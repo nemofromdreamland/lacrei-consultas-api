@@ -150,7 +150,6 @@ class GatewayDuble(GatewayPagamentos):
         identificador = f"pay_duble_{uuid.uuid4().hex[:12]}"
         return CobrancaRemota(
             id=identificador,
-            situacao_asaas="PENDING",
             link=f"https://pagamento.mock.invalid/i/{identificador}",
         )
 
@@ -236,7 +235,7 @@ class CriarCobrancaTests(TestCase):
         )
 
     def test_orfa_de_tempo_esgotado_e_removida_antes_de_criar_de_novo(self):
-        orfa = CobrancaRemota(id="pay_orfa_000001", situacao_asaas="PENDING", link="")
+        orfa = CobrancaRemota(id="pay_orfa_000001", link="")
         gateway = GatewayDuble(orfa=orfa)
         cobranca = self.criar(gateway)
         self.assertEqual(
@@ -252,7 +251,7 @@ class CriarCobrancaTests(TestCase):
         self.assertNotEqual(cobranca.asaas_id, "pay_orfa_000001")
 
     def test_orfa_ja_removida_na_asaas_nao_impede_a_criacao(self):
-        orfa = CobrancaRemota(id="pay_orfa_000001", situacao_asaas="PENDING", link="")
+        orfa = CobrancaRemota(id="pay_orfa_000001", link="")
         gateway = GatewayDuble(orfa=orfa, falhas={"cancelar_cobranca": CobrancaRemotaInexistente()})
         cobranca = self.criar(gateway)
         self.assertEqual(gateway.operacoes[-1], "criar_cobranca")
@@ -311,7 +310,7 @@ class CriarCobrancaTests(TestCase):
                 self.assertEqual(cobranca.referencia, f"{consulta.pk}.2")
 
     def test_falha_recusa_ou_tempo_esgotado_viram_502_sem_gravar(self):
-        orfa = CobrancaRemota(id="pay_orfa_000001", situacao_asaas="PENDING", link="")
+        orfa = CobrancaRemota(id="pay_orfa_000001", link="")
         operacoes = (
             "criar_cliente",
             "buscar_cobranca_por_referencia",

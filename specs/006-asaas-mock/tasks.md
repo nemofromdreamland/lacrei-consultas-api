@@ -515,5 +515,5 @@ pessoa responsável e não viraram tarefa nesta fase.
   - Commit: `test(pagamentos): cobrança de consulta cancelada e de profissional excluída`
 - [X] T046 Registrar no ADR 0033 ("Do que abrimos mão") que o prazo de 10 s vale por operação de rede do `urlopen`, não por relógio (resposta lenta aos poucos ou DNS lento podem passar de 10 s; o mínimo de 1 s por chamada pode passar até 1 s do prazo), e a melhoria M-039 (prazo total por relógio) em `docs/DECISOES_E_ERROS.md`, per FR-008, SC-006 (partial; decisão da pessoa responsável: documentar, sem mudar código)
   - Commit: `docs(adr): prazo da Asaas vale por operação de rede (M-039)`
-- [ ] T047 Remover os campos sem uso `situacao_asaas` e `removida` de `CobrancaRemota` (`gateway/porta.py`), dos dois gateways e dos testes que os conferem, e atualizar `data-model.md`; resposta do sandbox sem `status` deixa de virar 502, com teste, per Constitution P1 (unrequested; decisão da pessoa responsável)
+- [X] T047 Remover os campos sem uso `situacao_asaas` e `removida` de `CobrancaRemota` (`gateway/porta.py`), dos dois gateways e dos testes que os conferem, e atualizar `data-model.md`; resposta do sandbox sem `status` deixa de virar 502, com teste, per Constitution P1 (unrequested; decisão da pessoa responsável)
   - Commit: `refactor(pagamentos): porta sem campos que o serviço não lê`

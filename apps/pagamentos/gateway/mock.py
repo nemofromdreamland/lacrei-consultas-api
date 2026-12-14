@@ -36,7 +36,6 @@ class GatewayMock(GatewayPagamentos):
         identificador = f"pay_mock_{_sufixo()}"
         return CobrancaRemota(
             id=identificador,
-            situacao_asaas="PENDING",
             link=f"https://pagamento.mock.invalid/i/{identificador}",
         )
 
