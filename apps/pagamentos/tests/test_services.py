@@ -6,12 +6,16 @@ Nenhum teste chama a rede: o gateway é um dublê que registra as chamadas.
 import uuid
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from unittest import mock
 
 from django.test import SimpleTestCase, TestCase, override_settings
+from rest_framework.exceptions import ValidationError
 
 from apps.consultas.models import Consulta
+from apps.consultas.services import MENSAGEM_PROFISSIONAL_INVALIDO
 from apps.consultas.tests.utils import consulta_no_banco
 from apps.core.exceptions import ConflictError, GatewayError
+from apps.pagamentos import services
 from apps.pagamentos.gateway.porta import (
     CobrancaRemota,
     CobrancaRemotaInexistente,
@@ -21,17 +25,21 @@ from apps.pagamentos.gateway.porta import (
     GatewayTempoEsgotado,
     PedidoCobranca,
 )
-from apps.pagamentos.models import Cobranca, SituacaoCobranca
+from apps.pagamentos.models import Cobranca, ContaRecebimento, SituacaoCobranca
 from apps.pagamentos.services import (
     FUSO_VENCIMENTO,
     MENSAGEM_CANCELAR_PAGA,
     MENSAGEM_COBRANCA_ATIVA,
     MENSAGEM_CONSULTA_CANCELADA_COBRANCA,
     MENSAGEM_CONSULTA_INICIADA_COBRANCA,
+    MENSAGEM_CONTA_REPETIDA,
     MENSAGEM_JA_CANCELADA,
+    MENSAGEM_PROFISSIONAL_IMUTAVEL,
     MENSAGEM_SEM_CONTA,
     TRANSICOES_WEBHOOK,
+    alterar_conta,
     aplicar_evento,
+    cadastrar_conta,
     calcular_divisao,
     calcular_vencimento,
     cancelar_cobranca,
@@ -591,3 +599,101 @@ class AplicarEventoTests(TestCase):
         self.assertIn(str(cobranca.pk), texto)
         self.assertIn("resultado=aplicado", texto)
         self.assertNotIn(cobranca.link_pagamento, texto)
+
+
+OUTRA_CARTEIRA = uuid.UUID("00000000-0000-4000-8000-000000000007")
+
+
+class ContaRecebimentoServicoTests(TestCase):
+    def test_cadastra_conta_de_pessoa_profissional_ativa(self):
+        profissional = criar_no_banco()
+        for referencia in (profissional, profissional.pk):
+            with self.subTest(tipo=type(referencia).__name__):
+                ContaRecebimento.objects.filter(profissional=profissional).delete()
+                conta = cadastrar_conta({"profissional": referencia, "carteira": CARTEIRA_TESTE})
+                conta.refresh_from_db()
+                self.assertEqual(conta.profissional_id, profissional.pk)
+                self.assertEqual(conta.carteira, CARTEIRA_TESTE)
+
+    def test_cadastrar_para_inativa_ou_inexistente_400(self):
+        inativa = criar_no_banco(ativo=False)
+        for profissional_id in (inativa.pk, uuid.uuid4()):
+            with self.subTest(profissional=profissional_id):
+                with self.assertRaises(ValidationError) as contexto:
+                    cadastrar_conta({"profissional": profissional_id, "carteira": CARTEIRA_TESTE})
+                self.assertEqual(
+                    contexto.exception.detail, {"profissional": [MENSAGEM_PROFISSIONAL_INVALIDO]}
+                )
+        self.assertFalse(ContaRecebimento.objects.exists())
+
+    def test_segunda_conta_409(self):
+        conta = conta_no_banco()
+        with self.assertRaises(ConflictError) as contexto:
+            cadastrar_conta({"profissional": conta.profissional_id, "carteira": OUTRA_CARTEIRA})
+        self.assertEqual(contexto.exception.details, {"profissional": [MENSAGEM_CONTA_REPETIDA]})
+        self.assertEqual(ContaRecebimento.objects.count(), 1)
+
+    def test_corrida_na_unicidade_vira_o_mesmo_409(self):
+        # O outro pedido gravou a conta entre a verificação e o INSERT: o banco recusa.
+        conta = conta_no_banco()
+        with (
+            mock.patch.object(services, "_tem_conta", return_value=False),
+            self.assertRaises(ConflictError) as contexto,
+        ):
+            cadastrar_conta({"profissional": conta.profissional_id, "carteira": OUTRA_CARTEIRA})
+        self.assertEqual(contexto.exception.details, {"profissional": [MENSAGEM_CONTA_REPETIDA]})
+        self.assertIsNone(contexto.exception.__context__)
+        self.assertEqual(ContaRecebimento.objects.count(), 1)
+
+    def test_altera_so_a_carteira(self):
+        conta = conta_no_banco()
+        criado_em = conta.criado_em
+        for dados in (
+            {"carteira": OUTRA_CARTEIRA},
+            {"carteira": CARTEIRA_TESTE, "profissional": conta.profissional},
+            {"carteira": OUTRA_CARTEIRA, "profissional": conta.profissional_id},
+            {},
+        ):
+            with self.subTest(dados=dados):
+                esperada = dados.get("carteira", conta.carteira)
+                alterar_conta(conta, dados)
+                conta.refresh_from_db()
+                self.assertEqual(conta.carteira, esperada)
+                self.assertEqual(conta.criado_em, criado_em)
+
+    def test_trocar_profissional_400(self):
+        conta = conta_no_banco()
+        outra = criar_no_banco()
+        for referencia in (outra, outra.pk):
+            with self.subTest(tipo=type(referencia).__name__):
+                with self.assertRaises(ValidationError) as contexto:
+                    alterar_conta(conta, {"profissional": referencia, "carteira": OUTRA_CARTEIRA})
+                self.assertEqual(
+                    contexto.exception.detail, {"profissional": [MENSAGEM_PROFISSIONAL_IMUTAVEL]}
+                )
+                conta.refresh_from_db()
+                self.assertEqual(conta.carteira, CARTEIRA_TESTE)
+                self.assertNotEqual(conta.profissional_id, outra.pk)
+
+    def test_conta_de_pessoa_inativa_continua_alteravel(self):
+        conta = conta_no_banco(criar_no_banco(ativo=False))
+        alterar_conta(conta, {"carteira": OUTRA_CARTEIRA})
+        conta.refresh_from_db()
+        self.assertEqual(conta.carteira, OUTRA_CARTEIRA)
+
+    def test_trocar_carteira_nao_muda_cobranca_ja_criada(self):
+        conta = conta_no_banco()
+        consulta = consulta_no_banco(conta.profissional, inicio=INICIO_CONSULTA)
+        cobranca = criar_cobranca(
+            {
+                "consulta": consulta,
+                "valor": Decimal("150.00"),
+                "forma_pagamento": "pix",
+                "cpf_cnpj_pagador": DOCUMENTO,
+            },
+            AGORA,
+            GatewayDuble(),
+        )
+        alterar_conta(conta, {"carteira": OUTRA_CARTEIRA})
+        cobranca.refresh_from_db()
+        self.assertEqual(cobranca.carteira_profissional, CARTEIRA_TESTE)

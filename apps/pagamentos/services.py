@@ -22,9 +22,11 @@ from zoneinfo import ZoneInfo
 from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.utils import timezone
+from psycopg import errors as erros_do_banco
 from rest_framework.exceptions import NotFound, ValidationError
 
 from apps.consultas.models import Consulta, SituacaoConsulta
+from apps.consultas.services import MENSAGEM_PROFISSIONAL_INVALIDO
 from apps.core.exceptions import ConflictError, GatewayError
 from apps.pagamentos.constants import DIAS_ATE_VENCIMENTO
 from apps.pagamentos.gateway import obter_gateway
@@ -40,6 +42,7 @@ from apps.pagamentos.models import (
     ContaRecebimento,
     SituacaoCobranca,
 )
+from apps.profissionais.models import Profissional
 
 logger = logging.getLogger("api.pagamentos")
 
@@ -56,6 +59,13 @@ MENSAGEM_CANCELAR_PAGA = (
     "Esta cobrança já foi paga e não pode ser cancelada. Faça o estorno no painel da Asaas."
 )
 MENSAGEM_JA_CANCELADA = "Esta cobrança já está cancelada ou estornada."
+# Mensagens exatamente como em contracts/contas-recebimento.md.
+MENSAGEM_CONTA_REPETIDA = (
+    "Esta pessoa profissional já tem conta de recebimento. Altere a existente."
+)
+MENSAGEM_PROFISSIONAL_IMUTAVEL = (
+    "A pessoa profissional de uma conta de recebimento não pode ser trocada."
+)
 
 # Restrição parcial do banco: no máximo uma cobrança pendente ou paga por consulta (FR-002).
 RESTRICAO_COBRANCA_ATIVA = "cobranca_uma_ativa_por_consulta"
@@ -373,3 +383,55 @@ def aplicar_evento(evento: dict[str, Any], agora: datetime | None = None) -> str
         resultado,
     )
     return resultado
+
+
+def _id(valor: Any) -> Any:
+    """Aceita a instância (do serializer) ou o próprio identificador."""
+    return getattr(valor, "pk", valor)
+
+
+def _tem_conta(profissional_id: uuid.UUID) -> bool:
+    return ContaRecebimento.objects.filter(profissional_id=profissional_id).exists()
+
+
+def cadastrar_conta(dados: dict[str, Any]) -> ContaRecebimento:
+    """Cadastra a conta de recebimento de uma pessoa profissional ativa (FR-033, FR-034; R11).
+
+    `dados`: `profissional` (instância ou UUID) e `carteira`. Inexistente ou inativa → 400 (a
+    mesma mensagem da 004); já tem conta → 409. Dois pedidos simultâneos podem passar juntos pela
+    verificação; o banco recusa o segundo e a violação vira o mesmo 409.
+    """
+    profissional_id = _id(dados["profissional"])
+    if not Profissional.objects.filter(pk=profissional_id, ativo=True).exists():
+        raise ValidationError({"profissional": [MENSAGEM_PROFISSIONAL_INVALIDO]})
+    if _tem_conta(profissional_id):
+        raise ConflictError({"profissional": [MENSAGEM_CONTA_REPETIDA]})
+    conta: ContaRecebimento | None = None
+    try:
+        with transaction.atomic():
+            conta = ContaRecebimento.objects.create(
+                profissional_id=profissional_id, carteira=dados["carteira"]
+            )
+    except IntegrityError as erro:
+        # A única restrição única além da chave primária é a do `profissional` (OneToOne).
+        if not isinstance(erro.__cause__, erros_do_banco.UniqueViolation):
+            raise
+    if conta is None:
+        # Fora do `except`: a exceção do banco não fica presa ao 409.
+        raise ConflictError({"profissional": [MENSAGEM_CONTA_REPETIDA]})
+    return conta
+
+
+def alterar_conta(conta: ContaRecebimento, dados: dict[str, Any]) -> ContaRecebimento:
+    """Altera a carteira de uma conta (PUT ou PATCH; FR-034, R11).
+
+    Só `carteira` muda. `profissional` enviado igual ao atual é aceito; diferente → 400. A conta
+    de uma pessoa profissional que ficou inativa continua alterável. Cobranças já criadas guardam
+    a carteira usada (FR-006): a troca vale só para as novas.
+    """
+    if "profissional" in dados and _id(dados["profissional"]) != conta.profissional_id:
+        raise ValidationError({"profissional": [MENSAGEM_PROFISSIONAL_IMUTAVEL]})
+    if "carteira" in dados:
+        conta.carteira = dados["carteira"]
+        conta.save(update_fields=["carteira", "atualizado_em"])
+    return conta
