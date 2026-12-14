@@ -12,7 +12,10 @@ lida por `config/env.py` e cache em banco (`createcachetable`) para os limites e
 006 (`plan.md`) não acrescenta dependência: fala com a Asaas por `urllib` da biblioteca padrão,
 só com o endereço do sandbox (fixo no código), com prazo de 10 s por pedido; o mock é o padrão em
 todos os ambientes e fixo nos testes (`ASAAS_AMBIENTE`), e as variáveis novas (`ASAAS_AMBIENTE`,
-`ASAAS_API_KEY`, `ASAAS_WEBHOOK_TOKEN`, `PAGAMENTOS_PERCENTUAL_PROFISSIONAL`) são opcionais. O `manage.py` lê o `.env` local e usa `config.settings.test` automaticamente no subcomando `test`.
+`ASAAS_API_KEY`, `ASAAS_WEBHOOK_TOKEN`, `PAGAMENTOS_PERCENTUAL_PROFISSIONAL`) são opcionais; o
+percentual é lido por `env_int_faixa` de `config/env.py`. No `.env`, um valor entre aspas simples
+perde as aspas e fica literal, como no `docker compose` (chaves da Asaas começam com `$`:
+`ASAAS_API_KEY='...'`). O `manage.py` lê o `.env` local e usa `config.settings.test` automaticamente no subcomando `test`.
 
 ## Fontes de verdade (nesta ordem)
 1. `.specify/memory/constitution.md` — princípios inegociáveis.
@@ -44,7 +47,7 @@ Estrutura-alvo: as pastas abaixo são criadas ao longo das specs (ver `docs/ROAD
 - `apps/core/` — health, exceptions (envelope de erro, `ConflictError` para 409), paginação (`paginacao.py`), parâmetros das listas (`parametros.py`: repetido → 400, vazio ignorado), middleware (request id, access log), autenticação JWT (`autenticacao.py`: views e serializers de token), sanitizers, fields, logging (formatter JSON), constants, schema OpenAPI (`schema.py`: `AutoSchemaLacrei`, envelope de erro, corpo de saúde e serializers só de documentação), views (`views.py`: health e as views de documentação `SchemaView` e `DocumentacaoView`, com erros no envelope JSON), comandos `wait_for_db` e `conferir_banco` (`management/commands/`)
 - `apps/profissionais/` — modelo, serializers, regras (`services.py`: unicidade e exclusão lógica, recusada com 409 se houver consulta agendada), viewset, filtros (`filtros.py`), testes
 - `apps/consultas/` — modelo (`Consulta`, situação `agendada`/`cancelada`), regras (`services.py`: janela de horário, sobreposição, remarcação, cancelamento lógico e a consulta que impede a exclusão de profissional, chamada por `apps/profissionais/services.py`), serializer, viewset, filtros e busca por profissional (`filtros.py`), testes
-- `apps/pagamentos/` — modelos (`ContaRecebimento`, `Cobranca`), gateway Asaas (`gateway/`: porta, mock sem estado e sandbox com `urllib`), regras (`services.py`: divisão, vencimento, uma cobrança ativa por consulta com trava na consulta, cancelamento, eventos do webhook), campo de CPF/CNPJ que nunca é guardado (`fields.py`), autenticação do webhook por token próprio (`autenticacao.py`), viewsets, filtros, testes; o 502 da Asaas é `GatewayError` em `apps/core/exceptions.py`
+- `apps/pagamentos/` — constantes (`constants.py`: faixa de valor, prazo de 10 s, endereço do sandbox, percentual e tamanho do token; sem import de Django, lido por `config/settings/base.py`), modelos (`ContaRecebimento`, `Cobranca`), gateway Asaas (`gateway/`: porta, mock sem estado e sandbox com `urllib`), regras (`services.py`: divisão, vencimento, uma cobrança ativa por consulta com trava na consulta, cancelamento, eventos do webhook), campo de CPF/CNPJ que nunca é guardado (`fields.py`), autenticação do webhook por token próprio (`autenticacao.py`), serializers (`serializers.py`: campo desconhecido → 400, UUID só como texto, corpo do webhook), viewsets e rotas (`views.py`, `urls.py`), filtros, testes; guia em `docs/ASAAS.md`; o 502 da Asaas é `GatewayError` em `apps/core/exceptions.py`
 - `docker/`, `Dockerfile`, `docker-compose*.yml`, `.env.example`
 - `.github/workflows/` — `ci.yml`: jobs `lint`, `test` e `build` em todo push e PR, e o job `deploy` só em push na `main` (spec 005, ADR 0026; não há `deploy.yml`)
 - `docs/` — `adr/` (uma decisão por arquivo), `DECISOES_E_ERROS.md` (índice dos ADRs, erros e melhorias), `ROADMAP.md`, `ROLLBACK.md` (rollback de código, migration e banco; spec 005), `ASAAS.md`, `ARQUITETURA.md`
