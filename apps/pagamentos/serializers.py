@@ -9,6 +9,7 @@ silêncio (US1, cenário 5).
 
 import uuid
 from collections.abc import Mapping
+from decimal import Decimal
 from typing import Any
 
 from rest_framework import serializers
@@ -64,6 +65,22 @@ class UUIDEmTextoField(serializers.UUIDField):
         return super().to_internal_value(data)
 
 
+class ValorEmReaisField(serializers.DecimalField):
+    """Valor fora da faixa recebe a mensagem da faixa, mesmo com dígitos demais (contrato).
+
+    O `DecimalField` do DRF confere os dígitos (`max_digits`, `max_whole_digits`) antes do
+    `max_value`: sem isto, `1000000.00` receberia a mensagem de dígitos do DRF. Dentro da faixa,
+    casas demais continuam com a mensagem padrão do DRF.
+    """
+
+    def validate_precision(self, value: Decimal) -> Decimal:
+        if self.max_value is not None and value > self.max_value:
+            self.fail("max_value", max_value=self.max_value)
+        if self.min_value is not None and value < self.min_value:
+            self.fail("min_value", min_value=self.min_value)
+        return super().validate_precision(value)
+
+
 class ContaRecebimentoSerializer(RecusaCamposDesconhecidosMixin, serializers.ModelSerializer):
     """Carteira da Asaas (`walletId`) de uma pessoa profissional, usada na divisão das cobranças.
 
@@ -103,7 +120,7 @@ class PedidoCobrancaSerializer(RecusaCamposDesconhecidosMixin, serializers.Seria
     # Esta docstring vai para o schema OpenAPI (contracts/cobrancas.md, "Corpo do pedido").
     # Formato inválido de `consulta` recebe a mesma mensagem da inexistente.
     consulta = UUIDEmTextoField(error_messages={"invalid": MENSAGEM_CONSULTA_INEXISTENTE})
-    valor = serializers.DecimalField(
+    valor = ValorEmReaisField(
         max_digits=8,
         decimal_places=2,
         min_value=VALOR_MINIMO,

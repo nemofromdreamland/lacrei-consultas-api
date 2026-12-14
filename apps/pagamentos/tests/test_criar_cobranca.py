@@ -163,6 +163,14 @@ class CriarCobrancaTests(ClienteAutenticadoMixin, EnvelopeAssertionsMixin, APITe
         self.assertNotEqual(erro["details"]["valor"], [MENSAGEM_VALOR_FORA_DA_FAIXA])
         self.assertNenhumaCobranca()
 
+    def test_valor_com_digitos_demais_recebe_a_mensagem_da_faixa(self):
+        # O DecimalField confere os dígitos antes do max_value; acima da faixa, a mensagem é a dela.
+        for valor in ("1000000", "1000000.00", "99999999.99", "123456789.5", 1000000):
+            with self.subTest(valor=valor):
+                erro = self.assertEnvelope(self.cobrar(valor=valor), 400, "validation_error")
+                self.assertEqual(erro["details"], {"valor": [MENSAGEM_VALOR_FORA_DA_FAIXA]})
+        self.assertNenhumaCobranca()
+
     def test_valores_nas_pontas_da_faixa_sao_aceitos(self):
         for indice, valor in enumerate(("10.00", "5000.00")):
             with self.subTest(valor=valor):

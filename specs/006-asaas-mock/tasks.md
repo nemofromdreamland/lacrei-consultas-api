@@ -509,7 +509,7 @@ pessoa responsável e não viraram tarefa nesta fase.
 
 - [X] T043 CRITICAL: anotar `validate_consulta` em `apps/pagamentos/serializers.py` com type hints (`uuid.UUID` → `uuid.UUID`), como os outros validadores da app, per Constitution P1 (contradicts)
   - Commit: `fix(pagamentos): type hints no validador da consulta`
-- [ ] T044 Responder `O valor deve ficar entre R$ 10,00 e R$ 5.000,00.` também quando o `valor` passa do número de dígitos do campo (`max_digits` e `max_whole_digits` do `DecimalField`, ex.: `1000000.00`), mantendo a mensagem padrão do DRF para mais de 2 casas, com teste em `test_criar_cobranca.py`, per contracts/cobrancas.md (contradicts)
+- [X] T044 Responder `O valor deve ficar entre R$ 10,00 e R$ 5.000,00.` também quando o `valor` passa do número de dígitos do campo (`max_digits` e `max_whole_digits` do `DecimalField`, ex.: `1000000.00`), mantendo a mensagem padrão do DRF para mais de 2 casas, com teste em `test_criar_cobranca.py`, per contracts/cobrancas.md (contradicts)
   - Commit: `fix(pagamentos): valor acima de R$ 999.999,99 recebe a mensagem da faixa`
 - [ ] T045 Testar os dois casos de borda sem teste: o webhook registra `paga` na cobrança de uma consulta já cancelada pela rota da 004; depois da exclusão lógica da pessoa profissional, a cobrança continua na busca e na lista e o webhook continua mudando a situação, per spec Edge Cases (missing)
   - Commit: `test(pagamentos): cobrança de consulta cancelada e de profissional excluída`
