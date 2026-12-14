@@ -256,7 +256,7 @@ staging, sem consultar outro arquivo.
 **Independent Test**: ler só a seção e conferir cada afirmação contra o ADR, a constituição ou a
 melhoria citada.
 
-- [ ] T012 [US3] Criar a seção `## LGPD e dados pessoais` em `README.md`, entre "Decisões
+- [X] T012 [US3] Criar a seção `## LGPD e dados pessoais` em `README.md`, entre "Decisões
   técnicas" e "Uso de IA e Refatoração" (FR-014, FR-015, R3,
   [research.md R6](research.md#r6-lgpd-o-que-é-feito-e-o-que-não-é)). Até cerca de 20 linhas, em
   duas listas.

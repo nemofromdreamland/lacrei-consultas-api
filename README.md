@@ -892,6 +892,36 @@ arquitetura: contexto, opções, decisão e do que abrimos mão).
 A lista completa (40 ADRs), com os erros encontrados e as melhorias registradas, está no índice
 de [docs/DECISOES_E_ERROS.md](docs/DECISOES_E_ERROS.md).
 
+## LGPD e dados pessoais
+
+O que a API faz para proteger dados pessoais e o que ainda não faz. Esta seção não afirma
+conformidade com a LGPD (Lei Geral de Proteção de Dados): descreve o que existe.
+
+### O que a API faz
+
+- Identifica a pessoa profissional pelo nome social e não coleta nome civil
+  ([constituição, princípio V](.specify/memory/constitution.md), [ADR 0016](docs/adr/0016-cadastro-de-profissionais-com-nome-social-e-listas-fechadas.md)).
+- Da pessoa atendida, a consulta guarda só o nome social ([ADR 0020](docs/adr/0020-consulta-com-nome-social-da-pessoa-atendida-duracao-e-fim-guardado.md)).
+- O CPF/CNPJ de quem paga só passa pela API a caminho da Asaas: nunca é guardado, devolvido nem
+  registrado em log ([ADR 0037](docs/adr/0037-cpf-cnpj-da-pessoa-pagadora-so-em-transito.md)).
+- Os logs, em JSON, têm uma lista fechada de campos, sem senha, token, corpo da requisição nem
+  dado pessoal, e as exceções saem sem a mensagem ([ADR 0014](docs/adr/0014-logs-json-com-excecao-sem-mensagem.md)).
+- Exclusão de profissional e cancelamento de consulta são lógicos, para manter o histórico
+  ([ADR 0018](docs/adr/0018-exclusao-logica-e-recusa-por-consultas-futuras.md), [ADR 0022](docs/adr/0022-cancelamento-logico-e-consulta-imutavel-depois-do-inicio.md)).
+- Segredos ficam só em variáveis de ambiente, e um teste varre todo arquivo versionado atrás de
+  chave e token reais ([ADR 0037](docs/adr/0037-cpf-cnpj-da-pessoa-pagadora-so-em-transito.md)).
+  Testes e exemplos usam só dados fictícios.
+
+### O que ainda não faz
+
+- Não há política de retenção: cadastros inativos e consultas antigas ficam guardados sem prazo
+  (melhorias M-012 e M-015 em [docs/DECISOES_E_ERROS.md](docs/DECISOES_E_ERROS.md#melhorias-propostas)).
+- A exclusão lógica mantém os dados de quem saiu; não existe exclusão definitiva pela API.
+- Não há rota para a pessoa titular pedir acesso aos próprios dados ou a exclusão deles, nem
+  registro de consentimento.
+- Dados apagados ou alterados continuam no histórico de restauração do Neon por até 6 h
+  ([docs/ROLLBACK.md](docs/ROLLBACK.md)).
+
 ## Uso de IA e Refatoração
 
 **Onde a IA foi usada.** Cada spec passou pelo Spec Kit 1.0.6 (especificação, clarificação,
