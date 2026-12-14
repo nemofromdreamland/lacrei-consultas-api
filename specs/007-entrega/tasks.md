@@ -286,7 +286,7 @@ melhoria citada.
 **Independent Test**: ler só `docs/ARQUITETURA.md` e descrever, sem abrir o código, por onde
 passa uma requisição autenticada até a resposta de erro no envelope padrão.
 
-- [ ] T013 [P] [US5] Criar `docs/ARQUITETURA.md`, com até cerca de 150 linhas (FR-016,
+- [X] T013 [P] [US5] Criar `docs/ARQUITETURA.md`, com até cerca de 150 linhas (FR-016,
   [contracts/docs.md](contracts/docs.md),
   [research.md R8](research.md#r8-conteúdo-de-docsarquiteturamd)). Antes de escrever, abra
   `config/settings/base.py` e confira a ordem de `MIDDLEWARE` e o bloco `REST_FRAMEWORK`
