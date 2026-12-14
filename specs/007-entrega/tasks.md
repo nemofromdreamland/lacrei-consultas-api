@@ -123,7 +123,7 @@ roda os testes de uma app.
   de "O que esperar do plano gratuito" passa a apontar para a subseção nova, sem repetir o
   conteúdo. Nada pode contradizer `docs/ROLLBACK.md`. Commit
   `docs(readme): resumo do rollback no README`.
-- [ ] T004 [US2] Criar a seção `## Decisões técnicas` em `README.md`, logo antes de
+- [X] T004 [US2] Criar a seção `## Decisões técnicas` em `README.md`, logo antes de
   `## Documentação` (FR-010, [research.md R4](research.md#r4-seleção-das-decisões-técnicas)).
   Faça uma tabela com decisão, motivo em uma linha e link para o ADR. Entram **14 das 15 linhas**:
   0009, 0001, 0010, 0012, 0028, 0004, 0005, 0018, 0022, 0021, 0026, 0031, 0033 e 0037. A linha do

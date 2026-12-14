@@ -842,6 +842,31 @@ Segredo exposto por engano (em commit, log, PR ou chat): trocar o segredo em tod
 apagar a mensagem não basta. Detalhes por segredo em
 [docs/ROLLBACK.md](docs/ROLLBACK.md#segredo-exposto-por-engano).
 
+## Decisões técnicas
+
+As escolhas principais, com o motivo em uma linha. Cada uma tem um ADR (registro de decisão de
+arquitetura: contexto, opções, decisão e do que abrimos mão).
+
+| Área | Decisão | Motivo | ADR |
+| --- | --- | --- | --- |
+| Stack e banco | PostgreSQL 17 em todos os ambientes, inclusive testes e CI | SQLite é proibido: diferenças de tipo, fuso e restrições entre bancos escondem erros que só apareceriam em produção | [0009](docs/adr/0009-postgresql-17-em-todos-os-ambientes.md) |
+| Stack e banco | Settings divididas por ambiente e `DEBUG` desligado por padrão | com `DEBUG` ligado, o Django devolve páginas HTML com stack trace, o que quebra a regra "toda resposta é JSON" | [0001](docs/adr/0001-settings-por-ambiente-e-debug-desligado.md) |
+| Autenticação e proteção | JWT com simplejwt (acesso de 15 min, renovação de 24 h), sem rotação nem revogação | token assinado que carrega a própria validade, sem consulta a tabela; rota sem credencial responde 401 | [0010](docs/adr/0010-autenticacao-jwt-sem-rotacao-nem-revogacao.md) |
+| Autenticação e proteção | CORS só para as origens de `CORS_ALLOWED_ORIGINS`, validadas na inicialização | `*`, caminho ou barra final derrubam a subida em vez de liberar origens por engano | [0012](docs/adr/0012-cors-com-origens-validadas-na-inicializacao.md) |
+| Autenticação e proteção | Limites de requisição com contagem no próprio PostgreSQL | em memória, 2 workers dobravam o limite e cada deploy zerava a contagem | [0028](docs/adr/0028-limites-com-cache-em-banco-e-num-proxies-medido.md) |
+| Formato de erro | Envelope de erro único para DRF e Django | todo erro sai em `{"error": {...}}`, com a mensagem da tabela do projeto, nunca o texto da exceção | [0004](docs/adr/0004-envelope-de-erro-unico.md) |
+| Formato de erro | Identificador da requisição em `X-Request-ID` (UUID4) | acha o registro exato no log sem pedir dado pessoal; valor recebido só é aceito se for seguro | [0005](docs/adr/0005-identificador-da-requisicao-uuid4.md) |
+| Exclusão e cancelamento | Exclusão lógica de profissional, recusada com 409 se houver consulta futura | quem sai não recebe consultas, mas as passadas continuam dizendo quem atendeu | [0018](docs/adr/0018-exclusao-logica-e-recusa-por-consultas-futuras.md) |
+| Exclusão e cancelamento | Cancelamento lógico e consulta imutável depois do início | a consulta cancelada é histórico da agenda e base da cobrança | [0022](docs/adr/0022-cancelamento-logico-e-consulta-imutavel-depois-do-inicio.md) |
+| Sobreposição de consultas | Trava (`select_for_update`) na linha da pessoa profissional | conferir antes de gravar não basta: dois pedidos simultâneos passariam juntos; sem dependência nova | [0021](docs/adr/0021-sobreposicao-e-exclusao-serializadas-por-trava-na-pessoa-profissional.md) |
+| Deploy, CI e ambientes | Deploy pela CI, com migrations e conferência do banco antes do gancho do Render no commit exato | só publica o commit que passou na CI; erro de migration para tudo antes de a versão nova ir ao ar | [0026](docs/adr/0026-deploy-pela-ci-com-gancho-do-render-no-commit-exato.md) |
+| Documentação da API | Schema OpenAPI com drf-spectacular e uma AutoSchema própria | o gerador não conhece o envelope de erro; a classe o acrescenta, e testes reprovam rota sem documentação | [0031](docs/adr/0031-schema-openapi-com-drf-spectacular-e-autoschema-propria.md) |
+| Asaas | Porta de pagamentos com mock padrão, sandbox fixo, `urllib` e prazo de 10 s | rodar e testar sem conta na Asaas e sem rede; nunca a produção da Asaas; nenhuma dependência nova | [0033](docs/adr/0033-porta-de-pagamentos-com-mock-padrao-sandbox-fixo-urllib-e-prazo-de-10-s.md) |
+| Asaas | CPF/CNPJ da pessoa pagadora só em trânsito | o documento vai só para a Asaas e é descartado: nunca é guardado, devolvido nem registrado em log | [0037](docs/adr/0037-cpf-cnpj-da-pessoa-pagadora-so-em-transito.md) |
+
+A lista completa (39 ADRs), com os erros encontrados e as melhorias registradas, está no índice
+de [docs/DECISOES_E_ERROS.md](docs/DECISOES_E_ERROS.md).
+
 ## Documentação
 
 - [docs/ROADMAP.md](docs/ROADMAP.md): ordem das specs e status.
