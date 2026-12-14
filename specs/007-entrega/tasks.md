@@ -224,7 +224,7 @@ staging, sem consultar outro arquivo.
   Confira em `config/settings/production.py` que `APP_ENV=staging` é aceito. Não cite limite de
   plano gratuito que não foi conferido (R7). Commit
   `docs(adr): ADR 0040 produção única com staging documentado`.
-- [ ] T009 [US4] Em `docs/DECISOES_E_ERROS.md`: (a) a linha do ADR 0040 no índice de ADRs, no
+- [X] T009 [US4] Em `docs/DECISOES_E_ERROS.md`: (a) a linha do ADR 0040 no índice de ADRs, no
   formato das linhas vizinhas; (b) a melhoria **M-045** "Staging de verdade", no formato da
   tabela de melhorias (como a M-044), com os 5 passos do
   [research.md R7](research.md#r7-ambientes-e-o-staging-que-não-existe) resumidos, custo estimado
