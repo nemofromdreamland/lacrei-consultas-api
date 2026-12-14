@@ -347,3 +347,12 @@ class SchemaDePagamentosTests(SchemaMixin, APITestCase):
             self.assertTrue(exemplos)
             for valor in exemplos:
                 self.assertNotIn("cpf_cnpj_pagador", valor)
+
+    def test_descricao_cita_o_webhook_entre_as_rotas_sem_token_de_acesso(self):
+        descricao = self.schema["info"]["description"]
+        frase = next(frase for frase in descricao.split(". ") if "dispensam" in frase)
+        for rota in ("health", "rotas de token", "esta documentação", "webhook da Asaas"):
+            self.assertIn(rota, frase)
+        self.assertIn("`asaas-access-token`", descricao)
+        self.assertIn("**Pagamentos**", descricao)
+        self.assertIn("502 `payment_gateway_error`", descricao)

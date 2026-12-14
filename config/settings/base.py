@@ -202,8 +202,9 @@ SPECTACULAR_SETTINGS = {
         "API para gerenciar pessoas profissionais de saúde e as consultas marcadas com elas.\n\n"
         "**Autenticação**: obtenha um token em `POST /api/v1/auth/token/` e envie o token de "
         "acesso no cabeçalho `Authorization: Bearer <token de acesso>`. O token de acesso vale "
-        "15 min; renove em `POST /api/v1/auth/token/refresh/`. Só o health, as rotas de token e "
-        "esta documentação dispensam token.\n\n"
+        "15 min; renove em `POST /api/v1/auth/token/refresh/`. Só o health, as rotas de token, "
+        "esta documentação e o webhook da Asaas dispensam o token de acesso; o webhook usa o "
+        "próprio token, cadastrado no painel da Asaas, no cabeçalho `asaas-access-token`.\n\n"
         "**Erros**: toda resposta de erro usa o envelope "
         '`{"error": {"code", "message", "details", "request_id"}}`. O `request_id` também volta '
         "no cabeçalho `X-Request-ID` e liga a resposta ao log. A única exceção é o 503 do health, "
@@ -215,7 +216,12 @@ SPECTACULAR_SETTINGS = {
         "por IP sem token e 1000 pedidos por hora por conta. Acima do limite, a resposta é 429 "
         "`throttled` no envelope, com o cabeçalho `Retry-After`.\n\n"
         "**Paginação**: as listas devolvem `count`, `next`, `previous` e `results`, com 20 itens "
-        "por página; `page_size` escolhe até 100. Página inexistente responde 404."
+        "por página; `page_size` escolhe até 100. Página inexistente responde 404.\n\n"
+        "**Pagamentos**: as cobranças das consultas são criadas na Asaas, com a divisão entre a "
+        "pessoa profissional e a Lacrei Saúde. Por padrão, a API usa um simulador (mock) que "
+        "não chama a rede; o sandbox da Asaas é opcional e ligado por configuração. Se a Asaas "
+        "falhar, recusar o pedido ou não responder em 10 s, a resposta é 502 "
+        "`payment_gateway_error` no envelope e nada muda na API."
     ),
     # Versão das rotas, não do código; o commit publicado aparece no `version` do health.
     "VERSION": "v1",
