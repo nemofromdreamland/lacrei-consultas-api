@@ -564,6 +564,22 @@ exata do Python.
   depois da última espera.
 - **Origem:** Claude Code, `/code-review` do PR #9
 
+### E-032 — Teste do 502 falhava quando o `request_id` continha "400"
+- **Data / spec:** 2026-12-14 · 006
+- **Sintoma:** na suíte inteira antes do push das correções da revisão do PR #9,
+  `test_falha_recusa_e_tempo_esgotado_502_sem_gravar` (`test_criar_cobranca.py`) falhou com
+  `'400' unexpectedly found`; rodado de novo sozinho, passou. O `request_id` daquela execução era
+  `14000cd5-...`.
+- **Causa raiz:** o teste procurava os termos proibidos (`asaas`, `pay_`, `cus_`, o status `400`
+  da Asaas e o nome da exceção) no corpo inteiro da resposta, que inclui o `request_id`, um UUID
+  aleatório. Um UUID contém `400` em cerca de 0,7% das execuções. O defeito era do teste, não da
+  API (commit `a91b058`).
+- **Correção:** o teste procura os termos no envelope com o `request_id` zerado; `code`,
+  `message` e `details` continuam conferidos, então nenhuma verificação foi afrouxada.
+- **Como evitar:** ao procurar números ou trechos curtos numa resposta, excluir os campos
+  gerados ao acaso (ids, `request_id`, datas).
+- **Origem:** Claude Code, suíte inteira antes do push
+
 ### Desvios do `tasks.md` na spec 002
 1. **Contrato `texto.md`:** citava "Este campo não pode ser em branco." como a mensagem do DRF
    para campo vazio, mas a tradução pt-BR do DRF 3.18 é "Este campo pode não estar em branco."

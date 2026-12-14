@@ -530,3 +530,5 @@ achados 2, 4, 5 e 6 como melhorias (M-041 a M-044), sem mudar código.
   - Commit: `fix(pagamentos): prazo da Asaas começa depois da trava`
 - [X] T050 Registrar sem mudar código os achados 2, 4, 5 e 6 da revisão: remarcação com cobrança ativa (M-041, ADR 0035, `docs/ASAAS.md`), evento sem `payment` (M-042), cobrança remota órfã quando o banco recusa a gravação (M-043, ADR 0035) e órfã já paga (M-044, ADR 0035)
   - Commit: `docs(pagamentos): limites conhecidos da revisão do PR #9 (M-041 a M-044)`
+- [X] T051 Corrigir o falso positivo intermitente de `test_falha_recusa_e_tempo_esgotado_502_sem_gravar`: procurar os termos proibidos sem o `request_id` aleatório (E-032); README com a contagem de 722 testes
+  - Commits: `test(pagamentos): termos proibidos do 502 sem o request_id aleatório` e `docs(readme): contagem de testes depois da revisão do PR #9`

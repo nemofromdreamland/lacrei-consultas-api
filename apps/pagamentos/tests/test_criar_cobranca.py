@@ -4,6 +4,7 @@ Sempre com o mock (`ASAAS_AMBIENTE=mock` em config/settings/test.py): nenhum tes
 Falha, recusa e tempo esgotado da Asaas são simulados nos métodos do `GatewayMock`.
 """
 
+import json
 import uuid
 from datetime import timedelta
 from decimal import Decimal
@@ -251,7 +252,8 @@ class CriarCobrancaTests(ClienteAutenticadoMixin, EnvelopeAssertionsMixin, APITe
                 erro = self.assertEnvelope(response, 502, "payment_gateway_error")
                 self.assertEqual(erro["message"], MENSAGENS["payment_gateway_error"])
                 self.assertIsNone(erro["details"])
-                texto = response.content.decode("utf-8").lower()
+                # Sem o `request_id`: um UUID aleatório pode conter "400" (E-032).
+                texto = json.dumps({**erro, "request_id": None}, ensure_ascii=False).lower()
                 for proibido in ("asaas", "pay_", "cus_", "400", type(falha).__name__.lower()):
                     self.assertNotIn(proibido, texto)
                 self.assertNenhumaCobranca()
