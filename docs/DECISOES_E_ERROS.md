@@ -823,4 +823,7 @@ princípio ou seção ou amplia regra; PATCH só esclarece redação.
 
 ## Uso de IA
 
-<!-- o que cada agente fez, onde o humano corrigiu ou decidiu diferente -->
+O que cada agente fez, as falhas que a IA gerou, como foram corrigidas e onde a pessoa
+responsável decidiu diferente estão na seção
+[Uso de IA e Refatoração do README](../README.md#uso-de-ia-e-refatoração), com links para os
+erros desta página.

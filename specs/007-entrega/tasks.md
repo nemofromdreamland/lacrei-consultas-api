@@ -185,7 +185,7 @@ PR, ADR) que leva à fonte registrada. A revisão humana fecha a história na Ph
   concluída na T016, depois da revisão humana (FR-006, R10, data-model "Estados da seção").
   Commit
   `docs(readme): rascunho da seção Uso de IA e Refatoração`.
-- [ ] T006 [US1] Na seção "Uso de IA" de `docs/DECISOES_E_ERROS.md`, trocar o comentário vazio
+- [X] T006 [US1] Na seção "Uso de IA" de `docs/DECISOES_E_ERROS.md`, trocar o comentário vazio
   `<!-- o que cada agente fez, onde o humano corrigiu ou decidiu diferente -->` por uma frase com
   link para a seção "Uso de IA e Refatoração" do README, sem duplicar o texto (FR-008). Depende da
   T005. Commit `docs(decisoes): seção Uso de IA aponta para o README`.
