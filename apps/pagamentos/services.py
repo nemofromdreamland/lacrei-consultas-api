@@ -1,16 +1,55 @@
 """Regras de negócio dos pagamentos (spec 006; data-model.md "Serviços").
 
-Funções testáveis sem HTTP, com `agora` injetável (padrão `timezone.now()`). Valores sempre em
-`Decimal`, com a conta feita em centavos inteiros (nunca `float`).
+Funções testáveis sem HTTP, com `agora` injetável (padrão `timezone.now()`) e gateway
+injetável (padrão `obter_gateway()`, uma instância por pedido). Valores sempre em `Decimal`, com a
+conta feita em centavos inteiros (nunca `float`).
+
+Travas (research.md R7): criar trava só a linha da consulta; cancelar e o webhook travam só a
+linha da cobrança. Nenhum caminho trava uma cobrança e depois uma consulta, então não há impasse.
+
+Logs (R13): só identificadores, operação, tipo do erro e resultado; nunca CPF/CNPJ, nome, link de
+pagamento, chave, token ou corpo da Asaas.
 """
 
+import contextlib
+import logging
+import uuid
 from datetime import date, datetime, timedelta
 from decimal import Decimal
+from typing import Any
 from zoneinfo import ZoneInfo
 
+from django.conf import settings
+from django.db import IntegrityError, transaction
 from django.utils import timezone
+from rest_framework.exceptions import ValidationError
 
+from apps.consultas.models import Consulta, SituacaoConsulta
+from apps.core.exceptions import ConflictError, GatewayError
 from apps.pagamentos.constants import DIAS_ATE_VENCIMENTO
+from apps.pagamentos.gateway import obter_gateway
+from apps.pagamentos.gateway.porta import (
+    CobrancaRemotaInexistente,
+    GatewayFalhou,
+    GatewayPagamentos,
+    PedidoCobranca,
+)
+from apps.pagamentos.models import SITUACOES_ATIVAS, Cobranca, ContaRecebimento
+
+logger = logging.getLogger("api.pagamentos")
+
+# Mensagens exatamente como em contracts/erros.md e contracts/cobrancas.md.
+MENSAGEM_CONSULTA_INEXISTENTE = "Consulta não encontrada."
+MENSAGEM_CONSULTA_CANCELADA_COBRANCA = "Esta consulta está cancelada e não pode receber cobrança."
+MENSAGEM_CONSULTA_INICIADA_COBRANCA = "Esta consulta já começou e não pode receber cobrança."
+MENSAGEM_SEM_CONTA = (
+    "A pessoa profissional desta consulta não tem conta de recebimento. "
+    "Cadastre a conta antes de cobrar."
+)
+MENSAGEM_COBRANCA_ATIVA = "Esta consulta já tem cobrança pendente ou paga."
+
+# Restrição parcial do banco: no máximo uma cobrança pendente ou paga por consulta (FR-002).
+RESTRICAO_COBRANCA_ATIVA = "cobranca_uma_ativa_por_consulta"
 
 # Fuso das datas de vencimento e pagamento (research.md R12).
 FUSO_VENCIMENTO = ZoneInfo("America/Sao_Paulo")
@@ -41,3 +80,138 @@ def calcular_vencimento(inicio_consulta: datetime, agora: datetime) -> date:
     dia_da_consulta = timezone.localdate(inicio_consulta, timezone=FUSO_VENCIMENTO)
     vencimento = min(hoje + timedelta(days=DIAS_ATE_VENCIMENTO), dia_da_consulta)
     return max(vencimento, hoje)
+
+
+def _travar_consulta(consulta_id: uuid.UUID) -> Consulta:
+    """Relê a consulta com trava; inexistente → 400 do campo `consulta`.
+
+    Sem `select_related` (armadilha 5): no PostgreSQL, `FOR UPDATE` sem `OF` travaria também a
+    linha da pessoa profissional e quebraria a ordem das travas da 004.
+    """
+    consulta = Consulta.objects.select_for_update().filter(pk=consulta_id).first()
+    if consulta is None:
+        raise ValidationError({"consulta": [MENSAGEM_CONSULTA_INEXISTENTE]})
+    return consulta
+
+
+def _verificar_cobravel(consulta: Consulta, agora: datetime) -> ContaRecebimento:
+    """Confere, nesta ordem, o que impede a cobrança (409) e devolve a conta de recebimento."""
+    if consulta.situacao == SituacaoConsulta.CANCELADA:
+        raise ConflictError({"consulta": [MENSAGEM_CONSULTA_CANCELADA_COBRANCA]})
+    if consulta.inicio <= agora:
+        raise ConflictError({"consulta": [MENSAGEM_CONSULTA_INICIADA_COBRANCA]})
+    # Lida sem trava, depois da trava da consulta (armadilha 5).
+    conta = ContaRecebimento.objects.filter(profissional_id=consulta.profissional_id).first()
+    if conta is None:
+        raise ConflictError({"consulta": [MENSAGEM_SEM_CONTA]})
+    if Cobranca.objects.filter(consulta=consulta, situacao__in=SITUACOES_ATIVAS).exists():
+        raise ConflictError({"consulta": [MENSAGEM_COBRANCA_ATIVA]})
+    return conta
+
+
+def _e_restricao_de_cobranca_ativa(erro: IntegrityError) -> bool:
+    diagnostico = getattr(erro.__cause__, "diag", None)
+    return getattr(diagnostico, "constraint_name", None) == RESTRICAO_COBRANCA_ATIVA
+
+
+def criar_cobranca(
+    dados: dict[str, Any],
+    agora: datetime | None = None,
+    gateway: GatewayPagamentos | None = None,
+) -> Cobranca:
+    """Cria a cobrança na Asaas e só então a grava (FR-001 a FR-003, FR-007, FR-009; R7).
+
+    `dados`: `consulta` (instância ou UUID), `valor`, `forma_pagamento` e `cpf_cnpj_pagador`,
+    já validados pelo serializer. O documento só é passado à porta, nunca gravado (FR-032).
+
+    Sob a trava da consulta: 409 se cancelada, já iniciada, sem conta de recebimento ou com
+    cobrança ativa (nessa ordem, sem chamar a Asaas). Depois, a porta na ordem `criar_cliente` →
+    `buscar_cobranca_por_referencia` → (`cancelar_cobranca` da órfã) → `criar_cobranca`. A
+    referência `"<consulta>.<n>"` é determinística: depois de um tempo esgotado, a próxima
+    tentativa usa a mesma e remove a órfã. Qualquer falha da porta → `GatewayError` (502), nada
+    gravado.
+    """
+    consulta_id = getattr(dados["consulta"], "pk", dados["consulta"])
+    gateway = gateway or obter_gateway()
+    with transaction.atomic():
+        consulta = _travar_consulta(consulta_id)
+        # O relógio é lido depois da trava: a espera não conta a favor (E-018).
+        agora = agora or timezone.now()
+        conta = _verificar_cobravel(consulta, agora)
+
+        valor = dados["valor"]
+        percentual = settings.PAGAMENTOS_PERCENTUAL_PROFISSIONAL
+        valor_profissional, valor_lacrei = calcular_divisao(valor, percentual)
+        vencimento = calcular_vencimento(consulta.inicio, agora)
+        numero = Cobranca.objects.filter(consulta=consulta).count() + 1
+        referencia = f"{consulta.pk}.{numero}"
+
+        operacao = "criar_cliente"
+        falha: str | None = None
+        try:
+            cliente_id = gateway.criar_cliente(
+                consulta.nome_social_pessoa_atendida, dados["cpf_cnpj_pagador"]
+            )
+            operacao = "buscar_cobranca_por_referencia"
+            orfa = gateway.buscar_cobranca_por_referencia(referencia)
+            if orfa is not None:
+                operacao = "cancelar_cobranca"
+                # Já removida na Asaas: o resultado desejado já existe (R6).
+                with contextlib.suppress(CobrancaRemotaInexistente):
+                    gateway.cancelar_cobranca(orfa.id)
+            operacao = "criar_cobranca"
+            remota = gateway.criar_cobranca(
+                PedidoCobranca(
+                    cliente_id=cliente_id,
+                    forma=dados["forma_pagamento"],
+                    valor=valor,
+                    vencimento=vencimento,
+                    referencia=referencia,
+                    carteira=conta.carteira,
+                    valor_profissional=valor_profissional,
+                )
+            )
+        except GatewayFalhou as erro:
+            falha = type(erro).__name__
+        if falha is not None:
+            # Fora do `except`: nenhuma exceção da porta fica presa ao 502.
+            logger.warning(
+                "Falha ao criar cobrança na Asaas. consulta=%s operacao=%s erro=%s",
+                consulta.pk,
+                operacao,
+                falha,
+            )
+            raise GatewayError()
+
+        conflito = False
+        try:
+            with transaction.atomic():
+                cobranca = Cobranca.objects.create(
+                    consulta=consulta,
+                    referencia=referencia,
+                    valor=valor,
+                    forma_pagamento=dados["forma_pagamento"],
+                    percentual_profissional=percentual,
+                    valor_profissional=valor_profissional,
+                    valor_lacrei=valor_lacrei,
+                    carteira_profissional=conta.carteira,
+                    vencimento=vencimento,
+                    link_pagamento=remota.link,
+                    asaas_id=remota.id,
+                    asaas_cliente_id=cliente_id,
+                )
+        except IntegrityError as erro:
+            if not _e_restricao_de_cobranca_ativa(erro):
+                raise
+            conflito = True
+        if conflito:
+            # Segunda garantia (R7): um caminho sem a trava esbarra na restrição do banco.
+            raise ConflictError({"consulta": [MENSAGEM_COBRANCA_ATIVA]})
+
+    logger.info(
+        "cobranca_criada cobranca=%s consulta=%s asaas_id=%s",
+        cobranca.pk,
+        consulta.pk,
+        cobranca.asaas_id,
+    )
+    return cobranca
