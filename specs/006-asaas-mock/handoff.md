@@ -114,6 +114,43 @@
     falha. A suíte inteira leva cerca de 4 a 6 min. Nunca duas execuções ao mesmo tempo.
   - Próximos números livres: ADR **0033** (previstos 0033 a 0039), **E-029**, **M-031**
     (previstas M-031 a M-036; a M-035 é o limite de corpo JSON).
+- **Validação pelo quickstart (T039, 2026-12-14, Claude Code, sessão 7):** passos 1 a 6 com o
+  mock, Docker Compose 2.39.2, das 13:40 às 13:49 (9 min, incluindo 6 min da suíte com
+  cobertura). Nenhum passo falhou; nenhum erro novo.
+  1. `ruff check` e `ruff format --check` limpos; `coverage run manage.py test`: **714 testes, OK
+     em 364 s**, `coverage report` **99%** no TOTAL; `spectacular --validate --fail-on-warn` sem
+     aviso (12 caminhos).
+  2. `docker compose build web` em 28 s; `docker compose up --build -d` até o health 200 em
+     **10 s**, com `Applying pagamentos.0001_initial... OK`. O `.env` local ganhou
+     `ASAAS_WEBHOOK_TOKEN` gerado com `secrets.token_urlsafe(32)` e gravado sem exibir (o `.env`
+     não é versionado; nenhuma outra linha mudou).
+  3. Passos 2 a 5 por script com os `curl` do quickstart (conta da API própria, senha aleatória,
+     nada exibido), em **39 s**: cobrança sem conta 409 com o motivo da conta; conta 201, repetida
+     409, `DELETE` 405; cobrança 201 com `pendente`, `pix`, 80%, 79.99/20.00, vencimento
+     `min(hoje+3, dia da consulta)`, link `.invalid`, `pay_mock_` e sem CPF; repetida 409; CPF
+     `111.111.111-11` 400 com `CPF ou CNPJ inválido.` sem o valor; valores 9.99, 5000.01 e 10.001,
+     forma `cartao` e campo a mais 400; sem `Authorization` 401. Webhook 200 → `paga` com a data
+     de hoje; 5 repetições 200 sem mudar `atualizado_em`; sem cabeçalho, token errado, token no
+     corpo e só JWT → 401 sem mudança; `PAYMENT_OVERDUE`, evento de outro tipo e `payment.id`
+     desconhecido → 200 sem mudança; `{}` 400; não JSON 400 `parse_error`; 70 chamadas seguidas:
+     70 × 200, 0 × 429. Lista `?situacao=paga` traz a cobrança; `DELETE` da paga 409; segunda
+     consulta: cobrança 201, `DELETE` 204, busca `cancelada`, segundo `DELETE` 409, nova cobrança
+     201, `DELETE` da consulta (004) 204 e a cobrança continua `pendente`.
+     Observação: a única "falha" do script foi a comparação da mensagem do CPF pelo `print` do
+     Python no console do Windows (cp1252 troca o `á`); conferida de novo dentro do Python, a
+     mensagem é exatamente `CPF ou CNPJ inválido.`.
+  4. SC-010 nos logs do contêiner: `grep -c 52998224725` → 0, `529.982.247-25` → 0, o token do
+     webhook → 0; as 83 linhas de `api.pagamentos` só têm ids, tipo e resultado.
+  5. Passo 6, `docker compose run --rm -e <variável> web python manage.py check`: `producao`,
+     `sandbox` sem chave, token `curto` e percentual `100` → código 1, com a mensagem que nomeia
+     a variável e sem repetir o valor.
+  6. SC-001: o ciclo do `docs/ASAAS.md` levou 10 s de subida + 39 s de chamadas por script; uma
+     pessoa copiando os blocos leva mais, mas os blocos são os mesmos do quickstart.
+  - **Passo 7 (sandbox) pendente, da pessoa responsável**, pelo `docs/ASAAS.md`, seção "Sandbox
+    da Asaas": exige login no sandbox; o fechamento pelo webhook exige o Render com o código da
+    006, ou seja, depois do merge. Inclui conferir a faixa R$ 10,00 a R$ 5.000,00.
+  - O serviço ficou no ar (`docker compose up -d`); contas da API `qs006_*` criadas no banco de
+    desenvolvimento local pelo script.
 - **Comandos para retomar:**
 
   ```bash
