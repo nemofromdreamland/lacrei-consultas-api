@@ -1,46 +1,51 @@
 # Handoff da spec 006-asaas-mock
 
-- **Agente e data/hora:** Claude Code (Opus 5.5), 2026-12-14 (décima sessão da 006; sétima e
-  última de `/speckit-implement`, sessão 7 de 7: T033 a T041, mais T042 a T047).
-- **Branch e último commit:** `006-asaas-mock`, **sem upstream** até o push (no primeiro push,
-  `git push -u origin 006-asaas-mock`). `origin/main` sem commit novo desde a base da branch
-  (`9d6270d`): rebase sem conflito. Último commit antes deste handoff: `33161bb`
-  docs(readme): contagem final de testes da spec 006. Commits desta sessão, um por tarefa:
-  `575fa1d` T033 · `1368e88` T034 · `7d64ab2` T035 · `c857769` T042 · `2cb0257` T036 ·
-  `749854c` T037 · `a1665b9` T038 · `e2d8428` T039 · `6567b8e` T040 (convergência) ·
-  `96837c0` T043 · `c79f974` T044 · `1cebc91` T045 · `da2b6fc` T046 · `9eab225` T047 ·
-  `33161bb` contagem do README.
-- **Concluído nesta sessão (IDs de tasks.md):** T033 a T047, todas `[X]`. Spec 006 completa no
-  código e na documentação; falta só push, PR e o passo 7 do quickstart (sandbox).
-- **Em andamento:** nada. Árvore limpa depois do commit deste handoff.
-- **Próxima tarefa:** com confirmação da pessoa responsável: push, PR (texto pronto: o que
-  mudou, como testar por `curl`, Definição de Pronto) e `docs/ROADMAP.md` com 006 "em revisão" e
-  o link do PR. Depois do merge: passo 7 do quickstart (sandbox, pela pessoa responsável, pelo
-  `docs/ASAAS.md`, seção "Sandbox da Asaas"), incluindo conferir a faixa R$ 10,00 a R$ 5.000,00.
-- **Estado de testes e lint:** suíte inteira com cobertura: **718 testes, OK, código de saída
-  0** (224 s); `coverage report` **99%** no TOTAL (mínimo 70% no `fail_under`; o SC-002 pede
-  85%). `ruff check` e `ruff format --check` limpos; `spectacular --validate --fail-on-warn` sem
-  aviso; `makemigrations --check --dry-run` sem mudanças. Todos os arquivos tocados com
-  `i/lf w/lf`. Busca de segredos (SC-007) no `git log -p origin/main..HEAD` e na árvore: só nomes
-  de variável (`CHAVE_FICTICIA`, `TOKEN_WEBHOOK_TESTE`, `self._chave`) e o endereço de produção
-  da Asaas só em `.md` que o cita como proibido (research R1.1, tasks.md).
+- **Agente e data/hora:** Claude Code (Opus 5.5), 2026-12-14 (décima primeira sessão da 006:
+  revisão, merge e deploy do PR #9; fechamento na branch `006-fechamento`).
+- **Branch e último commit:** spec mergeada na `main` pelo PR #9 (merge commit `d22d9e1`,
+  2026-12-14, `gh pr merge 9 --merge`); a branch `006-asaas-mock` continua na origin, não
+  apagada. Este handoff e o `docs/ROADMAP.md` com a 006 "concluída" estão na branch
+  `006-fechamento`, criada a partir da `main` em `d22d9e1`.
+- **Concluído nesta sessão (IDs de tasks.md):**
+  - Push da branch (até então sem upstream), PR #9 aberto e `docs/ROADMAP.md` com 006 "em
+    revisão" (`4f7e27e`).
+  - `/code-review` no nível high do PR #9: 6 achados. Por decisão da pessoa responsável, os
+    achados 1 e 3 foram corrigidos e os achados 2, 4, 5 e 6 viraram melhorias (Phase 10 do
+    `tasks.md`): T048 `4894dff` (E-030, M-040: pagamento de cobrança vencida já substituída
+    responde 200 com aviso `resultado=conflito`, em vez de 500); T049 `90bedb3` (E-031: gateway
+    criado depois da trava); T050 `d1f6fa6` (M-041 a M-044, ADR 0035, `docs/ASAAS.md`); T051
+    `a259ce2` (E-032: falso positivo intermitente do teste do 502 por causa do `request_id`) e
+    `9c03902` (README com 722 testes).
+  - Revisão contra a checklist da pessoa responsável, sem pendência: `apps/profissionais/` e
+    `apps/consultas/` intactos; `pyproject.toml` e `poetry.lock` sem mudança; arquivos
+    compartilhados só os do plan (`config/env.py`, `config/settings/base.py`,
+    `config/settings/test.py`, `.env.example`, `config/urls.py`), em commits próprios; nenhum
+    segredo real (o prefixo da chave só com valores fictícios; o host de produção da Asaas só em
+    `research.md` e `tasks.md`, como proibido); 7 ADRs novos (0033 a 0039), todos com "Do que
+    abrimos mão". O link de pagamento é gravado e devolvido, como a spec manda; só o log o
+    proíbe.
+  - CI do PR verde em `9c03902` (722 testes, 99%). Merge em `d22d9e1`.
+  - Job `deploy` da execução 49373756151 verde (19:33:07 a 19:34:40 UTC, 1 min 33 s):
+    `Applying pagamentos.0001_initial... OK`, tabela de cache, `Banco conferido: collation
+    pt-BR-x-icu disponível.`, gancho do Render e conferência de fumaça.
+  - Conferido em produção depois do deploy: `GET /api/v1/health/` → 200
+    `{"status":"ok","database":"ok","environment":"production","version":"d22d9e1ec69897ab5d57f4c3f3172c85c96c4b85"}`;
+    `POST /api/v1/webhooks/asaas/` com `{}` e sem token → 401 (o Render ainda não tem
+    `ASAAS_WEBHOOK_TOKEN`).
+- **Em andamento:** nada no código. PR de fechamento (`006-fechamento`: este handoff e o ROADMAP)
+  aguardando confirmação da pessoa responsável para push e merge.
+- **Próxima tarefa:** passo 7 do quickstart (sandbox da Asaas), **feito pela pessoa
+  responsável**, pelo `docs/ASAAS.md`, seção "Sandbox da Asaas", com o agente guiando um passo
+  por mensagem. Inclui configurar `ASAAS_WEBHOOK_TOKEN` no Render, fechar o ciclo pelo webhook e
+  conferir a faixa R$ 10,00 a R$ 5.000,00. Nunca pedir nem aceitar chave ou token colados na
+  conversa. Depois, a próxima spec do `docs/ROADMAP.md` (007, opcional).
+- **Estado de testes e lint:** `main` em `d22d9e1`: CI verde (lint, test, build, deploy); 722
+  testes, OK; cobertura 99% no TOTAL. Local, `ruff check` e `ruff format --check` limpos.
 - **Arquivos compartilhados alterados na spec (todos previstos no plan, commits separados):**
   `config/env.py` (T007), `config/settings/base.py` (T008, T011, T032), `config/settings/test.py`
-  (T009), `.env.example` (T010), `config/urls.py` (T021). Nesta sessão: nenhum. Nada em
-  `pyproject.toml`, `poetry.lock`, `docker*`, `Dockerfile`, `.github/**`, `apps/profissionais/`
-  ou `apps/consultas/`.
-- **Testes existentes alterados:** na spec, as mudanças autorizadas pelo FR-031 (`ROTAS_PUBLICAS`
-  ganhou `webhook_asaas` na T026; contagem de operações protegidas 12 → 21 em `test_schema.py`).
-  Nesta sessão, com autorização da pessoa responsável: o comentário acima de `ROTAS_PUBLICAS`
-  (T042, só o comentário) e, na T047, os testes do gateway e dos serviços deixaram de citar
-  `situacao_asaas` e `removida`. Testes novos: T044 (1), T045 (2), T047 (1).
-- **Decisões tomadas nesta sessão (todas registradas):** M-037 (redirecionamento do `urlopen`
-  repete a chave, sem mudar código); desvios da 006 em `docs/DECISOES_E_ERROS.md` (log do webhook
-  só no serviço, resultado `desconhecida`, mensagem própria do corpo sem identificador, campo
-  desconhecido → 400, mensagens dos filtros, schema, T042); E-029 (`UUIDEmTextoField`); M-038
-  (`PUT` de conta no schema); regras do teste de segredos no ADR 0037. Do converge: prazo de 10 s
-  vale por operação de rede, documentado no ADR 0033 e na M-039 sem mudar código; campos sem uso
-  da porta removidos (T047). Nenhuma decisão pendente de ADR.
+  (T009), `.env.example` (T010), `config/urls.py` (T021). Na revisão: nenhum.
+- **Decisões tomadas que ainda não viraram ADR:** nenhuma. As correções da revisão estão em
+  E-030 a E-032, nos ADRs 0035 e 0036 e nas melhorias M-040 a M-044.
 - **Problemas abertos e armadilhas:**
   - As 12 armadilhas no topo do `tasks.md` continuam valendo.
   - **Para a T033 (`docs/ASAAS.md`) e o README:** o `test_repositorio_nao_versiona_chave_nem_token_reais`
@@ -72,8 +77,9 @@
     `DJANGO_SETTINGS_MODULE=config.settings.test` e `load_env_file`.
   - Ao conferir a suíte, use o código de saída do comando de teste; `| grep` com `&&` mascara
     falha. A suíte inteira leva cerca de 4 a 6 min. Nunca duas execuções ao mesmo tempo.
-  - Próximos números livres: ADR **0033** (previstos 0033 a 0039), **E-029**, **M-031**
-    (previstas M-031 a M-036; a M-035 é o limite de corpo JSON).
+  - Próximos números livres: ADR **0040**, **E-033**, **M-045**.
+  - **Remarcação de consulta cobrada** (M-041): a cobrança não acompanha a troca de
+    profissional ou de data; o `docs/ASAAS.md` orienta cancelar a cobrança antes de remarcar.
 - **Validação pelo quickstart (T039, 2026-12-14, Claude Code, sessão 7):** passos 1 a 6 com o
   mock, Docker Compose 2.39.2, das 13:40 às 13:49 (9 min, incluindo 6 min da suíte com
   cobertura). Nenhum passo falhou; nenhum erro novo.
@@ -114,7 +120,8 @@
 - **Comandos para retomar:**
 
   ```bash
-  git switch 006-asaas-mock && git status && git log --oneline -5
+  git switch main && git pull --ff-only && git log --oneline -3
+  curl -s https://lacrei-consultas-api.onrender.com/api/v1/health/   # 200 com o version do último merge (a primeira chamada leva ~50 s se o serviço dormiu)
   docker compose up -d db
-  poetry run python manage.py test --noinput > /tmp/suite.txt 2>&1; echo "exit=$?"; tail -4 /tmp/suite.txt   # esperado: 718 testes, OK, exit=0
+  poetry run python manage.py test --noinput > /tmp/suite.txt 2>&1; echo "exit=$?"; tail -4 /tmp/suite.txt   # esperado: 722 testes, OK, exit=0
   ```
