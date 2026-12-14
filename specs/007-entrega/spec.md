@@ -211,8 +211,10 @@ passa uma requisição autenticada até a resposta de erro no envelope padrão.
 - **Origem da falha nem sempre é a IA**: vários E-0xx têm origem no ambiente, na plataforma ou
   numa dependência (por exemplo, E-003, E-013, E-016, E-022); a seção de IA cita como "falha
   gerada pela IA" só os que têm um agente como origem ou coautor (FR-005).
-- **Categoria ou agente sem registro**: em 14/12/2026 nenhum E-0xx tem o Codex como origem, e
-  não há caso de tipagem registrado; a seção diz isso, em vez de preencher com exemplo.
+- **Categoria ou agente sem registro**: em 14/12/2026 nenhum E-0xx tem o Codex como origem; a
+  seção diz isso, em vez de preencher com exemplo. A categoria tipagem tem um caso, o E-029
+  (inteiro aceito no lugar de UUID), classificado no plano (research R1) e confirmado pela pessoa
+  responsável na revisão.
 - **Número que mudou**: contagens (testes, cobertura, ADRs, tempos medidos) citadas nos textos
   novos têm de ser iguais às da última CI ou da fonte citada no dia do PR.
 - **Revisão da pessoa responsável não chega a tempo**: o PR não é aberto como pronto com a seção
