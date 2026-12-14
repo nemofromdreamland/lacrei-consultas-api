@@ -328,7 +328,7 @@ passa uma requisição autenticada até a resposta de erro no envelope padrão.
   **Feita em 14/12/2026**: a pessoa responsável respondeu os 4 pontos ao agente (Claude Code)
   e mandou aprovar; o agente aplicou as respostas e marcou a tarefa por pedido dela (registro no
   `handoff.md`).
-- [ ] T016 [US1] Só depois de a T015 estar marcada pela pessoa responsável: incorporar as notas da
+- [X] T016 [US1] Só depois de a T015 estar marcada pela pessoa responsável: incorporar as notas da
   revisão em `README.md`, se ela não editou direto; confirmar que o marcador `<!-- REVISÃO ... -->`
   saiu e que a seção continua em cerca de 40 linhas, com as 4 partes; registrar em
   `specs/007-entrega/handoff.md` a data da revisão e o que mudou (R10). Se a T015 não estiver

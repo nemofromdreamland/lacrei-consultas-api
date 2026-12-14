@@ -31,8 +31,9 @@
   cabeçalho do arquivo manda nunca apagar, e o texto já está na `main` desde o PR #7); o
   histórico do Git não foi reescrito. As Clarifications e o research da 007 guardam a decisão
   anterior como histórico.
-- **Próxima tarefa:** T016 (conferir que a revisão está incorporada: marcador fora, seção com
-  cerca de 40 linhas e 4 partes; hoje são 41 linhas), depois T017 a T020. A linha do PR fica
+- **T016 (14/12/2026):** conferido no `README.md` (commit `4ffc164`): marcador `<!-- REVISÃO ... -->`
+  ausente; seção "Uso de IA e Refatoração" com 40 linhas e as 4 partes, sem citar o E-028.
+- **Próxima tarefa:** T017 (bloco "Para quem avalia"), depois T018 a T020. A linha do PR fica
   "Seção 'Uso de IA e Refatoração' revisada pela pessoa responsável em 14/12/2026".
 - **Estado de testes e lint:** `ruff check` e `ruff format --check` limpos;
   `apps.pagamentos.tests.test_transversal` OK (7 testes) no fechamento de cada tarefa;
