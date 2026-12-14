@@ -27,8 +27,10 @@ from apps.core.schema import exemplo_de_erro, resposta_de_erro
 from apps.pagamentos.autenticacao import TokenWebhookAsaas
 from apps.pagamentos.fields import MENSAGEM_CPF_CNPJ_INVALIDO
 from apps.pagamentos.filtros import (
+    MENSAGEM_SITUACAO_INVALIDA,
     MENSAGEM_UUID_INVALIDO,
     FiltroPagamentos,
+    FiltrosCobrancasSerializer,
     FiltrosContasSerializer,
 )
 from apps.pagamentos.models import Cobranca, ContaRecebimento
@@ -232,6 +234,29 @@ COBRANCA_RECUSADA = resposta_de_erro(
         exemplo_de_erro("Cobrança ativa", "conflict", {"consulta": [MENSAGEM_COBRANCA_ATIVA]}, 409),
     ],
 )
+FILTRO_COBRANCAS_INVALIDO = resposta_de_erro(
+    "Filtro inválido ou parâmetro repetido (`validation_error`). Parâmetro vazio é ignorado.",
+    [
+        exemplo_de_erro(
+            "Consulta fora do formato",
+            "validation_error",
+            {"consulta": [MENSAGEM_UUID_INVALIDO]},
+            400,
+        ),
+        exemplo_de_erro(
+            "Situação inválida",
+            "validation_error",
+            {"situacao": [MENSAGEM_SITUACAO_INVALIDA]},
+            400,
+        ),
+        exemplo_de_erro(
+            "Parâmetro repetido",
+            "validation_error",
+            {"situacao": [MENSAGEM_PARAMETRO_REPETIDO]},
+            400,
+        ),
+    ],
+)
 FALHA_DA_ASAAS = resposta_de_erro(
     "A Asaas não respondeu em 10 s, respondeu com erro ou recusou o pedido "
     "(`payment_gateway_error`). `details` é `null` e nada muda na API.",
@@ -240,6 +265,16 @@ FALHA_DA_ASAAS = resposta_de_erro(
 
 
 @extend_schema_view(
+    list=extend_schema(
+        summary="Listar cobranças",
+        description=(
+            "Lista as cobranças, inclusive as canceladas, 20 por página (`page_size` até 100), "
+            "da mais recente para a mais antiga. Filtros: consulta (`consulta`) e situação "
+            "(`situacao`: `pendente`, `paga`, `vencida`, `cancelada` ou `estornada`)."
+        ),
+        parameters=[FiltrosCobrancasSerializer],
+        responses={200: CobrancaSerializer, 400: FILTRO_COBRANCAS_INVALIDO},
+    ),
     create=extend_schema(
         summary="Gerar a cobrança de uma consulta",
         description=(
@@ -262,10 +297,14 @@ FALHA_DA_ASAAS = resposta_de_erro(
         description="Cobrança cancelada também é encontrada, com `situacao` igual a `cancelada`.",
     ),
 )
-class CobrancaViewSet(mixins.RetrieveModelMixin, viewsets.GenericViewSet):
+class CobrancaViewSet(mixins.RetrieveModelMixin, mixins.ListModelMixin, viewsets.GenericViewSet):
     # Sem PUT e PATCH (405): para mudar valor ou forma, cancele e peça outra cobrança.
     serializer_class = CobrancaSerializer
-    queryset = Cobranca.objects.all()
+    filter_backends = [FiltroPagamentos]
+    filtros_serializer = FiltrosCobrancasSerializer
+    pagination_class = PaginacaoPadrao
+    # Mais recente primeiro; o id desempata, para a paginação não repetir nem pular.
+    queryset = Cobranca.objects.order_by("-criado_em", "id")
 
     def create(self, request, *args, **kwargs):
         pedido = PedidoCobrancaSerializer(data=request.data)
