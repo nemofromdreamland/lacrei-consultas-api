@@ -306,7 +306,7 @@ a resposta da pessoa profissional na rota da 003 continua igual.
 
 ## Phase 7: Concorrência e transversal (etapas 11 e 12)
 
-- [ ] T029 Criar `apps/pagamentos/tests/test_concorrencia.py` (`APITransactionTestCase`, armadilha 8): `test_dois_pedidos_ao_mesmo_tempo_para_a_mesma_consulta_um_201_e_um_409` (2 threads, `GatewayMock.criar_cobranca` envolvido por um dublê que espera um `threading.Event` liberado depois que a 2ª thread chegou à trava; resultado `[201, 409]` em qualquer ordem; **uma** chamada a `criar_cobranca`; uma `Cobranca` no banco), `test_duas_contas_ao_mesmo_tempo_para_a_mesma_pessoa_profissional_um_201_e_um_409`, `test_pedidos_para_consultas_diferentes_nao_se_bloqueiam` (dois 201).
+- [X] T029 Criar `apps/pagamentos/tests/test_concorrencia.py` (`APITransactionTestCase`, armadilha 8): `test_dois_pedidos_ao_mesmo_tempo_para_a_mesma_consulta_um_201_e_um_409` (2 threads, `GatewayMock.criar_cobranca` envolvido por um dublê que espera um `threading.Event` liberado depois que a 2ª thread chegou à trava; resultado `[201, 409]` em qualquer ordem; **uma** chamada a `criar_cobranca`; uma `Cobranca` no banco), `test_duas_contas_ao_mesmo_tempo_para_a_mesma_pessoa_profissional_um_201_e_um_409`, `test_pedidos_para_consultas_diferentes_nao_se_bloqueiam` (dois 201).
   - Cobre: FR-002, edge case "pedido repetido ao mesmo tempo", R7, data-model (corrida da conta).
   - Commit: `test(pagamentos): pedidos simultâneos de cobrança e de conta`
 - [ ] T030 Criar `apps/pagamentos/tests/test_transversal.py`:
