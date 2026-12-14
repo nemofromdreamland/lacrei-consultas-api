@@ -349,7 +349,7 @@ passa uma requisição autenticada até a resposta de erro no envelope padrão.
   e lint; Ambientes; LGPD e dados pessoais; `docs/ARQUITETURA.md`. Escreva as âncoras como o
   GitHub as gera: minúsculas, espaços viram `-`, acentos ficam, e vírgulas, crases e pontos
   somem. Depende de todas as seções escritas. Commit `docs(readme): bloco Para quem avalia`.
-- [ ] T018 Rodar as conferências 1 a 7 do [quickstart.md](quickstart.md):
+- [X] T018 Rodar as conferências 1 a 7 do [quickstart.md](quickstart.md):
   1. escopo do diff contra `origin/main`;
   2. links relativos, com um script no scratchpad, fora do repositório, rodado com `python -I`;
   3. segredos: `test_transversal` e o `grep` dos acréscimos;

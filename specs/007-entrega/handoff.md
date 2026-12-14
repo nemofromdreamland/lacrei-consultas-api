@@ -33,11 +33,39 @@
   anterior como histórico.
 - **T016 (14/12/2026):** conferido no `README.md` (commit `4ffc164`): marcador `<!-- REVISÃO ... -->`
   ausente; seção "Uso de IA e Refatoração" com 40 linhas e as 4 partes, sem citar o E-028.
-- **Próxima tarefa:** T017 (bloco "Para quem avalia"), depois T018 a T020. A linha do PR fica
-  "Seção 'Uso de IA e Refatoração' revisada pela pessoa responsável em 14/12/2026".
-- **Estado de testes e lint:** `ruff check` e `ruff format --check` limpos;
-  `apps.pagamentos.tests.test_transversal` OK (7 testes) no fechamento de cada tarefa;
-  `apps.core` OK (264 testes) na T002. A suíte inteira com cobertura fica para a T018.
+- **Conferências do quickstart (T018, 14/12/2026)**, sobre `2f32df9`:
+  1. Escopo do diff contra `origin/main`: só `README.md`, `AGENTS.md`, `docs/ARQUITETURA.md`,
+     `docs/DECISOES_E_ERROS.md`, `docs/ROADMAP.md`, o ADR 0040 e `specs/007-entrega/**`. A `main`
+     não andou desde `8db0cf2` (PR #10).
+  2. Links: 140 links relativos em 47 arquivos (`README.md` e `docs/**/*.md`), com as âncoras
+     calculadas pela regra do GitHub (inclusive as com acento e as 7 do bloco "Para quem
+     avalia"): zero quebrados visíveis. O único é o já conhecido `adr/0001-autenticacao-jwt.md`
+     dentro do comentário HTML de exemplo de `docs/DECISOES_E_ERROS.md` (não aparece no GitHub;
+     não virou E-033). Script no scratchpad, rodado com `python -I`.
+  3. Segredos: `test_transversal` OK (7 testes); o `grep` de `postgres://`, `token=` e `senha=`
+     nos acréscimos não achou nada; nenhum host `*.asaas.com` nos acréscimos nem em `README.md`,
+     `AGENTS.md`, `docs/ARQUITETURA.md` e no ADR 0040.
+  4. `ruff check` e `ruff format --check` limpos; suíte inteira com cobertura: 722 testes, OK,
+     `exit=0`, cobertura total 99%.
+  5. Conteúdo item por item: os 7 itens batem com os contratos; `docs/ARQUITETURA.md` tem as 4
+     apps de `apps/` e os 7 middlewares na ordem de `config/settings/base.py`.
+  6. Leitura como quem avalia: feita pelo agente, não por uma pessoa sem contexto. O bloco "Para
+     quem avalia" está na linha 18 do README, e cada um dos 4 itens obrigatórios fica a um clique;
+     as 4 seções somam cerca de 120 linhas. A leitura cronometrada por uma pessoa fica para o
+     README no GitHub, depois do push (T020).
+  7. Fatos conferidos na fonte: 40 ADRs em `docs/adr/` (sem o 0000); 338 commits fora os de merge
+     na `origin/main`, 337 com coautoria do Claude Code e nenhum citando o Codex; Spec Kit 1.0.6
+     (`.specify/init-options.json`); E-014, E-018, E-029 e E-032 com origem no Claude Code e
+     correções como no README; 0,7% (E-032); PR #9 achados 1 e 3 corrigidos, 2, 4, 5 e 6 como
+     melhorias (handoff da 006); M-039 "documentar sem mudar código"; M-012 e M-015 (retenção);
+     ROLLBACK: 2 deploys, 6 h, 44 s e 104 chamadas todas 200; ADR 0010 (15 min e 24 h), 0028 (2
+     workers), 0033 (10 s), 0037 (teste que varre os arquivos versionados), 0040 (1 a 2 dias);
+     `fail_under = 70`; princípio II da constituição. Nenhuma divergência.
+  As âncoras do bloco "Para quem avalia" ainda são conferidas no GitHub depois do push (T020).
+- **Próxima tarefa:** T019 (fechamento), depois `/speckit-converge` e T020 (com confirmação antes
+  do push).
+- **Estado de testes e lint:** `ruff check` e `ruff format --check` limpos; suíte inteira com
+  cobertura na T018: 722 testes OK, 99%.
 - **Decisões tomadas que ainda não viraram ADR:** nenhuma (a da spec é o ADR 0040, já escrito).
 - **Problemas abertos e armadilhas:**
   - **Divergências entre o research e as fontes** (valeu a fonte):
