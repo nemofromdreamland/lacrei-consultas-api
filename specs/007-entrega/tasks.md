@@ -231,7 +231,7 @@ staging, sem consultar outro arquivo.
   de 1 a 2 dias, o motivo de ficar para depois (prazo de 18/12/2026 e congelamento da `main`),
   esforço M, prioridade Média e link para o ADR 0040 (FR-013, FR-022). Depende da T008 e da T006
   (mesmo arquivo). Commit `docs(decisoes): ADR 0040 no índice e melhoria M-045`.
-- [ ] T010 [US4] Criar a seção `## Ambientes` em `README.md`, logo depois de "Deploy e produção"
+- [X] T010 [US4] Criar a seção `## Ambientes` em `README.md`, logo depois de "Deploy e produção"
   e de suas subseções (FR-012, [contracts/readme.md](contracts/readme.md)). Até cerca de 20
   linhas:
   - o que existe hoje: local (Docker Compose, `APP_ENV=development`) e produção (Render Free e

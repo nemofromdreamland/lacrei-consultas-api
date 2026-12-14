@@ -842,6 +842,30 @@ Segredo exposto por engano (em commit, log, PR ou chat): trocar o segredo em tod
 apagar a mensagem não basta. Detalhes por segredo em
 [docs/ROLLBACK.md](docs/ROLLBACK.md#segredo-exposto-por-engano).
 
+## Ambientes
+
+Hoje existem dois ambientes, e **não há staging no ar** (staging, ou homologação, é um ambiente
+separado da produção onde uma versão é conferida antes de ir ao ar):
+
+| Ambiente | Onde | `APP_ENV` |
+| --- | --- | --- |
+| Local | Docker Compose ou `runserver`, com o PostgreSQL do compose | `development` |
+| Produção | Render (plano gratuito) com PostgreSQL 17 no Neon (plano gratuito) | `production` |
+
+O que já está pronto para um staging: as settings de produção (`config/settings/production.py`)
+aceitam `APP_ENV=staging`, com as mesmas exigências de produção. O que faltaria:
+
+1. uma branch `staging` do banco no Neon;
+2. um segundo serviço no Render, com a mesma imagem, `APP_ENV=staging`, a conexão da branch nova
+   e segredos próprios;
+3. um job na CI que publica no staging com o mesmo roteiro do job `deploy`;
+4. um ambiente `staging` no GitHub com os segredos dele;
+5. a regra de promoção: só vai à `main` o que passou no staging.
+
+Por que não agora e do que abrimos mão: [ADR 0040](docs/adr/0040-producao-unica-sem-staging-com-staging-documentado.md).
+Os passos, com o custo estimado (1 a 2 dias), estão na melhoria M-045 de
+[docs/DECISOES_E_ERROS.md](docs/DECISOES_E_ERROS.md#melhorias-propostas).
+
 ## Decisões técnicas
 
 As escolhas principais, com o motivo em uma linha. Cada uma tem um ADR (registro de decisão de
