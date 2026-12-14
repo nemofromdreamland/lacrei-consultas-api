@@ -15,6 +15,7 @@ from rest_framework.settings import api_settings
 
 from apps.consultas.models import Consulta
 from apps.consultas.services import MENSAGEM_PROFISSIONAL_INVALIDO
+from apps.core.fields import SanitizedCharField
 from apps.pagamentos.constants import VALOR_MAXIMO, VALOR_MINIMO
 from apps.pagamentos.fields import CpfCnpjField
 from apps.pagamentos.models import Cobranca, ContaRecebimento, FormaPagamento
@@ -25,6 +26,10 @@ MENSAGEM_CAMPO_NAO_PERMITIDO = "Campo não permitido: {nome}."
 MENSAGEM_CARTEIRA_INVALIDA = "Informe a carteira da Asaas (walletId) no formato UUID."
 MENSAGEM_VALOR_FORA_DA_FAIXA = "O valor deve ficar entre R$ 10,00 e R$ 5.000,00."
 MENSAGEM_FORMA_INVALIDA = "Forma de pagamento inválida. Use pix ou boleto."
+MENSAGEM_PAGAMENTO_SEM_IDENTIFICADOR = "Informe payment.id ou payment.externalReference."
+
+# Tamanho máximo dos textos lidos do corpo do webhook (contracts/webhook-asaas.md).
+TAMANHO_TEXTO_WEBHOOK = 100
 
 
 class RecusaCamposDesconhecidosMixin:
@@ -150,3 +155,41 @@ class CobrancaSerializer(serializers.ModelSerializer):
             "atualizado_em",
         )
         read_only_fields = fields
+
+
+def _texto_do_webhook() -> SanitizedCharField:
+    # Opcional, aceita `null` e vazio: a Asaas manda `null` em campos sem valor.
+    return SanitizedCharField(
+        max_length=TAMANHO_TEXTO_WEBHOOK, required=False, allow_null=True, allow_blank=True
+    )
+
+
+def _data_do_webhook() -> serializers.DateField:
+    return serializers.DateField(input_formats=["%Y-%m-%d"], required=False, allow_null=True)
+
+
+class PagamentoWebhookSerializer(serializers.Serializer):
+    """Cobrança citada no aviso da Asaas: só os campos que a API usa."""
+
+    # Nomes em camelCase porque são as chaves do corpo da Asaas (research.md R1.5).
+    id = _texto_do_webhook()
+    externalReference = _texto_do_webhook()
+    clientPaymentDate = _data_do_webhook()
+    paymentDate = _data_do_webhook()
+    confirmedDate = _data_do_webhook()
+
+    def validate(self, dados: dict[str, Any]) -> dict[str, Any]:
+        if not dados.get("id") and not dados.get("externalReference"):
+            raise serializers.ValidationError(MENSAGEM_PAGAMENTO_SEM_IDENTIFICADOR)
+        return dados
+
+
+class EventoWebhookSerializer(serializers.Serializer):
+    """Aviso da Asaas sobre uma cobrança. Só `id`, `event` e `payment` (com `id`,
+    `externalReference` e as datas do pagamento) são lidos; o resto do corpo é ignorado."""
+
+    # Esta docstring vai para o schema OpenAPI. Campo desconhecido não é erro aqui (ao contrário
+    # das rotas da API): a Asaas avisa que acrescenta campos novos sem aviso.
+    id = _texto_do_webhook()
+    event = SanitizedCharField(max_length=TAMANHO_TEXTO_WEBHOOK)
+    payment = PagamentoWebhookSerializer()

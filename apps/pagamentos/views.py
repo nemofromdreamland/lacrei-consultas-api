@@ -1,16 +1,30 @@
-"""Rotas de contas de recebimento e de cobranças (contracts/).
+"""Rotas de contas de recebimento, de cobranças e o webhook da Asaas (contracts/).
 
-Autenticação e permissão vêm do padrão global da spec 002 (JWT + IsAuthenticated). As views só
-validam com serializer e chamam os serviços de `apps/pagamentos/services.py`.
+Contas e cobranças usam o padrão global da spec 002 (JWT + IsAuthenticated). O webhook é a única
+exceção (P3): sem JWT, com o token próprio da Asaas. As views só validam com serializer e chamam
+os serviços de `apps/pagamentos/services.py`.
 """
 
-from drf_spectacular.utils import extend_schema, extend_schema_view
-from rest_framework import mixins, status, viewsets
+from django.conf import settings
+from django.core.exceptions import RequestDataTooBig
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import (
+    OpenApiExample,
+    OpenApiParameter,
+    extend_schema,
+    extend_schema_view,
+    inline_serializer,
+)
+from rest_framework import mixins, serializers, status, viewsets
+from rest_framework.permissions import AllowAny
+from rest_framework.request import Request
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from apps.core.paginacao import PaginacaoPadrao
 from apps.core.parametros import MENSAGEM_PARAMETRO_REPETIDO
 from apps.core.schema import exemplo_de_erro, resposta_de_erro
+from apps.pagamentos.autenticacao import TokenWebhookAsaas
 from apps.pagamentos.fields import MENSAGEM_CPF_CNPJ_INVALIDO
 from apps.pagamentos.filtros import (
     MENSAGEM_UUID_INVALIDO,
@@ -22,9 +36,11 @@ from apps.pagamentos.serializers import (
     MENSAGEM_CAMPO_NAO_PERMITIDO,
     MENSAGEM_CARTEIRA_INVALIDA,
     MENSAGEM_FORMA_INVALIDA,
+    MENSAGEM_PAGAMENTO_SEM_IDENTIFICADOR,
     MENSAGEM_VALOR_FORA_DA_FAIXA,
     CobrancaSerializer,
     ContaRecebimentoSerializer,
+    EventoWebhookSerializer,
     PedidoCobrancaSerializer,
 )
 from apps.pagamentos.services import (
@@ -36,6 +52,7 @@ from apps.pagamentos.services import (
     MENSAGEM_PROFISSIONAL_IMUTAVEL,
     MENSAGEM_SEM_CONTA,
     alterar_conta,
+    aplicar_evento,
     cadastrar_conta,
     criar_cobranca,
 )
@@ -255,3 +272,108 @@ class CobrancaViewSet(mixins.RetrieveModelMixin, viewsets.GenericViewSet):
         pedido.is_valid(raise_exception=True)
         cobranca = criar_cobranca(pedido.validated_data)
         return Response(CobrancaSerializer(cobranca).data, status=status.HTTP_201_CREATED)
+
+
+def _tamanho_declarado(request: Request) -> int:
+    """`Content-Length` do pedido; ausente ou ilegível conta como 0, como no Django e no DRF."""
+    try:
+        return int(request.META.get("CONTENT_LENGTH") or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+EVENTO_INVALIDO = resposta_de_erro(
+    "Corpo sem `event` ou sem `payment.id` e `payment.externalReference`, data fora do formato "
+    "`AAAA-MM-DD` ou texto com controle ou HTML (`validation_error`); corpo que não é JSON "
+    "(`parse_error`); `Content-Length` acima de 2,5 MB (`bad_request`, conferido antes de ler "
+    "o corpo).",
+    [
+        exemplo_de_erro(
+            "Sem identificador da cobrança",
+            "validation_error",
+            {"payment": {"non_field_errors": [MENSAGEM_PAGAMENTO_SEM_IDENTIFICADOR]}},
+            400,
+        ),
+        exemplo_de_erro("Corpo que não é JSON", "parse_error", None, 400),
+        exemplo_de_erro("Corpo grande demais", "bad_request", None, 400),
+    ],
+)
+
+
+class WebhookAsaasView(APIView):
+    # Única rota sem JWT (exceção da P3 e do AGENTS.md): só o token próprio da Asaas, no
+    # cabeçalho `asaas-access-token`; um JWT no `Authorization` nem é lido. Fora do limite
+    # anônimo (FR-019): a proteção é o token. Sem docstring de propósito (viraria descrição no
+    # schema). O log do evento é o de `aplicar_evento` (id do evento, tipo, cobrança ou
+    # "desconhecida", resultado); a view não registra um segundo.
+    authentication_classes = [TokenWebhookAsaas]
+    permission_classes = [AllowAny]
+    throttle_classes = []
+    http_method_names = ["post"]
+
+    @extend_schema(
+        summary="Receber aviso da Asaas (webhook)",
+        description=(
+            "Chamada pela Asaas quando uma cobrança muda: paga (`PAYMENT_RECEIVED`, "
+            "`PAYMENT_CONFIRMED`), vencida (`PAYMENT_OVERDUE`), removida (`PAYMENT_DELETED`) "
+            "ou estornada (`PAYMENT_REFUNDED`). Não usa o token de acesso da API: exige o "
+            "cabeçalho `asaas-access-token` com o token cadastrado no painel da Asaas. "
+            "Responde 200 também para evento repetido, fora de ordem, de outro tipo ou de "
+            "cobrança desconhecida, sem mudar nada: receber o mesmo aviso várias vezes tem o "
+            "efeito de recebê-lo uma vez. Campos do corpo que a API não usa são ignorados."
+        ),
+        auth=[],
+        parameters=[
+            OpenApiParameter(
+                "asaas-access-token",
+                OpenApiTypes.STR,
+                OpenApiParameter.HEADER,
+                required=True,
+                description="Token do webhook cadastrado no painel da Asaas.",
+            )
+        ],
+        request=EventoWebhookSerializer,
+        responses={
+            200: inline_serializer(
+                "WebhookRecebido", {"recebido": serializers.BooleanField(default=True)}
+            ),
+            400: EVENTO_INVALIDO,
+            401: resposta_de_erro(
+                "Sem o cabeçalho `asaas-access-token`, com valor diferente do configurado ou "
+                "sem token configurado no ambiente (`authentication_failed`). Token no corpo, "
+                "na query string ou no `Authorization` não é lido.",
+                [
+                    exemplo_de_erro(
+                        "Token do webhook ausente ou errado", "authentication_failed", None, 401
+                    )
+                ],
+            ),
+        },
+        examples=[
+            OpenApiExample(
+                "Pagamento recebido",
+                value={
+                    "id": "evt_05b708f961d739ea7eba7e4db318f621",
+                    "event": "PAYMENT_RECEIVED",
+                    "payment": {
+                        "id": "pay_080225913252",
+                        "externalReference": "3f6c1a52-8d0e-4b7a-9c61-2f5e8a1d4b90.1",
+                        "paymentDate": "2026-12-14",
+                    },
+                },
+                request_only=True,
+            ),
+            OpenApiExample("Recebido", value={"recebido": True}, response_only=True),
+        ],
+    )
+    def post(self, request: Request) -> Response:
+        # A autenticação já rodou (o 401 vem antes deste ponto). O limite do Django
+        # (DATA_UPLOAD_MAX_MEMORY_SIZE) não vale para o JSON lido pelo DRF; por isso o tamanho
+        # declarado é conferido antes de ler o corpo (research.md R9). RequestDataTooBig vira
+        # 400 `bad_request` no envelope, pelo handler da spec 001.
+        if _tamanho_declarado(request) > settings.DATA_UPLOAD_MAX_MEMORY_SIZE:
+            raise RequestDataTooBig()
+        evento = EventoWebhookSerializer(data=request.data)
+        evento.is_valid(raise_exception=True)
+        aplicar_evento(evento.validated_data)
+        return Response({"recebido": True})
