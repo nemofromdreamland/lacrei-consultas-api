@@ -10,6 +10,7 @@ from unittest import mock
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import override_settings
+from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APITestCase
 from rest_framework.throttling import SimpleRateThrottle
@@ -20,9 +21,12 @@ from apps.pagamentos.models import Cobranca
 from apps.pagamentos.tests.utils import (
     SENHA_DE_TESTE,
     TOKEN_WEBHOOK_TESTE,
+    URL_COBRANCAS,
     URL_WEBHOOK,
+    ClienteAutenticadoMixin,
     cobranca_no_banco,
     evento,
+    url_cobranca,
 )
 
 TOKEN_ERRADO = "token-errado-do-webhook-" + "y" * 24
@@ -143,6 +147,42 @@ class EventosDoWebhookTests(WebhookMixin, APITestCase):
         self.assertRecebido(self.postar(corpo))
         cobranca.refresh_from_db()
         self.assertEqual(cobranca.situacao, "paga")
+
+
+class WebhookDepoisDasRotasDasSpecsAnterioresTests(
+    ClienteAutenticadoMixin, WebhookMixin, APITestCase
+):
+    """Casos de borda da spec: a consulta e a pessoa profissional mudam pelas rotas da 003 e da 004
+    e a cobrança continua sendo atualizada pelo webhook."""
+
+    def test_webhook_registra_paga_na_cobranca_de_consulta_cancelada(self):
+        cobranca = cobranca_no_banco()
+        cancelada = self.client.delete(reverse("consulta-detail", args=[cobranca.consulta_id]))
+        self.assertEqual(cancelada.status_code, 204)
+
+        self.assertRecebido(self.postar(evento("PAYMENT_RECEIVED", cobranca.asaas_id)))
+
+        cobranca.refresh_from_db()
+        self.assertEqual(cobranca.situacao, "paga")
+        self.assertEqual(cobranca.consulta.situacao, "cancelada")
+
+    def test_cobranca_de_profissional_excluido_continua_visivel_e_atualizada(self):
+        cobranca = cobranca_no_banco()
+        profissional_id = cobranca.consulta.profissional_id
+        self.client.delete(reverse("consulta-detail", args=[cobranca.consulta_id]))
+        excluido = self.client.delete(reverse("profissional-detail", args=[profissional_id]))
+        self.assertEqual(excluido.status_code, 204)
+
+        busca = self.client.get(url_cobranca(cobranca.pk))
+        self.assertEqual(busca.status_code, 200)
+        self.assertEqual(busca.json()["situacao"], "pendente")
+        lista = self.client.get(URL_COBRANCAS)
+        self.assertIn(str(cobranca.pk), [item["id"] for item in lista.json()["results"]])
+
+        self.assertRecebido(self.postar(evento("PAYMENT_RECEIVED", cobranca.asaas_id)))
+        cobranca.refresh_from_db()
+        self.assertEqual(cobranca.situacao, "paga")
+        self.assertFalse(cobranca.consulta.profissional.ativo)
 
 
 class CorpoDoWebhookTests(WebhookMixin, APITestCase):
