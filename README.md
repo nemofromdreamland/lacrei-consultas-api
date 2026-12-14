@@ -962,11 +962,8 @@ relógio (M-039) ficou documentado, sem mudar código.
 <!-- REVISÃO: relato da pessoa responsável sobre onde decidiu diferente da IA -->
 
 **Dados nos prompts (LGPD).** Os testes e os exemplos usam só dados fictícios. Nenhum dado
-pessoal real foi exposto, e nenhuma chave, token ou senha exposta continua valendo. Houve um
-incidente: a conexão de produção do banco, com a senha, foi colada no chat com o agente
-([E-028](docs/DECISOES_E_ERROS.md#e-028--conexão-de-produção-do-neon-colada-no-chat-com-o-agente)).
-A senha foi trocada logo depois e a exposta não vale mais. A regra nova: segredo é lido sem eco
-(`read -rs`), nunca recortado à mão.
+pessoal real foi exposto, e nenhuma chave, token ou senha exposta continua valendo. A regra é
+ler segredos sem eco (`read -rs`), sem colá-los no chat com os agentes.
 
 ## Documentação
 
