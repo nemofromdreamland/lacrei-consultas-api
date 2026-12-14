@@ -18,6 +18,7 @@
     tem o 0040 no índice, a M-045 e a seção "Uso de IA" apontando para o README; nenhum erro
     novo na 007 (sem E-033); o `AGENTS.md` cita a 007 em "Stack e versões" e o
     `docs/ARQUITETURA.md` em "Estrutura". Nada precisou de correção.
+  - T021 (converge): E-033, "Seis rotas" em `docs/ARQUITETURA.md`.
 - **Em andamento (o que ficou pela metade e onde):** nada pela metade.
 - **Revisão da seção "Uso de IA e Refatoração" (T015, FR-006, R10): feita em 14/12/2026.** A
   pessoa responsável respondeu os pontos ao agente e mandou aprovar; o agente aplicou as respostas
@@ -69,9 +70,13 @@
      workers), 0033 (10 s), 0037 (teste que varre os arquivos versionados), 0040 (1 a 2 dias);
      `fail_under = 70`; princípio II da constituição. Nenhuma divergência.
   As âncoras do bloco "Para quem avalia" ainda são conferidas no GitHub depois do push (T020).
-- **Próxima tarefa:** `/speckit-converge` (achados viram tarefas no fim do `tasks.md`, feitas
-  antes da T020); depois a T020, que começa pedindo confirmação da pessoa responsável antes do
-  push. A linha do PR fica "Seção 'Uso de IA e Refatoração' revisada pela pessoa responsável em
+- **`/speckit-converge` (14/12/2026):** 1 achado, LOW `partial` (FR-019, SC-008):
+  `docs/ARQUITETURA.md` dizia "Quatro rotas não exigem token" e listava seis. Virou a T021
+  (Phase 10: Convergence), feita antes da T020: texto corrigido para "Seis rotas" e o erro
+  registrado como **E-033** em `docs/DECISOES_E_ERROS.md`. FR-003, FR-006, SC-003, SC-006 e
+  SC-007 dependem da T020, que já está no `tasks.md`.
+- **Próxima tarefa:** T020, que começa pedindo confirmação da pessoa responsável antes do push.
+  A linha do PR fica "Seção 'Uso de IA e Refatoração' revisada pela pessoa responsável em
   14/12/2026".
 - **Estado de testes e lint:** `ruff check` e `ruff format --check` limpos; suíte inteira com
   cobertura na T018: 722 testes OK, 99%.

@@ -581,6 +581,18 @@ exata do Python.
   gerados ao acaso (ids, `request_id`, datas).
 - **Origem:** Claude Code, suíte inteira antes do push
 
+### E-033 — Arquitetura contava quatro rotas sem token e listava seis
+- **Data / spec:** 2026-12-14 · 007
+- **Sintoma:** no `/speckit-converge` da 007, `docs/ARQUITETURA.md` ("Caminho de uma
+  requisição") dizia "Quatro rotas não exigem token" e, na mesma frase, listava seis: obtenção e
+  renovação do token, health, schema, Swagger UI e o webhook da Asaas.
+- **Causa raiz:** o texto contou grupos (token, health, documentação, webhook) em vez de rotas;
+  a conferência da T018 checou as apps e os middlewares, mas não essa contagem.
+- **Correção:** "Seis rotas", conferidas em `apps/core/urls.py`, `config/urls.py` e
+  `apps/pagamentos/urls.py`.
+- **Como evitar:** número escrito em documentação é contado na fonte, não na lista ao lado.
+- **Origem:** Claude Code (texto da 007), encontrado pelo Claude Code no `/speckit-converge`
+
 ### Desvios do `tasks.md` na spec 002
 1. **Contrato `texto.md`:** citava "Este campo não pode ser em branco." como a mensagem do DRF
    para campo vazio, mas a tradução pt-BR do DRF 3.18 é "Este campo pode não estar em branco."

@@ -71,7 +71,7 @@ do DRF (rota inexistente, host inválido, erro em middleware) saem no mesmo enve
 `handler400`, `handler403`, `handler404` e `handler500` de `config/urls.py`. Uma exceção
 inesperada vira 500 `internal_error`, registrada no log sem a mensagem.
 
-Quatro rotas não exigem token: obtenção e renovação do token, health, documentação (schema e
+Seis rotas não exigem token: obtenção e renovação do token, health, documentação (schema e
 Swagger UI) e o webhook da Asaas, que tem um token próprio.
 
 ## Fluxo da cobrança

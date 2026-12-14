@@ -507,3 +507,9 @@ T019 e a T020. Os opcionais (Phases 5 a 7) podem sair do PR. Nesse caso, o READM
   `handoff.md` atualizado (AGENTS.md).
 - Commits ainda não enviados à origin: os 3 da especificação (`fd5ceef`, `9329b0a`, `3fa2c43`)
   mais os da implementação. O push acontece na T020, com confirmação.
+
+---
+
+## Phase 10: Convergence
+
+- [X] T021 Corrigir em `docs/ARQUITETURA.md` ("Caminho de uma requisição") a contagem das rotas sem token: o texto diz "Quatro rotas" e lista seis (obtenção e renovação do token, health, schema, Swagger UI e webhook da Asaas, conferidas em `apps/core/urls.py`, `config/urls.py` e `apps/pagamentos/urls.py`); registrar o erro como E-033 em `docs/DECISOES_E_ERROS.md` per FR-019, SC-008 (partial)
