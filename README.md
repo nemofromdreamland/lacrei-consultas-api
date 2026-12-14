@@ -976,9 +976,12 @@ A senha foi trocada logo depois e a exposta não vale mais. A regra nova: segred
 - [docs/adr/](docs/adr/): uma decisão técnica por arquivo, com o que abrimos mão.
 - [docs/ROLLBACK.md](docs/ROLLBACK.md): como voltar a produção para uma versão boa.
 - [docs/ASAAS.md](docs/ASAAS.md): cobranças com a Asaas, mock e sandbox, passo a passo.
+- [docs/ARQUITETURA.md](docs/ARQUITETURA.md): apps, caminho de uma requisição e fluxo da
+  cobrança, sem precisar ler o código.
 - [specs/001-fundacao/](specs/001-fundacao/),
   [specs/002-seguranca-auth-logs/](specs/002-seguranca-auth-logs/),
   [specs/003-profissionais/](specs/003-profissionais/),
   [specs/004-consultas/](specs/004-consultas/),
-  [specs/005-cicd-docs/](specs/005-cicd-docs/) e
-  [specs/006-asaas-mock/](specs/006-asaas-mock/): especificação, plano e contratos desta versão.
+  [specs/005-cicd-docs/](specs/005-cicd-docs/),
+  [specs/006-asaas-mock/](specs/006-asaas-mock/) e
+  [specs/007-entrega/](specs/007-entrega/): especificação, plano e contratos desta versão.

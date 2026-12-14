@@ -306,7 +306,7 @@ passa uma requisição autenticada até a resposta de erro no envelope padrão.
 
   Proibidos: o host de produção da Asaas, valores de token ou chave, dado pessoal. Commit
   `docs(arquitetura): docs/ARQUITETURA.md com apps, requisição e cobrança`.
-- [ ] T014 [US5] Na seção existente "Documentação" de `README.md`, acrescentar o link para
+- [X] T014 [US5] Na seção existente "Documentação" de `README.md`, acrescentar o link para
   [docs/ARQUITETURA.md](../../docs/ARQUITETURA.md) e `specs/007-entrega/` na lista de specs
   (FR-017, [contracts/readme.md](contracts/readme.md)). A frase de "O que esta versão entrega"
   não muda. Depende da T013. Commit `docs(readme): link para a arquitetura e para a spec 007`.
