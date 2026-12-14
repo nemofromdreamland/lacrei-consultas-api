@@ -114,6 +114,32 @@ DESCRICAO_ALTERACAO = (
     "profissional. Cobranças já criadas mantêm a carteira gravada nelas."
 )
 
+# Exemplos com os valores fictícios dos contratos (contracts/): carteira e identificadores de
+# mentira, CPF de teste (só passa na conta dos dígitos), link do mock em domínio `.invalid`.
+CARTEIRA_EXEMPLO = "7bafd95a-e783-4a62-9be1-23999af742c6"
+CONTA_EXEMPLO = {
+    "id": "1d2e3f4a-5b6c-4d7e-8f90-a1b2c3d4e5f6",
+    "profissional": "6f1c0e0a-2b7d-4c55-9a51-0d3b8f6c2e11",
+    "carteira": CARTEIRA_EXEMPLO,
+    "criado_em": "2026-12-11T15:00:00.123456-03:00",
+    "atualizado_em": "2026-12-11T15:00:00.123456-03:00",
+}
+# Só na criação, na busca e na alteração: na lista, o drf-spectacular embrulharia o exemplo na
+# paginação com o endereço de exemplo do DRF.
+EXEMPLO_DE_CONTA = OpenApiExample("Conta de recebimento", value=CONTA_EXEMPLO, response_only=True)
+EXEMPLOS_DE_CONTA = [
+    OpenApiExample(
+        "Conta de recebimento",
+        value={"profissional": CONTA_EXEMPLO["profissional"], "carteira": CARTEIRA_EXEMPLO},
+        request_only=True,
+    ),
+    EXEMPLO_DE_CONTA,
+]
+EXEMPLOS_DE_ALTERACAO = [
+    OpenApiExample("Nova carteira", value={"carteira": CARTEIRA_EXEMPLO}, request_only=True),
+    EXEMPLO_DE_CONTA,
+]
+
 
 @extend_schema_view(
     list=extend_schema(
@@ -147,17 +173,23 @@ DESCRICAO_ALTERACAO = (
                 ],
             ),
         },
+        examples=EXEMPLOS_DE_CONTA,
     ),
-    retrieve=extend_schema(summary="Ver uma conta de recebimento"),
+    retrieve=extend_schema(
+        summary="Ver uma conta de recebimento",
+        examples=[EXEMPLO_DE_CONTA],
+    ),
     update=extend_schema(
         summary="Trocar a carteira de uma conta de recebimento (todos os campos)",
         description=DESCRICAO_ALTERACAO,
         responses={200: ContaRecebimentoSerializer, 400: ALTERACAO_DE_CONTA_INVALIDA},
+        examples=EXEMPLOS_DE_ALTERACAO,
     ),
     partial_update=extend_schema(
         summary="Trocar a carteira de uma conta de recebimento",
         description=DESCRICAO_ALTERACAO,
         responses={200: ContaRecebimentoSerializer, 400: ALTERACAO_DE_CONTA_INVALIDA},
+        examples=EXEMPLOS_DE_ALTERACAO,
     ),
 )
 class ContaRecebimentoViewSet(
@@ -261,6 +293,27 @@ FILTRO_COBRANCAS_INVALIDO = resposta_de_erro(
         ),
     ],
 )
+CONSULTA_EXEMPLO = "9b2e4c1a-7f3d-4e8b-a1c2-5d6e7f8a9b0c"
+COBRANCA_EXEMPLO = {
+    "id": "3c9d1e2f-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
+    "consulta": CONSULTA_EXEMPLO,
+    "valor": "150.00",
+    "forma_pagamento": "pix",
+    "percentual_profissional": 80,
+    "valor_profissional": "120.00",
+    "valor_lacrei": "30.00",
+    "carteira_profissional": CARTEIRA_EXEMPLO,
+    "situacao": "pendente",
+    "vencimento": "2026-12-14",
+    "link_pagamento": "https://pagamento.mock.invalid/i/pay_mock_4f1a2b3c4d5e",
+    "asaas_id": "pay_mock_4f1a2b3c4d5e",
+    "data_pagamento": None,
+    "criado_em": "2026-12-11T15:20:00.123456-03:00",
+    "atualizado_em": "2026-12-11T15:20:00.123456-03:00",
+}
+EXEMPLO_DE_COBRANCA = OpenApiExample(
+    "Cobrança pendente", value=COBRANCA_EXEMPLO, response_only=True
+)
 FALHA_DA_ASAAS = resposta_de_erro(
     "A Asaas não respondeu em 10 s, respondeu com erro ou recusou o pedido "
     "(`payment_gateway_error`). `details` é `null` e nada muda na API.",
@@ -295,10 +348,25 @@ FALHA_DA_ASAAS = resposta_de_erro(
             409: COBRANCA_RECUSADA,
             502: FALHA_DA_ASAAS,
         },
+        examples=[
+            OpenApiExample(
+                "Cobrança por PIX",
+                value={
+                    "consulta": CONSULTA_EXEMPLO,
+                    "valor": "150.00",
+                    "forma_pagamento": "pix",
+                    # CPF de teste: dígitos verificadores válidos, sem dono.
+                    "cpf_cnpj_pagador": "52998224725",
+                },
+                request_only=True,
+            ),
+            EXEMPLO_DE_COBRANCA,
+        ],
     ),
     retrieve=extend_schema(
         summary="Ver uma cobrança",
         description="Cobrança cancelada também é encontrada, com `situacao` igual a `cancelada`.",
+        examples=[EXEMPLO_DE_COBRANCA],
     ),
     destroy=extend_schema(
         summary="Cancelar uma cobrança",
