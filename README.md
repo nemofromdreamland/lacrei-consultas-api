@@ -671,6 +671,21 @@ automaticamente no subcomando `test`. A cobertura mínima é 70% (o relatório r
 disso); ao fim da spec 006, são 722 testes e a cobertura total está em 99%. Nenhum teste chama
 a rede: as settings de teste fixam o mock da Asaas.
 
+Os testes ficam em `apps/<app>/tests/test_*.py`, um teste por comportamento, com o nome dizendo
+o que se espera (por exemplo, `test_cria_consulta_no_passado_retorna_400`). Os testes de
+endpoint usam `rest_framework.test.APITestCase`, que faz chamadas HTTP de verdade à API contra o
+PostgreSQL; regras isoladas (serviços, sanitização, gateway) usam o `TestCase` ou o
+`SimpleTestCase` do Django. Todo endpoint é testado no caminho feliz e nos erros 400 (entrada
+inválida), 401 (sem token) e 404 (recurso inexistente) e, quando há regra de negócio, no 409
+(conflito, como horário sobreposto), como exige o princípio II da
+[constituição](.specify/memory/constitution.md).
+
+Rodar só os testes de uma app (o banco precisa estar no ar):
+
+```bash
+poetry run python manage.py test apps.consultas
+```
+
 ## O que a CI verifica
 
 O workflow [.github/workflows/ci.yml](.github/workflows/ci.yml) roda em todo push e pull request.

@@ -100,7 +100,7 @@ depende da T001.
 produção para uma versão anterior, por que o projeto usa cada escolha principal e qual comando
 roda os testes de uma app.
 
-- [ ] T002 [US2] Acrescentar à seção existente "Testes, cobertura e lint" de `README.md` (FR-011,
+- [X] T002 [US2] Acrescentar à seção existente "Testes, cobertura e lint" de `README.md` (FR-011,
   [contracts/readme.md](contracts/readme.md)): (a) uma frase dizendo que os testes usam
   `rest_framework.test.APITestCase` contra PostgreSQL (nunca SQLite), em
   `apps/<app>/tests/test_*.py`, um teste por comportamento; (b) o que cada endpoint cobre:
