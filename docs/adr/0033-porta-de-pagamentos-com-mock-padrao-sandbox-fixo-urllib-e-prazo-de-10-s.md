@@ -46,6 +46,11 @@ nada, e a exceção original nunca vai para log ou mensagem (`from None`).
 - **O `urlopen` segue redirecionamentos e repete os cabeçalhos, inclusive a chave:** um 30x para
   outro servidor levaria a chave junto. Mitigação: endereço HTTPS fixo, sem redirecionamento
   esperado; recusar redirecionamento é a melhoria M-037.
+- **O prazo de 10 s vale por operação de rede, não por relógio:** o `timeout` do `urlopen` limita
+  a conexão e cada leitura, não o pedido inteiro. Uma Asaas que responde aos poucos, ou um DNS
+  lento, pode passar de 10 s; e o mínimo de 1 s por chamada deixa a última chamada passar até
+  1 s do prazo. Mitigação: o gunicorn mata o worker em 30 s; prazo total por relógio (thread ou
+  prazo no socket) é a melhoria M-039 (achado do `/speckit-converge`).
 - **2 workers com até 10 s cada:** duas cobranças lentas ao mesmo tempo ocupam os 2 workers do
   Render Free. Mitigação: 10 s deixa 20 s de folga ao gunicorn; o 502 diz para tentar de novo.
 
