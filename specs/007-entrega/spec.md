@@ -40,6 +40,36 @@ poucos minutos. Em segundo lugar, quem continuar o projeto depois (pessoa ou age
 - **Staging**: um ambiente de homologação, separado da produção, onde uma versão é conferida
   antes de ir ao ar.
 
+## Clarifications
+
+### Session 2026-12-14
+
+A pessoa responsável respondeu a primeira pergunta delegando todas: "para todas as perguntas
+siga com o recomendado e o que for a melhor prática". Cada resposta abaixo é a recomendação do
+agente, aceita por essa delegação; qualquer uma pode ser revista antes do plan.
+
+- Q: Como a seção "Uso de IA e Refatoração" trata o E-028 (conexão de produção do Neon colada no
+  chat com o agente)? → A: Com franqueza e brevidade: afirma que nenhum dado pessoal real e
+  nenhuma chave, token ou senha **em uso** ficou exposto, e cita o E-028 em 2 ou 3 linhas (o que
+  houve, a troca imediata da senha, que a senha exposta não vale mais e a regra nova: segredo lido
+  sem eco, nunca recortado à mão), com link para o E-028 (FR-007).
+- Q: O que conta como "falha gerada pela IA" e de quais fontes ela sai? → A: Só os registros
+  cuja origem cita um agente (Claude Code ou Codex), sozinho ou junto com a pessoa responsável:
+  os E-0xx com esse campo "Origem" e os achados aceitos das revisões dos PRs (`/code-review`,
+  `/speckit-analyze`). Os que têm origem só no ambiente, na plataforma ou numa dependência ficam
+  fora. Uma categoria do desafio sem registro (por exemplo, tipagem) é declarada como "sem caso
+  registrado", nunca preenchida com exemplo inventado; se a participação do Codex não tiver
+  registro, a seção diz só o que os registros mostram (FR-004, FR-005).
+- Q: Onde ficam as seções de LGPD e de ambientes? → A: No próprio README, como seções curtas
+  (até cerca de 20 linhas cada), com links para os ADRs e para `docs/ROLLBACK.md`; sem arquivo
+  novo em `docs/` além do `docs/ARQUITETURA.md` (FR-012, FR-014).
+- Q: O staging de verdade entra nesta spec? → A: Não. Fica só documentado no README e vira a
+  melhoria **M-045** em `docs/DECISOES_E_ERROS.md`, com o custo estimado e o motivo de ficar para
+  depois (prazo de 18/12 e congelamento da `main` durante a avaliação) (FR-013).
+- Q: Esta spec precisa de ADR? → A: Sim, um: **ADR 0040**, "Produção única, sem staging, com
+  staging documentado", com "Do que abrimos mão" preenchido. A organização da documentação
+  (o que fica no README e o que fica em `docs/`) não é decisão técnica e não vira ADR (FR-022).
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Entender como a IA foi usada e corrigida (Priority: P1)
@@ -178,9 +208,11 @@ passa uma requisição autenticada até a resposta de erro no envelope padrão.
   marcada como lembrança dela.
 - **Fonte que contradiz uma afirmação desejada**: o E-028 contradiz a frase "nenhuma credencial
   entrou nos prompts"; a fonte prevalece, e o texto é ajustado (User Story 1, cenário 3).
-- **Origem da falha nem sempre é a IA**: vários E-0xx têm origem na pessoa responsável, na
-  plataforma ou num plano; a seção de IA cita como "falha gerada pela IA" só os que têm a IA como
-  origem ou coautora.
+- **Origem da falha nem sempre é a IA**: vários E-0xx têm origem no ambiente, na plataforma ou
+  numa dependência (por exemplo, E-003, E-013, E-016, E-022); a seção de IA cita como "falha
+  gerada pela IA" só os que têm um agente como origem ou coautor (FR-005).
+- **Categoria ou agente sem registro**: em 14/12/2026 nenhum E-0xx tem o Codex como origem, e
+  não há caso de tipagem registrado; a seção diz isso, em vez de preencher com exemplo.
 - **Número que mudou**: contagens (testes, cobertura, ADRs, tempos medidos) citadas nos textos
   novos têm de ser iguais às da última CI ou da fonte citada no dia do PR.
 - **Revisão da pessoa responsável não chega a tempo**: o PR não é aberto como pronto com a seção
@@ -212,17 +244,24 @@ passa uma requisição autenticada até a resposta de erro no envelope padrão.
   uma tela), com quatro partes: (a) onde a IA foi usada: Claude Code, Codex e Spec Kit, e em que
   etapas (especificação, plano, implementação, revisão); (b) falhas que a IA gerou, com pelo menos
   um exemplo concreto em cada categoria que o desafio cita (segurança, modelagem, testes,
-  tipagem) para a qual exista fonte registrada; (c) como cada falha citada foi refatorada; (d) o
-  cuidado para que nenhum token, credencial ou dado pessoal real entrasse nos prompts (LGPD).
+  tipagem) para a qual exista fonte registrada, e a categoria sem registro declarada como "sem
+  caso registrado"; (c) como cada falha citada foi refatorada; (d) o cuidado para que nenhum
+  token, credencial ou dado pessoal real entrasse nos prompts (LGPD).
 - **FR-005**: Cada falha citada em FR-004 MUST vir de uma fonte registrada e MUST trazer o
-  identificador dela (E-0xx, número do PR, ADR ou spec do handoff). O agente MUST levantar os
-  fatos nessas fontes e MUST NOT inventar falha, número ou episódio.
+  identificador dela (E-0xx, número do PR, ADR ou spec do handoff). Conta como falha da IA só o
+  registro cuja origem cita um agente (Claude Code ou Codex), sozinho ou com a pessoa
+  responsável: E-0xx com esse campo "Origem" e achados aceitos das revisões dos PRs
+  (`/code-review`, `/speckit-analyze`); origem só no ambiente, na plataforma ou numa dependência
+  fica fora. O agente MUST levantar os fatos nessas fontes e MUST NOT inventar falha, número,
+  episódio nem participação de um agente que os registros não mostrem.
 - **FR-006**: O texto final da seção MUST ser revisado pela pessoa responsável, que confere os
   fatos e acrescenta onde decidiu diferente da IA. A revisão MUST ficar registrada (no handoff da
   007 e na descrição do PR), e a tarefa da seção MUST NOT ser marcada como concluída sem ela.
 - **FR-007**: A parte (d) de FR-004 MUST NOT afirmar de forma absoluta que nenhuma credencial
-  entrou em prompt enquanto existir o E-028; MUST citar o caso, a troca da senha e a regra que
-  passou a valer.
+  entrou em prompt. MUST afirmar que nenhum dado pessoal real e nenhuma chave, token ou senha
+  **em uso** ficou exposto, e MUST citar o E-028 em 2 ou 3 linhas: o que houve, a troca imediata
+  da senha, que a senha exposta não vale mais e a regra nova (segredo lido sem eco, nunca
+  recortado à mão), com link para o registro.
 - **FR-008**: A seção "Uso de IA" de `docs/DECISOES_E_ERROS.md`, hoje vazia, MUST ser preenchida
   ou passar a apontar para a seção do README, sem duplicar o texto.
 
@@ -249,16 +288,20 @@ passa uma requisição autenticada até a resposta de erro no envelope padrão.
 
 **Item 5 — Ambientes (opcional incluído)**
 
-- **FR-012**: A documentação MUST descrever como seriam staging e produção separados: o que
+- **FR-012**: Uma seção curta do README (até cerca de 20 linhas) MUST descrever como seriam
+  staging e produção separados: o que
   existe hoje (ambiente local e produção), o que já está pronto (`APP_ENV=staging` aceito pelas
   settings de produção) e os passos que faltariam (segundo serviço no Render, branch do banco no
   Neon, job na CI, variáveis), sem sugerir que um staging existe.
-- **FR-013**: Um staging de verdade MUST ficar fora desta spec e MUST ser registrado como melhoria
-  (M-0xx) em `docs/DECISOES_E_ERROS.md`, salvo decisão diferente no `/speckit-clarify`.
+- **FR-013**: Um staging de verdade MUST ficar fora desta spec e MUST ser registrado como a
+  melhoria **M-045** em `docs/DECISOES_E_ERROS.md`, com o custo estimado e o motivo de ficar para
+  depois (prazo de 18/12/2026 e congelamento da `main` durante a avaliação). A decisão MUST
+  virar o ADR 0040 (FR-022).
 
 **Item 6 — LGPD (opcional incluído)**
 
-- **FR-014**: A documentação MUST reunir num só lugar o que a API faz pela LGPD (nome social sem
+- **FR-014**: Uma seção curta do README (até cerca de 20 linhas) MUST reunir o que a API faz
+  pela LGPD (nome social sem
   nome civil, dados mínimos, CPF/CNPJ só em trânsito, logs sem dados pessoais, exclusão lógica,
   segredos fora do Git), cada item com link para o ADR, a constituição ou o README.
 - **FR-015**: A mesma seção MUST dizer o que não é feito, citando as melhorias registradas (por
@@ -284,8 +327,10 @@ passa uma requisição autenticada até a resposta de erro no envelope padrão.
   real nem o host de produção da Asaas; a suíte de testes (inclusive o teste transversal que lê
   todo arquivo versionado) MUST continuar passando.
 - **FR-022**: Ao fim da spec, o README, o `docs/ROADMAP.md` e o `docs/DECISOES_E_ERROS.md` MUST
-  estar atualizados, e toda decisão desta spec que mereça ADR MUST ter um em `docs/adr/`, como
-  manda o `CLAUDE.md`.
+  estar atualizados, como manda o `CLAUDE.md`. A spec MUST ter um ADR, o **ADR 0040**
+  ("Produção única, sem staging, com staging documentado"), com "Do que abrimos mão"
+  preenchido e a linha no índice de `docs/DECISOES_E_ERROS.md`. A organização da documentação
+  não vira ADR.
 
 ### Key Entities
 
@@ -325,8 +370,8 @@ passa uma requisição autenticada até a resposta de erro no envelope padrão.
   repositório e pelo `gh`); a spec 001 não tem handoff.
 - As seções novas entram no README atual, sem reescrever as seções existentes; mudanças nelas se
   limitam a links e a acréscimos necessários para FR-009 e FR-011.
-- A seção LGPD e a seção de ambientes ficam no README ou em arquivo próprio de `docs/` com link
-  no README; o lugar exato é decisão do plano (pode ser levada ao `/speckit-clarify`).
+- A seção LGPD e a seção de ambientes ficam no próprio README (Clarifications); o único arquivo
+  novo em `docs/`, fora o ADR 0040, é o `docs/ARQUITETURA.md`.
 - O texto de motivação do e-mail de entrega, o próprio e-mail e o acesso de avaliação em
   produção são passos posteriores ("Depois da 007-entrega" no ROADMAP) e não fazem parte desta
   spec.
