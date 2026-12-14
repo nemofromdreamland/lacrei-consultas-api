@@ -1,102 +1,117 @@
 # Handoff da spec 006-asaas-mock
 
-- **Agente e data/hora:** Claude Code (Opus 5.5), 2026-12-14 (oitava sessão da 006; quinta de
-  `/speckit-implement`, sessão 5 de 7: T025 a T028).
+- **Agente e data/hora:** Claude Code (Opus 5.5), 2026-12-14 (nona sessão da 006; sexta de
+  `/speckit-implement`, sessão 6 de 7: T029 a T032).
 - **Branch e último commit:** `006-asaas-mock`, **sem upstream** (no primeiro push, use
   `git push -u origin 006-asaas-mock`). Tudo só local, sem push e sem PR. Último commit de
-  código: `fc416dd` feat(pagamentos): cancelamento de cobrança; depois dele, só o commit deste
-  handoff. Commits desta sessão, um por tarefa:
-  - `eccfc6c` T025 feat(pagamentos): autenticação do webhook por token próprio;
-  - `6f52c2b` T026 feat(pagamentos): webhook da Asaas com token e idempotência (com
-    `"webhook_asaas"` em `ROTAS_PUBLICAS`, no mesmo commit);
-  - `a2952c2` T027 feat(pagamentos): lista de cobranças com filtros;
-  - `fc416dd` T028 feat(pagamentos): cancelamento de cobrança.
+  código: `c878fd6` docs(config): descrição do schema cita o webhook da Asaas; depois dele, só o
+  commit deste handoff. Commits desta sessão, um por tarefa:
+  - `13382a6` T029 test(pagamentos): pedidos simultâneos de cobrança e de conta;
+  - `08572e6` T030 test(pagamentos): sem rede, sem documento e sem segredos nas saídas;
+  - `00bc967` T031 docs(pagamentos): schema OpenAPI das rotas de pagamentos;
+  - `c878fd6` T032 docs(config): descrição do schema cita o webhook da Asaas (arquivo
+    compartilhado, commit separado).
   - Sessões anteriores: T001 a T011 (`047b60c` a `f41f908`, handoff `060ab7f`); T012 a T015
     (`307e5b4` a `399a082`, handoff `94bd39b`); T016 a T019 (`cd9861b` a `f8b986c`, handoff
-    `097c17d`); T020 a T024 (`57c957f` a `a91b058`, handoff `f74dde0`).
-- **Concluído nesta sessão (IDs de tasks.md):** T025 a T028. Phase 5 (US2, webhook) e Phase 6
-  (US3, lista e cancelamento) completas. Ao assumir: branch certa, sem upstream, árvore limpa,
-  649 testes OK (exit 0).
+    `097c17d`); T020 a T024 (`57c957f` a `a91b058`, handoff `f74dde0`); T025 a T028
+    (`eccfc6c` a `fc416dd`, handoff `5ab9d7d`).
+- **Concluído nesta sessão (IDs de tasks.md):** T029 a T032. Phase 7 (concorrência e
+  transversal) completa, com o Checkpoint conferido. Ao assumir: branch certa, sem upstream,
+  árvore limpa, 697 testes OK (exit 0).
 - **Em andamento:** nada. Árvore limpa depois do commit deste handoff.
-- **Próxima tarefa:** **T029** (sessão 6 do plano de sessões: T029 a T032; a T032 mexe em
-  `config/settings/base.py`, arquivo compartilhado previsto, em commit separado).
-- **Estado de testes e lint:** suíte inteira com **697 testes, OK, código de saída 0** (rodada
-  depois da T028; depois da T026 eram 676). `apps.pagamentos apps.core`: 450. `ruff check` e
-  `ruff format --check` limpos. `makemigrations --check --dry-run` sem mudanças.
-  `spectacular --validate --fail-on-warn` sem aviso depois da T026, da T027 e da T028
-  (`schema.yml` está no `.gitignore`; não versionar). Todos os arquivos tocados com `i/lf w/lf`.
-- **Arquivos compartilhados alterados nesta sessão:** nenhum. Fora do app, só as mudanças
-  autorizadas pelo FR-031: `ROTAS_PUBLICAS` em `apps/core/tests/test_autenticacao.py` ganhou
-  `"webhook_asaas"` (T026, mesmo commit da rota; o comentário acima da constante, que cita só
-  health, token e documentação, ficou como estava, porque a autorização era só da constante) e
-  `test_toda_operacao_protegida_declara_401_no_envelope` (`apps/core/tests/test_schema.py`) foi
-  de `19` para `20` (T027) e para `21` (T028); continuou `19` na T026 (o webhook não tem
-  `security`). Nada em `config/**`, `.env.example`, `pyproject.toml`, `poetry.lock`, `docker*`,
-  `.github/**`, `apps/profissionais/` ou `apps/consultas/`. Ainda falta, nas próximas sessões:
-  `config/settings/base.py` (T032).
+- **Próxima tarefa:** **T033** (sessão 7 do plano de sessões: T033 a T041, Phase 8 —
+  documentação, ADRs 0033 a 0039, validação pelo quickstart, `/speckit-converge` e fechamento).
+- **Estado de testes e lint:** suíte inteira com cobertura: **714 testes, OK, código de saída
+  0**; `coverage report`: **99%** no TOTAL (mínimo 85%; `apps/pagamentos`: de 95% a 100% por arquivo). `apps.pagamentos apps.core`: 467.
+  `ruff check` e `ruff format --check` limpos. `makemigrations --check --dry-run` sem mudanças.
+  `spectacular --validate --fail-on-warn` sem aviso depois da T031 e da T032 (`schema.yml` está
+  no `.gitignore`; não versionar). Todos os arquivos tocados com `i/lf w/lf`.
+- **Arquivos compartilhados alterados nesta sessão:** só `config/settings/base.py` (T032, commit
+  `c878fd6`): em `SPECTACULAR_SETTINGS["DESCRIPTION"]`, a frase das rotas sem token passou a
+  citar o webhook da Asaas e o cabeçalho `asaas-access-token`, e entrou o parágrafo
+  "**Pagamentos**" (mock padrão sem rede, sandbox opcional, 502 `payment_gateway_error`). Nada
+  em `config/settings/{test,development,production}.py`, `config/urls.py`, `config/env.py`,
+  `.env.example`, `pyproject.toml`, `poetry.lock`, `docker*`, `.github/**`,
+  `apps/profissionais/`, `apps/consultas/` ou `apps/core/schema.py`.
+- **Testes existentes alterados:** nenhum. `apps/core/tests/test_schema.py` só ganhou testes
+  novos: a classe `SchemaDePagamentosTests` com os 6 da T031 e o da T032
+  (`test_descricao_cita_o_webhook_entre_as_rotas_sem_token_de_acesso`), mais os imports de
+  `apps.pagamentos`. A contagem `21` de operações protegidas e os testes da descrição ficaram
+  iguais. Mudanças autorizadas fora do app na spec inteira (FR-031): `ROTAS_PUBLICAS` (T026) e a
+  contagem 12 → 21 (T023, T024, T027, T028).
 - **O que existe agora (para as próximas tarefas):**
-  - `apps/pagamentos/autenticacao.py`: `TokenWebhookAsaas` (lê só `HTTP_ASAAS_ACCESS_TOKEN`,
-    `hmac.compare_digest` sempre chamado, mesmo com lados vazios; vazio, ausente ou diferente →
-    `AuthenticationFailed`; `authenticate_header` = `Token realm="webhook"`). A constante do
-    nome do cabeçalho chama `CABECALHO_DO_WEBHOOK`: o nome com `TOKEN` disparava o S105 do ruff.
-  - `apps/pagamentos/serializers.py`: `PagamentoWebhookSerializer` e `EventoWebhookSerializer`
-    (atributos em camelCase, as chaves da Asaas; o ruff não tem a regra N). Textos opcionais
-    aceitam `null` e vazio (a Asaas manda `null`); datas só `AAAA-MM-DD`, também com `null`.
-    Campo desconhecido é ignorado (sem o `RecusaCamposDesconhecidosMixin`).
-  - `apps/pagamentos/views.py`: `WebhookAsaasView` (só `post`; `throttle_classes = []`;
-    `Content-Length` acima de `DATA_UPLOAD_MAX_MEMORY_SIZE` → `RequestDataTooBig`, que o handler
-    da 001 já põe no envelope 400 `bad_request` por ser `SuspiciousOperation`; `Content-Length`
-    ilegível conta como 0, como no Django e no DRF). `CobrancaViewSet` agora com `list`
-    (`-criado_em`, `id`; `FiltroPagamentos` + `FiltrosCobrancasSerializer`; `PaginacaoPadrao`)
-    e `destroy` (`get_object` para o 404 e `cancelar_cobranca`, 204).
-  - `apps/pagamentos/urls.py`: `path("webhooks/asaas/", ..., name="webhook_asaas")` antes das
-    rotas do roteador.
-  - Schema: o 200 do webhook é um `inline_serializer` `WebhookRecebido` (sem serializer só de
-    documentação em `apps/core/schema.py`, que esta sessão não podia tocar).
+  - `apps/pagamentos/tests/test_concorrencia.py` (T029): o 1º teste substitui
+    `services._travar_consulta` por um dublê que conta as chegadas e libera um
+    `threading.Event` quando a 2ª thread chega; o `GatewayMock.criar_cobranca` (com `autospec`)
+    espera esse evento. O 3º teste prova que consultas diferentes não se bloqueiam com um
+    `threading.Barrier(2)` dentro do gateway (se uma thread esperasse a outra, a barreira
+    estouraria e o pedido viraria erro). Cada teste leva de 2 a 5 s (flush do
+    `APITransactionTestCase`), sem espera estourada.
+  - `apps/pagamentos/tests/test_transversal.py` (T030): 7 testes. O ciclo sem rede desliga
+    `socket.create_connection`, `socket.getaddrinfo` e `socket.socket.connect` e confere no fim
+    que nenhum foi chamado. O teste de segredos nos logs também passa pelo sandbox com `urlopen`
+    substituído por um `HTTPError` com endereço, chave e corpo (502, nada disso no log). O
+    teste do repositório usa `git ls-files` (`shutil.which("git")`, `# noqa: S603` justificado)
+    e precisa do git (a CI roda com checkout).
+  - Schema (T031): exemplos fictícios (valores dos contratos; CPF de teste `52998224725` só no
+    exemplo do pedido de cobrança; link do mock em `.invalid`) na criação, busca e alteração de
+    contas e na criação e busca de cobranças, em `apps/pagamentos/views.py`. As listas ficaram
+    **sem** exemplo de propósito: o drf-spectacular embrulha o exemplo na paginação com o
+    endereço de exemplo do DRF (`api.example.org/accounts`). `apps/core/schema.py` não mudou.
 - **Decisões tomadas que ainda não viraram ADR:**
   - As do plan (R2 a R15, ADRs 0033 a 0039 previstos) e as das sessões anteriores (handoffs
-    `097c17d` e `f74dde0`: busca do webhook por `asaas_id`, exceções fora do `except`, relógio
-    depois da trava, `IntegrityError` por nome da restrição ou tipo, campo desconhecido → 400 nas
-    rotas da API, `UUIDEmTextoField` (candidato a E-029), mensagens dos filtros, docstrings dos
-    serializers no schema, lacuna do `PUT` de conta no schema).
-  - **Log do webhook (decisão da pessoa responsável nesta sessão):** a view **não** registra log
-    próprio; vale só o de `aplicar_evento` (`evento_webhook evento=<id ou -> tipo=<tipo>
-    cobranca=<id, desconhecida ou -> resultado=<aplicado, ignorado ou desconhecida>`). O tasks.md
-    pedia um log `info` na view; registrar no ADR do webhook. Observação para o ADR: o serviço
-    devolve e registra `desconhecida` como resultado, enquanto o contrato lista só
-    `aplicado`/`ignorado` como resultados (e `desconhecida` como cobrança).
-  - **Mensagem própria** do corpo sem identificador: `Informe payment.id ou
-    payment.externalReference.`, em `payment.non_field_errors` (o contrato só diz 400
-    `validation_error`). Constante `MENSAGEM_PAGAMENTO_SEM_IDENTIFICADOR` em `serializers.py`.
-  - Ordem no webhook: autenticação (401) → tamanho declarado (400 `bad_request`) → tipo de
-    conteúdo (415) e JSON (400 `parse_error`) → campos (400) → serviço. `GET` com token → 405;
-    sem token, o 401 vem antes do 405 (a autenticação do DRF roda antes do método).
-  - Testes extras além da lista do tasks.md (um comportamento cada):
-    `test_busca_ignora_os_filtros_da_lista` (armadilha 7) em `test_buscar_listar.py`.
+    `097c17d`, `f74dde0` e `5ab9d7d`): busca do webhook por `asaas_id`, exceções fora do
+    `except`, relógio depois da trava, `IntegrityError` por nome da restrição ou tipo, campo
+    desconhecido → 400 nas rotas da API, `UUIDEmTextoField` (candidato a E-029), mensagens dos
+    filtros, docstrings dos serializers no schema, lacuna do `PUT` de conta no schema (o
+    componente `ContaRecebimentoRequest` marca `profissional` como obrigatório também no `PUT`,
+    embora a API aceite sem ele).
+  - **Continuam para a sessão 7, sem mudança nesta sessão** (decisão da pessoa responsável):
+    o redirecionamento do `urlopen` (segue redirecionamentos e copia cabeçalhos, inclusive
+    `access_token`; avaliar como M-0xx); a mensagem própria do corpo sem identificador
+    (`Informe payment.id ou payment.externalReference.`, constante
+    `MENSAGEM_PAGAMENTO_SEM_IDENTIFICADOR`); o resultado `desconhecida` no log de
+    `aplicar_evento` (o contrato lista só `aplicado`/`ignorado` como resultado); o log do
+    webhook só no serviço (a view não registra um segundo); o comentário acima de
+    `ROTAS_PUBLICAS` em `apps/core/tests/test_autenticacao.py`, que ainda cita só health, token
+    e documentação.
+  - **Regras do teste de segredos do repositório (T030, para o ADR 0037 ou o
+    `DECISOES_E_ERROS.md`):** chave da Asaas = o prefixo da chave seguido de 8 ou mais
+    caracteres de chave, aceita só se tiver `ficticia`; cabeçalho do webhook seguido de 8 ou
+    mais caracteres de token é recusado (`$WEBHOOK_TOKEN` e `<...>` passam); `ASAAS_API_KEY=`
+    fora de testes só com vazio, `...`, `<...>` ou valor com `ficticia` (o `tasks.md` cita
+    `ASAAS_API_KEY="chave-ficticia..."` ao descrever os testes).
 - **Problemas abertos e armadilhas:**
   - As 12 armadilhas no topo do `tasks.md` continuam valendo.
+  - **Para a T033 (`docs/ASAAS.md`) e o README:** o `test_repositorio_nao_versiona_chave_nem_token_reais`
+    lê todo arquivo versionado. Na documentação, escreva a chave como `ASAAS_API_KEY='...'` ou
+    `'<chave do sandbox>'`, o prefixo da chave sem nada colado depois (ou com `...`), e o
+    cabeçalho do webhook com `$WEBHOOK_TOKEN` ou `<token>`, nunca com um valor de exemplo.
+    Rode `poetry run python manage.py test apps.pagamentos.tests.test_transversal` depois de
+    escrever a documentação.
+  - O `test_constants.py` varre todo `.py` de `apps/` e `config/` atrás do host de produção da
+    Asaas: nunca escreva esse host em código, comentário ou teste. Em documentação `.md`, só
+    como proibido (busca da T041).
+  - O DRF acrescenta `head` ao mapa `actions` de um viewset na primeira requisição à rota;
+    qualquer teste que liste métodos pelo resolver precisa filtrar por
+    `get/post/put/patch/delete` (como `test_schema.py` e `test_transversal.py`).
   - `test_criar_cobranca.py` fixa `PAGAMENTOS_PERCENTUAL_PROFISSIONAL=80` com `override_settings`
-    na classe (o serviço lê a configuração na chamada), para o `.env` local não mudar o teste.
+    na classe, para o `.env` local não mudar o teste.
   - `dados_cobranca(consulta, /, **sobrescritos)`: para trocar o campo `consulta` do corpo, passe
-    a consulta posicional e `consulta=` como sobrescrito; um helper com parâmetro `consulta`
-    nomeado engole o sobrescrito (foi o erro do primeiro rascunho da T024).
+    a consulta posicional e `consulta=` como sobrescrito.
   - **Docker Desktop**: se `docker compose up -d db` falhar com `dockerDesktopLinuxEngine ... cannot
-    find the file`, o Docker Desktop está fechado; abra-o e espere `docker info` responder.
+    find the file`, abra o Docker Desktop e espere `docker info` responder.
   - **CRLF**: confira com `git ls-files --eol <arquivo>` (`i/lf w/lf`); não confie em
     `grep -cU $'\r'` no Bash desta ferramenta. Script Python que grava arquivo: `newline="\n"`.
   - **Contexto de exceção**: nunca levante a exceção da porta (nem o `GatewayError`) dentro de
     um `except` sem `from None`; preferível levantar fora, como em `services.py`.
-  - **Possível melhoria (não registrada ainda; avaliar como M-0xx no fim da spec):** o `urlopen`
-    padrão segue redirecionamentos e copia cabeçalhos, inclusive `access_token`. Não mude sem
-    decisão da pessoa responsável (continua para a sessão 7).
-  - `test_constants.py` varre todo `.py` de `apps/` e `config/` atrás do host de produção da
-    Asaas: nunca escreva esse host em código, comentário ou teste.
   - `importar_settings` do core não recarrega `config.settings.test`; use
     `_importar_settings_de_teste` de `apps/pagamentos/tests/test_configuracao.py` se precisar.
-  - `manage.py shell -c` não imprime nada neste ambiente (abre o console interativo e sai); para
-    conferir algo do Django, escreva um teste ou rode a suíte.
+  - `manage.py shell -c` não imprime nada neste ambiente; para conferir algo do Django, escreva
+    um teste ou um script no scratchpad que chame `django.setup()` com
+    `DJANGO_SETTINGS_MODULE=config.settings.test` e `load_env_file`.
   - Ao conferir a suíte, use o código de saída do comando de teste; `| grep` com `&&` mascara
-    falha. A suíte inteira leva cerca de 3 a 4 min. Nunca duas execuções ao mesmo tempo.
+    falha. A suíte inteira leva cerca de 4 a 6 min. Nunca duas execuções ao mesmo tempo.
   - Próximos números livres: ADR **0033** (previstos 0033 a 0039), **E-029**, **M-031**
     (previstas M-031 a M-036; a M-035 é o limite de corpo JSON).
 - **Comandos para retomar:**
@@ -104,5 +119,5 @@
   ```bash
   git switch 006-asaas-mock && git status && git log --oneline -5
   docker compose up -d db
-  poetry run python manage.py test --noinput > /tmp/suite.txt 2>&1; echo "exit=$?"; tail -4 /tmp/suite.txt   # esperado: 697 testes, OK, exit=0
+  poetry run python manage.py test --noinput > /tmp/suite.txt 2>&1; echo "exit=$?"; tail -4 /tmp/suite.txt   # esperado: 714 testes, OK, exit=0
   ```
