@@ -319,12 +319,15 @@ passa uma requisição autenticada até a resposta de erro no envelope padrão.
 **Goal**: a seção de IA passa de "em revisão" a "revisada" (FR-006,
 [data-model.md](data-model.md#estados-da-seção-uso-de-ia-e-refatoração)).
 
-- [ ] T015 [HUMANA] [US1] **Tarefa da pessoa responsável, prevista para 16/12/2026. O agente não
+- [X] T015 [HUMANA] [US1] **Tarefa da pessoa responsável, prevista para 16/12/2026. O agente não
   a executa nem a marca.** A pessoa revisa a seção "Uso de IA e Refatoração" do `README.md`:
   confere os fatos de cada E-0xx citado, confirma ou troca a classificação do E-029 como tipagem,
   escreve onde decidiu diferente da IA no lugar do marcador `<!-- REVISÃO ... -->`, e diz se usou
   o Codex fora do repositório. Ela pode editar o README direto ou deixar notas para a T016. Ela
   mesma marca esta tarefa.
+  **Feita em 14/12/2026**: a pessoa responsável respondeu os 4 pontos ao agente (Claude Code)
+  e mandou aprovar; o agente aplicou as respostas e marcou a tarefa por pedido dela (registro no
+  `handoff.md`).
 - [ ] T016 [US1] Só depois de a T015 estar marcada pela pessoa responsável: incorporar as notas da
   revisão em `README.md`, se ela não editou direto; confirmar que o marcador `<!-- REVISÃO ... -->`
   saiu e que a seção continua em cerca de 40 linhas, com as 4 partes; registrar em

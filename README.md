@@ -929,7 +929,7 @@ plano, tarefas e análise de consistência com `/speckit-analyze`). O Claude Cod
 tarefas, revisou os PRs com `/code-review` e escreveu os `handoff.md` das specs 002 a 006; até
 a spec 006, 337 dos 338 commits da `main` (fora os de merge; o que falta é o commit inicial) têm
 coautoria dele. O Codex está configurado como segundo agente do revezamento definido no
-[AGENTS.md](AGENTS.md), mas não há sessão dele registrada no repositório. O merge de cada PR é da
+[AGENTS.md](AGENTS.md), mas não foi usado nesta versão. O merge de cada PR é da
 pessoa responsável.
 
 **Falhas que a IA gerou** (registros com o Claude Code como origem; nenhum cita o Codex):
@@ -958,8 +958,6 @@ completo está em [docs/DECISOES_E_ERROS.md](docs/DECISOES_E_ERROS.md). A pessoa
 decidiu diferente da IA em pontos registrados: na revisão do PR #9, mandou corrigir só os achados
 1 e 3 e transformar os achados 2, 4, 5 e 6 em melhorias; e o achado do prazo da Asaas medido por
 relógio (M-039) ficou documentado, sem mudar código.
-
-<!-- REVISÃO: relato da pessoa responsável sobre onde decidiu diferente da IA -->
 
 **Dados nos prompts (LGPD).** Os testes e os exemplos usam só dados fictícios. Nenhum dado
 pessoal real foi exposto, e nenhuma chave, token ou senha exposta continua valendo. A regra é
