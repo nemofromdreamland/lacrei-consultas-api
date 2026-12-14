@@ -237,7 +237,7 @@ pessoa responsável (quickstart, passo 7).
 **Independent Test**: com token e uma pessoa profissional ativa, `POST`, `GET`, `PATCH` na conta;
 a resposta da pessoa profissional na rota da 003 continua igual.
 
-- [ ] T020 [US5] Criar `apps/pagamentos/urls.py` com `SimpleRouter()` vazio e `urlpatterns = router.urls` (as rotas entram nas tarefas seguintes). Sem teste próprio; suíte verde.
+- [X] T020 [US5] Criar `apps/pagamentos/urls.py` com `SimpleRouter()` vazio e `urlpatterns = router.urls` (as rotas entram nas tarefas seguintes). Sem teste próprio; suíte verde.
   - Commit: `feat(pagamentos): roteador da app`
 - [ ] T021 [US5] [compartilhado] Em `config/urls.py`, acrescentar `path("api/v1/", include("apps.pagamentos.urls"))` depois do include de `apps.consultas.urls`. Nada mais.
   - Cobre: plan.md (Arquivos compartilhados). Verificação: suíte verde (nenhuma rota nova ainda).
