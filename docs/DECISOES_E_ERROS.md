@@ -528,6 +528,26 @@ exata do Python.
   (SC-009).
 - **Origem:** Claude Code, encontrado pelo próprio teste
 
+### E-030 — Pagamento de cobrança vencida já substituída derrubava o webhook com 500
+- **Data / spec:** 2026-12-14 · 006
+- **Sintoma:** com uma cobrança `vencida` e outra `pendente` na mesma consulta, o
+  `PAYMENT_RECEIVED` da vencida respondia 500 (`IntegrityError` da restrição
+  `cobranca_uma_ativa_por_consulta`). A Asaas repete o aviso, que falha de novo, e depois de 15
+  falhas seguidas interrompe a fila: nenhuma cobrança receberia mais atualização.
+- **Causa raiz:** duas regras da spec se chocam. Nova cobrança é aceita quando a anterior está
+  `vencida` (FR-002), e `vencida` → `paga` é transição permitida (FR-016). A segunda cobrança ativa
+  na mesma consulta esbarra na restrição do banco, e `aplicar_evento` não tratava o erro.
+- **Correção:** `_gravar_transicao` em `apps/pagamentos/services.py` grava a transição dentro de
+  um `atomic` próprio; a violação dessa restrição (e só dela) vira o resultado `conflito`: a
+  cobrança não muda, a resposta é 200 e o log sai como aviso (`WARNING`), com o id da cobrança.
+  O estorno do pagamento repetido é feito no painel da Asaas (`docs/ASAAS.md`); a reconciliação
+  automática fica na M-040.
+- **Como evitar:** `test_vencida_paga_com_outra_cobranca_ativa_devolve_conflito_sem_mudar`
+  (`test_services.py`) e `test_vencida_paga_com_outra_cobranca_ativa_200_sem_mudanca`
+  (`test_webhook.py`), que falhavam antes da correção. Ao combinar uma regra de criação com uma
+  transição do webhook, conferir as restrições do banco nos dois caminhos.
+- **Origem:** Claude Code, `/code-review` do PR #9
+
 ### Desvios do `tasks.md` na spec 002
 1. **Contrato `texto.md`:** citava "Este campo não pode ser em branco." como a mensagem do DRF
    para campo vazio, mas a tradução pt-BR do DRF 3.18 é "Este campo pode não estar em branco."
@@ -718,6 +738,7 @@ As regras do teste que procura chave e token no repositório estão no ADR 0037.
 | M-037 | Gateway do sandbox sem seguir redirecionamento | O `urllib.request.urlopen` segue até 10 redirecionamentos e repete os cabeçalhos do pedido, inclusive `access_token` (a chave), mesmo que o destino seja outro servidor. Hoje o endereço é o HTTPS fixo do sandbox e não se espera redirecionamento. Um opener sem `HTTPRedirectHandler` (30x vira `GatewayIndisponivel`, 502), com 2 testes; obrigatório antes de qualquer uso fora do sandbox (ADR 0033) | P | Alta |
 | M-038 | `PUT` de conta de recebimento sem `profissional` obrigatório no schema | O drf-spectacular monta o corpo do `PUT` sem instância e marca `profissional` como obrigatório, mas a API aceita o `PUT` sem ele (a descrição da operação diz isso). Um serializer só de documentação para o `PUT` corrigiria o componente | P | Baixa |
 | M-039 | Prazo total da Asaas medido por relógio | O `timeout` do `urlopen` vale por operação de rede (conexão e cada leitura): uma resposta enviada aos poucos ou um DNS lento podem passar dos 10 s do FR-008, e o mínimo de 1 s por chamada deixa a última passar até 1 s do prazo (SC-006 pede 502 em até 11 s). Ex.: chamada numa thread com `join(prazo restante)`, ou prazo conferido a cada leitura, com teste de resposta lenta. Achado do `/speckit-converge`; a pessoa responsável decidiu documentar sem mudar código (ADR 0033) | M | Média |
+| M-040 | Tratar o pagamento de cobrança vencida já substituída | Hoje o webhook responde 200 sem mudar nada e registra `resultado=conflito` (E-030); a pessoa pode ter pagado duas vezes e o estorno é manual. Ex.: registrar o pagamento na cobrança vencida e cancelar a nova na Asaas, ou impedir nova cobrança enquanto a anterior estiver `vencida` (muda o FR-002) | M | Alta |
 
 ## Dependências adicionadas
 

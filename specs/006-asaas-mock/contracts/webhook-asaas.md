@@ -48,10 +48,11 @@ texto da 002 com tamanho máximo.
 | qualquer um, transição não permitida ou repetida | nenhuma | 200 |
 | outro tipo de evento | nenhuma | 200 |
 | cobrança desconhecida | nenhuma | 200 |
+| pagamento de cobrança `vencida` quando a consulta já tem outra cobrança `pendente` ou `paga` | nenhuma; log de aviso com `resultado=conflito` (E-030) | 200 |
 
 - Idempotente: o mesmo evento N vezes = 1 mudança (SC-004).
 - Log: id do evento, tipo, id da cobrança (ou `desconhecida`) e resultado (`aplicado`,
-  `ignorado`). Nunca o corpo, o link de pagamento ou o token.
+  `ignorado`, `desconhecida` ou `conflito`). Nunca o corpo, o link de pagamento ou o token.
 
 ## Erros
 

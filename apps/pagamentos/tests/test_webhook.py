@@ -140,6 +140,15 @@ class EventosDoWebhookTests(WebhookMixin, APITestCase):
             self.assertNotIn(str(cobranca.pk), logs.output[0])
             self.assertIntacta(cobranca)
 
+    def test_vencida_paga_com_outra_cobranca_ativa_200_sem_mudanca(self):
+        # E-030: antes, a restrição de uma cobrança ativa por consulta virava 500.
+        vencida = cobranca_no_banco(situacao="vencida")
+        ativa = cobranca_no_banco(vencida.consulta)
+        with self.assertLogs("api.pagamentos", "WARNING"):
+            self.assertRecebido(self.postar(evento("PAYMENT_RECEIVED", vencida.asaas_id)))
+        self.assertIntacta(vencida)
+        self.assertIntacta(ativa)
+
     def test_campos_desconhecidos_sao_ignorados(self):
         cobranca = cobranca_no_banco()
         corpo = evento("PAYMENT_RECEIVED", cobranca.asaas_id, campoNovoDaAsaas={"x": 1})

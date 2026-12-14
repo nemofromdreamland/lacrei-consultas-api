@@ -517,3 +517,12 @@ pessoa responsável e não viraram tarefa nesta fase.
   - Commit: `docs(adr): prazo da Asaas vale por operação de rede (M-039)`
 - [X] T047 Remover os campos sem uso `situacao_asaas` e `removida` de `CobrancaRemota` (`gateway/porta.py`), dos dois gateways e dos testes que os conferem, e atualizar `data-model.md`; resposta do sandbox sem `status` deixa de virar 502, com teste, per Constitution P1 (unrequested; decisão da pessoa responsável)
   - Commit: `refactor(pagamentos): porta sem campos que o serviço não lê`
+
+## Phase 10: Revisão do PR #9
+
+Achados do `/code-review` (nível high) do PR #9, 2026-12-14, conferidos no código. Decisão da
+pessoa responsável: corrigir os achados 1 e 3 em commits próprios (E-030 e E-031) e registrar os
+achados 2, 4, 5 e 6 como melhorias (M-041 a M-044), sem mudar código.
+
+- [X] T048 Pagamento de cobrança `vencida` já substituída por outra cobrança ativa: `aplicar_evento` responde 200 sem mudar nada, com log de aviso `resultado=conflito`, em vez de 500 pela restrição `cobranca_uma_ativa_por_consulta`; testes em `test_services.py` e `test_webhook.py`; contrato, ADR 0036, `docs/ASAAS.md`, README, E-030 e M-040
+  - Commit: `fix(pagamentos): pagamento de cobrança vencida já substituída não derruba o webhook`

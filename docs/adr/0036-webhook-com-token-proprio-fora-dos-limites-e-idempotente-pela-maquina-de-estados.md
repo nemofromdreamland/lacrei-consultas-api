@@ -30,7 +30,9 @@ a busca é pelo `payment.id` (`asaas_id`) e, só sem ele, pela `externalReferenc
 uma órfã removida (mesma referência, outro id) não mexer na cobrança atual. O serviço trava a
 cobrança e aplica só transição permitida (`TRANSICOES_WEBHOOK`); repetido, fora de ordem, de outro
 tipo ou de cobrança desconhecida → 200 sem mudança. A `data_pagamento` só é gravada na transição
-para `paga`.
+para `paga`. Pagamento de uma cobrança `vencida` quando a consulta já tem outra cobrança ativa
+esbarra na restrição de uma cobrança ativa por consulta: também é 200 sem mudança, com log de
+aviso `resultado=conflito`, para a fila não parar (E-030; o estorno é no painel, M-040).
 
 ## Do que abrimos mão
 - **Proteção por limite de requisições:** só o token protege a rota. Mitigação: token de 32 a

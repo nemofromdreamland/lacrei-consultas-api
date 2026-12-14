@@ -599,6 +599,21 @@ class AplicarEventoTests(TestCase):
         self.assertIn("resultado=aplicado", texto)
         self.assertNotIn(cobranca.link_pagamento, texto)
 
+    def test_vencida_paga_com_outra_cobranca_ativa_devolve_conflito_sem_mudar(self):
+        # E-030: a consulta ganhou outra cobrança depois que a primeira venceu.
+        vencida = cobranca_no_banco(situacao="vencida")
+        ativa = cobranca_no_banco(vencida.consulta)
+        with self.assertLogs("api.pagamentos", "WARNING") as logs:
+            resultado = aplicar_evento(evento("PAYMENT_RECEIVED", vencida.asaas_id), AGORA)
+        self.assertEqual(resultado, "conflito")
+        vencida.refresh_from_db()
+        ativa.refresh_from_db()
+        self.assertEqual((vencida.situacao, vencida.data_pagamento), ("vencida", None))
+        self.assertEqual(ativa.situacao, "pendente")
+        self.assertEqual(len(logs.output), 1)
+        self.assertIn(f"cobranca={vencida.pk}", logs.output[0])
+        self.assertIn("resultado=conflito", logs.output[0])
+
 
 OUTRA_CARTEIRA = uuid.UUID("00000000-0000-4000-8000-000000000007")
 

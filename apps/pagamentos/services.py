@@ -102,6 +102,7 @@ CAMPOS_DATA_PAGAMENTO = ("clientPaymentDate", "paymentDate", "confirmedDate")
 RESULTADO_APLICADO = "aplicado"
 RESULTADO_IGNORADO = "ignorado"
 RESULTADO_DESCONHECIDA = "desconhecida"
+RESULTADO_CONFLITO = "conflito"
 
 
 def calcular_divisao(valor: Decimal, percentual: int) -> tuple[Decimal, Decimal]:
@@ -329,6 +330,22 @@ def _data_pagamento(pagamento: dict[str, Any], agora: datetime) -> date:
     return timezone.localdate(agora, timezone=FUSO_VENCIMENTO)
 
 
+def _gravar_transicao(cobranca: Cobranca, campos: list[str]) -> bool:
+    """Grava a transição; `False` se esbarra na restrição de uma cobrança ativa por consulta.
+
+    Acontece quando uma cobrança `vencida` é paga depois que a consulta ganhou outra cobrança
+    (E-030). Responder 500 faria a Asaas repetir o aviso até interromper a fila.
+    """
+    try:
+        with transaction.atomic():
+            cobranca.save(update_fields=campos)
+    except IntegrityError as erro:
+        if not _e_restricao_de_cobranca_ativa(erro):
+            raise
+        return False
+    return True
+
+
 def aplicar_evento(evento: dict[str, Any], agora: datetime | None = None) -> str:
     """Aplica um evento do webhook da Asaas (FR-016 a FR-018, research.md R9).
 
@@ -338,8 +355,10 @@ def aplicar_evento(evento: dict[str, Any], agora: datetime | None = None) -> str
     mexer na cobrança atual. Trava só a linha da cobrança e aplica a transição de
     `TRANSICOES_WEBHOOK`; a `data_pagamento` só é gravada na transição para `paga`.
 
-    Devolve `"aplicado"`, `"ignorado"` (tipo não tratado, transição não permitida ou repetida) ou
-    `"desconhecida"` (nenhuma cobrança com o id ou a referência).
+    Devolve `"aplicado"`, `"ignorado"` (tipo não tratado, transição não permitida ou repetida),
+    `"desconhecida"` (nenhuma cobrança com o id ou a referência) ou `"conflito"` (`vencida` paga
+    quando a consulta já tem outra cobrança ativa: a cobrança não muda e o log sai como aviso,
+    E-030).
     """
     tipo = evento.get("event")
     pagamento = evento.get("payment") or {}
@@ -372,10 +391,15 @@ def aplicar_evento(evento: dict[str, Any], agora: datetime | None = None) -> str
                     if destino == SituacaoCobranca.PAGA:
                         cobranca.data_pagamento = _data_pagamento(pagamento, agora)
                         campos.append("data_pagamento")
-                    cobranca.save(update_fields=campos)
-                    resultado = RESULTADO_APLICADO
+                    if _gravar_transicao(cobranca, campos):
+                        resultado = RESULTADO_APLICADO
+                    else:
+                        resultado = RESULTADO_CONFLITO
 
-    logger.info(
+    # Conflito: dinheiro recebido que a API não registrou; alguém precisa estornar (E-030).
+    nivel = logging.WARNING if resultado == RESULTADO_CONFLITO else logging.INFO
+    logger.log(
+        nivel,
         "evento_webhook evento=%s tipo=%s cobranca=%s resultado=%s",
         evento.get("id") or "-",
         tipo,

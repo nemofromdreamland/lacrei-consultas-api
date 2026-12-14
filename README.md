@@ -563,7 +563,9 @@ nos limites de requisição.
 | `PAYMENT_REFUNDED` | `paga` → `estornada` |
 
 Responde 200 `{"recebido": true}` também para evento repetido, fora de ordem, de outro tipo ou de
-cobrança desconhecida, sem mudar nada (a Asaas só considera entregue o que recebe 200). Corpo sem
+cobrança desconhecida, sem mudar nada (a Asaas só considera entregue o que recebe 200); também
+para o pagamento de uma cobrança vencida que já foi substituída, com aviso `resultado=conflito`
+no log (E-030, ver `docs/ASAAS.md`). Corpo sem
 `event`, ou sem `payment.id` e `payment.externalReference`, responde 400; token ausente ou
 diferente, 401.
 

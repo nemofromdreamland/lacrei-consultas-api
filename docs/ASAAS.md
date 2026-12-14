@@ -205,6 +205,13 @@ link de pagamento, chave, token, corpo, endereço ou mensagem da Asaas. Para con
   evento à mão com o `curl` do passo 4.
 - Mesmo evento repetido, fora de ordem, de outro tipo ou de cobrança desconhecida → `200` sem
   mudança, para a fila não parar por isso.
+- **Pagamento de cobrança vencida que já foi substituída** (E-030): a consulta ganhou uma cobrança
+  nova depois que a anterior venceu, e a pessoa pagou o link antigo. A API responde `200`, não
+  muda nenhuma das duas e registra um aviso `evento_webhook ... resultado=conflito` em
+  `api.pagamentos`, com o id da cobrança antiga. A pessoa pagou duas vezes se pagar também a
+  nova: procure o aviso nos logs, estorne o pagamento repetido no painel da Asaas e cancele a
+  cobrança que sobrou pelo `DELETE /api/v1/cobrancas/<id>/`. Configure no painel só os eventos de
+  cobrança (`PAYMENT_*`).
 
 ## Cancelar a consulta e a cobrança
 
