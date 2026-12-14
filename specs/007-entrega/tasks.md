@@ -158,7 +158,9 @@ PR, ADR) que leva à fonte registrada. A revisão humana fecha a história na Ph
      `git log --format=%b | grep -c "Co-Authored-By"`. Atualize o número de commits se mudou
      desde o research.
   2. **Falhas que a IA gerou**: um caso por categoria do desafio, com identificador e link para
-     a âncora do E-0xx em `docs/DECISOES_E_ERROS.md`: segurança (E-010 ou E-018), modelagem
+     a âncora do E-0xx em `docs/DECISOES_E_ERROS.md`: segurança (E-018, cuja origem é "código da
+     004, encontrado pelo Claude Code na revisão do PR"; prefira-o ao E-010, cuja origem é
+     "medido na pesquisa", e não repita o E-028, que já aparece na parte 4), modelagem
      (E-014 ou E-019), testes (E-021 ou E-032), tipagem (E-029, cuja classificação a pessoa
      responsável confirma na revisão). Antes de citar, abra cada E-0xx e confirme que o campo
      "Origem" cita um agente. Os que têm origem só no ambiente, na plataforma ou numa dependência
@@ -179,7 +181,9 @@ PR, ADR) que leva à fonte registrada. A revisão humana fecha a história na Ph
      com link para o registro e **sem nenhum valor**.
 
   Não escreva "revisado por" no texto (R10). Nada de falha, número, episódio ou participação do
-  Codex que os registros não mostrem. Commit
+  Codex que os registros não mostrem. **Esta tarefa fecha só o rascunho**: a seção conta como
+  concluída na T016, depois da revisão humana (FR-006, R10, data-model "Estados da seção").
+  Commit
   `docs(readme): rascunho da seção Uso de IA e Refatoração`.
 - [ ] T006 [US1] Na seção "Uso de IA" de `docs/DECISOES_E_ERROS.md`, trocar o comentário vazio
   `<!-- o que cada agente fez, onde o humano corrigiu ou decidiu diferente -->` por uma frase com
@@ -375,7 +379,7 @@ passa uma requisição autenticada até a resposta de erro no envelope padrão.
   3. push e PR para a `main` **até 17/12/2026**. A descrição traz o que mudou, como testar (os
      comandos do quickstart; não há rota nova para testar com curl), o checklist da Definição de
      Pronto e a linha "Seção 'Uso de IA e Refatoração' revisada pela pessoa responsável em
-     <data>" (R10);
+     DD/MM/AAAA", com a data da revisão (R10);
   4. conferir no GitHub, na branch do PR, cada âncora do bloco "Para quem avalia" e a CI verde
      com 722 testes;
   5. no último commit antes do merge, `docs/ROADMAP.md` com a 007 "concluída", em commit
@@ -491,6 +495,12 @@ T019 e a T020. Os opcionais (Phases 5 a 7) podem sair do PR. Nesse caso, o READM
 
 - A tarefa humana (T015) fica sem marca até a pessoa responsável marcá-la. Um agente que retomar
   o trabalho (Claude Code ou Codex) confere o `handoff.md` antes de seguir para a T016.
+- A seção "Uso de IA e Refatoração" só conta como concluída na T016. Marcar a T005 fecha apenas
+  o rascunho (FR-006, R10).
+- Prazo da revisão: prevista para 16/12/2026; o limite é **17/12/2026 de manhã**. Se passar
+  disso, a T020 abre o PR como **rascunho** (draft) em 17/12, com a seção de IA marcada como
+  pendente de revisão na descrição, e o PR só passa a pronto depois da T016, antes de
+  18/12/2026, 23h59.
 - Ao encerrar uma sessão no meio da 007: commit `chore(handoff): 007 após tarefa <ID>`, com o
   `handoff.md` atualizado (AGENTS.md).
 - Commits ainda não enviados à origin: os 3 da especificação (`fd5ceef`, `9329b0a`, `3fa2c43`)
