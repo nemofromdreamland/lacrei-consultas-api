@@ -1,16 +1,23 @@
 # Handoff · 007-entrega
 
 - **Agente e data/hora:** Claude Code (Opus 5.5) · 2026-12-14
-- **Branch e último commit:** `007-entrega` · `219fca6` docs(readme): link para a arquitetura e
-  para a spec 007 (antes do commit deste handoff). Nada enviado à origin: os 5 commits da
-  especificação e os 14 da implementação esperam o push da T020, com confirmação.
-- **Concluído nesta sessão (IDs de tasks.md):** T001 a T014; T015 marcada por pedido da pessoa
-  responsável, com as respostas dela (abaixo).
+- **Branch e último commit:** `007-entrega` · `3871aed` docs(entrega): conferências do quickstart
+  (antes do commit da T019). Na origin, `origin/007-entrega` só tem os 3 commits de ROADMAP
+  anteriores à spec (até `d94cf0c`); a especificação e a implementação da 007 esperam o push da
+  T020, com confirmação da pessoa responsável.
+- **Concluído (IDs de tasks.md):** T001 a T019; T015 marcada por pedido da pessoa responsável,
+  com as respostas dela (abaixo).
   - T001 `875dc93` ROADMAP "em implementação"; T002 `063a178` testes; T003 `f115697` rollback;
     T004 `504aa49` decisões técnicas; T005 `984bfc6` rascunho de IA; T006 `a136a1a` DECISOES →
     README; T007 `9f4846a` handoff; T008 `53d1f76` ADR 0040; T009 `1cee29c` índice e M-045;
     T010 `af4fc9d` Ambientes; T011 `213eb4b` 0040 em Decisões técnicas; T012 `0119496` LGPD;
-    T013 `44abfef` `docs/ARQUITETURA.md`; T014 `219fca6` links na seção Documentação.
+    T013 `44abfef` `docs/ARQUITETURA.md`; T014 `219fca6` links na seção Documentação; revisão
+    da seção de IA `40e9aaa`, `30132f4`, `68f881c` e `4ffc164`; T016 `01d9b5b`; T017 `2f32df9`
+    bloco "Para quem avalia"; T018 `3871aed` conferências; T019 este commit (fechamento).
+  - Fechamento (T019): o `README.md` tem todas as seções do contrato; `docs/DECISOES_E_ERROS.md`
+    tem o 0040 no índice, a M-045 e a seção "Uso de IA" apontando para o README; nenhum erro
+    novo na 007 (sem E-033); o `AGENTS.md` cita a 007 em "Stack e versões" e o
+    `docs/ARQUITETURA.md` em "Estrutura". Nada precisou de correção.
 - **Em andamento (o que ficou pela metade e onde):** nada pela metade.
 - **Revisão da seção "Uso de IA e Refatoração" (T015, FR-006, R10): feita em 14/12/2026.** A
   pessoa responsável respondeu os pontos ao agente e mandou aprovar; o agente aplicou as respostas
@@ -62,8 +69,10 @@
      workers), 0033 (10 s), 0037 (teste que varre os arquivos versionados), 0040 (1 a 2 dias);
      `fail_under = 70`; princípio II da constituição. Nenhuma divergência.
   As âncoras do bloco "Para quem avalia" ainda são conferidas no GitHub depois do push (T020).
-- **Próxima tarefa:** T019 (fechamento), depois `/speckit-converge` e T020 (com confirmação antes
-  do push).
+- **Próxima tarefa:** `/speckit-converge` (achados viram tarefas no fim do `tasks.md`, feitas
+  antes da T020); depois a T020, que começa pedindo confirmação da pessoa responsável antes do
+  push. A linha do PR fica "Seção 'Uso de IA e Refatoração' revisada pela pessoa responsável em
+  14/12/2026".
 - **Estado de testes e lint:** `ruff check` e `ruff format --check` limpos; suíte inteira com
   cobertura na T018: 722 testes OK, 99%.
 - **Decisões tomadas que ainda não viraram ADR:** nenhuma (a da spec é o ADR 0040, já escrito).

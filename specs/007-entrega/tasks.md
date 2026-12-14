@@ -362,7 +362,7 @@ passa uma requisição autenticada até a resposta de erro no envelope padrão.
   `docs/DECISOES_E_ERROS.md`. Registre o resultado de cada conferência no `handoff.md`. As âncoras
   do bloco "Para quem avalia" ficam pendentes, para conferir no GitHub depois do push (T020).
   Commit `docs(entrega): conferências do quickstart`.
-- [ ] T019 Fechamento da documentação (FR-022, CLAUDE.md "Ao terminar uma spec"):
+- [X] T019 Fechamento da documentação (FR-022, CLAUDE.md "Ao terminar uma spec"):
   - confirmar que `README.md` tem todas as seções do contrato;
   - confirmar que `docs/DECISOES_E_ERROS.md` tem o índice com o 0040, a M-045, a seção "Uso de IA"
     apontando para o README e o E-033 em diante, se houver;
