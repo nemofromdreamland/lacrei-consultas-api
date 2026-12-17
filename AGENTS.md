@@ -13,7 +13,8 @@ lida por `config/env.py` e cache em banco (`createcachetable`) para os limites e
 só com o endereço do sandbox (fixo no código), com prazo de 10 s por pedido; o mock é o padrão em
 todos os ambientes e fixo nos testes (`ASAAS_AMBIENTE`), e as variáveis novas (`ASAAS_AMBIENTE`,
 `ASAAS_API_KEY`, `ASAAS_WEBHOOK_TOKEN`, `PAGAMENTOS_PERCENTUAL_PROFISSIONAL`) são opcionais; o
-percentual é lido por `env_int_faixa` de `config/env.py`. No `.env`, um valor entre aspas simples
+percentual é lido por `env_int_faixa` de `config/env.py`. A spec 007 não acrescenta dependência
+nem muda código: só documentação (`README.md`, `docs/ARQUITETURA.md`, ADR 0040). No `.env`, um valor entre aspas simples
 perde as aspas e fica literal, como no `docker compose` (chaves da Asaas começam com `$`:
 `ASAAS_API_KEY='...'`). O `manage.py` lê o `.env` local e usa `config.settings.test` automaticamente no subcomando `test`.
 

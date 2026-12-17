@@ -15,6 +15,18 @@ token em cada chamada. Todas as respostas são JSON, e todo erro sai no mesmo fo
 | Schema OpenAPI 3 em JSON | `/api/v1/schema/` |
 | Saúde do serviço | `/api/v1/health/` |
 
+## Para quem avalia
+
+Os itens que o desafio pede no README, cada um com link direto:
+
+- [Uso de IA e Refatoração](#uso-de-ia-e-refatoração): onde a IA foi usada, falhas e correções.
+- [Rollback](#rollback): como voltar produção para uma versão anterior.
+- [Decisões técnicas](#decisões-técnicas): escolhas principais, com link para cada ADR.
+- [Testes, cobertura e lint](#testes-cobertura-e-lint): `APITestCase` e como rodar os de uma app.
+- [Ambientes](#ambientes): local e produção hoje, e como seria um staging.
+- [LGPD e dados pessoais](#lgpd-e-dados-pessoais): o que a API faz e o que ainda não faz.
+- [docs/ARQUITETURA.md](docs/ARQUITETURA.md): apps, caminho de uma requisição e fluxo da cobrança.
+
 ## O que esta versão entrega
 
 Esta versão reúne a **fundação** (spec `001-fundacao`), a camada de **segurança, autenticação e
@@ -671,6 +683,22 @@ automaticamente no subcomando `test`. A cobertura mínima é 70% (o relatório r
 disso); ao fim da spec 006, são 722 testes e a cobertura total está em 99%. Nenhum teste chama
 a rede: as settings de teste fixam o mock da Asaas.
 
+Os testes ficam em `apps/<app>/tests/test_*.py`, um teste por comportamento, com o nome dizendo
+o que se espera (por exemplo, `test_cria_consulta_no_passado_retorna_400`). Os testes de
+endpoint usam `rest_framework.test.APITestCase`, cujo cliente simula a requisição HTTP sem
+servidor nem rede e passa por URLs, middlewares e views até o PostgreSQL; regras isoladas
+(serviços, sanitização, gateway) usam o `TestCase` ou o `SimpleTestCase` do Django. Todo endpoint
+é testado no caminho feliz e nos erros 400 (entrada inválida), 401 (sem token, nas rotas que o
+exigem) e 404 (recurso inexistente) e, quando há regra de negócio, no 409
+(conflito, como horário sobreposto), como exige o princípio II da
+[constituição](.specify/memory/constitution.md).
+
+Rodar só os testes de uma app (o banco precisa estar no ar):
+
+```bash
+poetry run python manage.py test apps.consultas
+```
+
 ## O que a CI verifica
 
 O workflow [.github/workflows/ci.yml](.github/workflows/ci.yml) roda em todo push e pull request.
@@ -800,7 +828,160 @@ nada é definido.
   instância do tráfego, e quem chama recebe a página de erro do Render, não o 503 da API. Medido
   em 2026-12-11 com a senha do banco trocada: 503 em 0,27 a 0,60 s e, 13 s depois, 502 do Render.
 - Rollback pelo painel só alcança os **2 deploys anteriores**; restauração do banco só até **6 h**
-  para trás. Procedimento completo em [docs/ROLLBACK.md](docs/ROLLBACK.md).
+  para trás. Resumo em [Rollback](#rollback).
+
+### Rollback
+
+Como voltar a produção para uma versão boa. O procedimento completo, passo a passo, está em
+[docs/ROLLBACK.md](docs/ROLLBACK.md); antes de escolher o caminho, ele manda conferir o SHA no
+ar (campo `version` do health) e se o merge com problema trouxe migration.
+
+| Caminho | Quando usar | Como |
+| --- | --- | --- |
+| 1. Só código | o caso comum: a versão nova tem defeito e não trouxe migration | no painel do Render, **Rollback** no deploy com o SHA bom (só os **2 deploys anteriores**); mais antigo que isso, o gancho de deploy com o commit exato |
+| 2. Com migration | o merge com problema trouxe migration | se ela só acrescenta, caminho 1 e correção num PR novo; desfazer a migration só se a regra abaixo foi quebrada |
+| 3. Dados | dados errados ou apagados; vem **antes** dos outros | restauração do Neon para um momento anterior ao deploy, até **6 h** para trás; o que foi gravado depois se perde |
+| 4. Impedir que volte | sempre, no fim | `git revert` do merge num PR novo, senão o próximo merge publica o defeito de novo |
+
+A regra de migrations ([acima](#regra-para-migrations)) é o que torna o revert seguro: coluna
+nova entra com valor padrão ou como opcional, e remover coluna ou tabela só num deploy seguinte.
+Assim a versão anterior do código funciona com o banco novo.
+
+Ensaio do caminho 1 em produção, em 2026-12-11: **44 s** do clique em Rollback até o health
+mostrar o SHA anterior. Um monitor chamou o health durante todo o ensaio, inclusive na troca
+(104 chamadas, uma a cada 2 s), e todas responderam 200.
+
+Segredo exposto por engano (em commit, log, PR ou chat): trocar o segredo em todo lugar onde ele
+é usado e, no caso da chave do Django e da senha do banco, publicar de novo o mesmo commit;
+apagar a mensagem não basta. Detalhes por segredo em
+[docs/ROLLBACK.md](docs/ROLLBACK.md#segredo-exposto-por-engano).
+
+## Ambientes
+
+Hoje existem dois ambientes, e **não há staging no ar** (staging, ou homologação, é um ambiente
+separado da produção onde uma versão é conferida antes de ir ao ar):
+
+| Ambiente | Onde | `APP_ENV` |
+| --- | --- | --- |
+| Local | Docker Compose ou `runserver`, com o PostgreSQL do compose | `development` |
+| Produção | Render (plano gratuito) com PostgreSQL 17 no Neon (plano gratuito) | `production` |
+
+O que já está pronto para um staging: as settings de produção (`config/settings/production.py`)
+aceitam `APP_ENV=staging`, com as mesmas exigências de produção. O que faltaria:
+
+1. uma branch `staging` do banco no Neon;
+2. um segundo serviço no Render, com a mesma imagem, `APP_ENV=staging`, a conexão da branch nova
+   e segredos próprios;
+3. um job na CI que publica no staging com o mesmo roteiro do job `deploy`;
+4. um ambiente `staging` no GitHub com os segredos dele;
+5. a regra de promoção: só vai à `main` o que passou no staging.
+
+Por que não agora e do que abrimos mão: [ADR 0040](docs/adr/0040-producao-unica-sem-staging-com-staging-documentado.md).
+Os passos, com o custo estimado (1 a 2 dias), estão na melhoria M-045 de
+[docs/DECISOES_E_ERROS.md](docs/DECISOES_E_ERROS.md#melhorias-propostas).
+
+## Decisões técnicas
+
+As escolhas principais, com o motivo em uma linha. Cada uma tem um ADR (registro de decisão de
+arquitetura: contexto, opções, decisão e do que abrimos mão).
+
+| Área | Decisão | Motivo | ADR |
+| --- | --- | --- | --- |
+| Stack e banco | PostgreSQL 17 em todos os ambientes, inclusive testes e CI | SQLite é proibido: diferenças de tipo, fuso e restrições entre bancos escondem erros que só apareceriam em produção | [0009](docs/adr/0009-postgresql-17-em-todos-os-ambientes.md) |
+| Stack e banco | Settings divididas por ambiente e `DEBUG` desligado por padrão | com `DEBUG` ligado, o Django devolve páginas HTML com stack trace, o que quebra a regra "toda resposta é JSON" | [0001](docs/adr/0001-settings-por-ambiente-e-debug-desligado.md) |
+| Autenticação e proteção | JWT com simplejwt (acesso de 15 min, renovação de 24 h), sem rotação nem revogação | token assinado que carrega a própria validade, sem consulta a tabela; rota sem credencial responde 401 | [0010](docs/adr/0010-autenticacao-jwt-sem-rotacao-nem-revogacao.md) |
+| Autenticação e proteção | CORS só para as origens de `CORS_ALLOWED_ORIGINS`, validadas na inicialização | `*`, caminho ou barra final derrubam a subida em vez de liberar origens por engano | [0012](docs/adr/0012-cors-com-origens-validadas-na-inicializacao.md) |
+| Autenticação e proteção | Limites de requisição com contagem no próprio PostgreSQL | em memória, 2 workers dobravam o limite e cada deploy zerava a contagem | [0028](docs/adr/0028-limites-com-cache-em-banco-e-num-proxies-medido.md) |
+| Formato de erro | Envelope de erro único para DRF e Django | todo erro sai em `{"error": {...}}`, com a mensagem da tabela do projeto, nunca o texto da exceção | [0004](docs/adr/0004-envelope-de-erro-unico.md) |
+| Formato de erro | Identificador da requisição em `X-Request-ID` (UUID4) | acha o registro exato no log sem pedir dado pessoal; valor recebido só é aceito se for seguro | [0005](docs/adr/0005-identificador-da-requisicao-uuid4.md) |
+| Exclusão e cancelamento | Exclusão lógica de profissional, recusada com 409 se houver consulta agendada que ainda não terminou | quem sai não recebe consultas, mas as passadas continuam dizendo quem atendeu | [0018](docs/adr/0018-exclusao-logica-e-recusa-por-consultas-futuras.md) |
+| Exclusão e cancelamento | Cancelamento lógico e consulta imutável depois do início | a consulta cancelada é histórico da agenda e base da cobrança | [0022](docs/adr/0022-cancelamento-logico-e-consulta-imutavel-depois-do-inicio.md) |
+| Sobreposição de consultas | Trava (`select_for_update`) na linha da pessoa profissional | conferir antes de gravar não basta: dois pedidos simultâneos passariam juntos; sem dependência nova | [0021](docs/adr/0021-sobreposicao-e-exclusao-serializadas-por-trava-na-pessoa-profissional.md) |
+| Deploy, CI e ambientes | Deploy pela CI, com migrations e conferência do banco antes do gancho do Render no commit exato | só publica o commit que passou na CI; erro de migration para tudo antes de a versão nova ir ao ar | [0026](docs/adr/0026-deploy-pela-ci-com-gancho-do-render-no-commit-exato.md) |
+| Deploy, CI e ambientes | Produção única, sem staging, com o staging documentado em [Ambientes](#ambientes) | criar um segundo ambiente custaria 1 a 2 dias que o prazo não tem; os passos ficam registrados para quem continuar | [0040](docs/adr/0040-producao-unica-sem-staging-com-staging-documentado.md) |
+| Documentação da API | Schema OpenAPI com drf-spectacular e uma AutoSchema própria | o gerador não conhece o envelope de erro; a classe o acrescenta, e testes reprovam rota sem documentação | [0031](docs/adr/0031-schema-openapi-com-drf-spectacular-e-autoschema-propria.md) |
+| Asaas | Porta de pagamentos com mock padrão, sandbox fixo, `urllib` e prazo de 10 s | rodar e testar sem conta na Asaas e sem rede; nunca a produção da Asaas; nenhuma dependência nova | [0033](docs/adr/0033-porta-de-pagamentos-com-mock-padrao-sandbox-fixo-urllib-e-prazo-de-10-s.md) |
+| Asaas | CPF/CNPJ da pessoa pagadora só em trânsito | o documento vai só para a Asaas e é descartado: nunca é guardado, devolvido nem registrado em log | [0037](docs/adr/0037-cpf-cnpj-da-pessoa-pagadora-so-em-transito.md) |
+
+A lista completa (40 ADRs), com os erros encontrados e as melhorias registradas, está no índice
+de [docs/DECISOES_E_ERROS.md](docs/DECISOES_E_ERROS.md).
+
+## LGPD e dados pessoais
+
+O que a API faz para proteger dados pessoais e o que ainda não faz. Esta seção não afirma
+conformidade com a LGPD (Lei Geral de Proteção de Dados): descreve o que existe.
+
+### O que a API faz
+
+- Identifica a pessoa profissional pelo nome social e não coleta nome civil
+  ([constituição, princípio V](.specify/memory/constitution.md), [ADR 0016](docs/adr/0016-cadastro-de-profissionais-com-nome-social-e-listas-fechadas.md)).
+- Da pessoa atendida, a consulta guarda só o nome social ([ADR 0020](docs/adr/0020-consulta-com-nome-social-da-pessoa-atendida-duracao-e-fim-guardado.md)).
+- O CPF/CNPJ de quem paga só passa pela API a caminho da Asaas: nunca é guardado, devolvido nem
+  registrado em log ([ADR 0037](docs/adr/0037-cpf-cnpj-da-pessoa-pagadora-so-em-transito.md)).
+- Os logs, em JSON, têm uma lista fechada de campos, sem senha, token, corpo da requisição nem
+  dado pessoal, e as exceções saem sem a mensagem ([ADR 0014](docs/adr/0014-logs-json-com-excecao-sem-mensagem.md)).
+- Exclusão de profissional e cancelamento de consulta são lógicos, para manter o histórico
+  ([ADR 0018](docs/adr/0018-exclusao-logica-e-recusa-por-consultas-futuras.md), [ADR 0022](docs/adr/0022-cancelamento-logico-e-consulta-imutavel-depois-do-inicio.md)).
+- Segredos ficam só em variáveis de ambiente, e um teste varre todo arquivo versionado atrás de
+  chave e token reais ([ADR 0037](docs/adr/0037-cpf-cnpj-da-pessoa-pagadora-so-em-transito.md)).
+  Testes e exemplos usam só dados fictícios.
+
+### O que ainda não faz
+
+- Não há política de retenção: cadastros inativos e consultas antigas ficam guardados sem prazo
+  (melhorias M-012 e M-015 em [docs/DECISOES_E_ERROS.md](docs/DECISOES_E_ERROS.md#melhorias-propostas)).
+- A exclusão lógica mantém os dados de quem saiu; não existe exclusão definitiva pela API.
+- Não há rota para a pessoa titular pedir acesso aos próprios dados ou a exclusão deles, nem
+  registro de consentimento.
+- Dados apagados ou alterados continuam no histórico de restauração do Neon por até 6 h
+  ([docs/ROLLBACK.md](docs/ROLLBACK.md)).
+- Uma restauração no Neon deixa uma branch `<nome>_old_<momento>` com dados pessoais, que só sai
+  quando alguém a apaga à mão ([docs/ROLLBACK.md](docs/ROLLBACK.md#caminho-3-dados-corrompidos-ou-apagados)).
+- Cada cobrança cria na Asaas um cliente com o nome social da pessoa atendida e o CPF/CNPJ de
+  quem paga; a API não guarda o documento, mas também não apaga nem reaproveita esses clientes
+  (melhoria M-036 em
+  [docs/DECISOES_E_ERROS.md](docs/DECISOES_E_ERROS.md#melhorias-propostas), [ADR 0037](docs/adr/0037-cpf-cnpj-da-pessoa-pagadora-so-em-transito.md)).
+
+## Uso de IA e Refatoração
+
+**Onde a IA foi usada.** Cada spec passou pelo Spec Kit 1.0.6 (especificação, clarificação,
+plano, tarefas e análise de consistência com `/speckit-analyze`). O Claude Code implementou as
+tarefas, revisou os PRs com `/code-review` e escreveu os `handoff.md` das specs 002 a 006; até
+a spec 006, 337 dos 338 commits da `main` (fora os de merge; o que falta é o commit inicial) têm
+coautoria dele. O Codex está configurado como segundo agente do revezamento definido no
+[AGENTS.md](AGENTS.md), mas não foi usado nesta versão. O merge de cada PR é da
+pessoa responsável.
+
+**Falhas que a IA gerou** (registros com o Claude Code como origem; nenhum cita o Codex):
+
+| Categoria | Registro | O que a IA gerou |
+| --- | --- | --- |
+| Segurança | [E-018](docs/DECISOES_E_ERROS.md#e-018--consulta-podia-ser-cancelada-ou-remarcada-depois-de-começar-se-o-pedido-esperasse-uma-trava) | o relógio era lido antes de esperar a trava; um pedido que esperava podia cancelar ou remarcar uma consulta que já tinha começado |
+| Modelagem | [E-014](docs/DECISOES_E_ERROS.md#e-014--atualização-podia-reativar-um-cadastro-excluído) | a atualização gravava todas as colunas com os valores lidos antes e podia reativar um cadastro excluído |
+| Testes | [E-032](docs/DECISOES_E_ERROS.md#e-032--teste-do-502-falhava-quando-o-request_id-continha-400) | um teste procurava "400" na resposta inteira e falhava em cerca de 0,7% das execuções, quando o `request_id` aleatório continha esse trecho |
+| Tipagem | [E-029](docs/DECISOES_E_ERROS.md#e-029--carteira-e-consulta-aceitavam-um-número-no-lugar-do-uuid) | o campo de UUID aceitava o número `123` como carteira de recebimento e gravava um UUID que ninguém informou |
+
+**Como foi refatorado.**
+
+- E-018: o relógio passou a ser lido depois de todas as travas do pedido, com um teste que
+  simula a espera.
+- E-014: o serviço relê a linha com trava, só se o cadastro estiver ativo, e grava só os campos
+  enviados.
+- E-032: o teste procura os termos no envelope com o `request_id` zerado, sem afrouxar nenhuma
+  verificação.
+- E-029: um campo próprio só aceita texto no formato UUID, com o número `123` entre os casos
+  recusados.
+
+As falhas foram achadas pelo `/code-review` nos PRs (E-014, E-018), pela suíte de testes (E-029,
+E-032), pelo `/speckit-analyze` e pelas conferências do quickstart de cada spec; o índice
+completo está em [docs/DECISOES_E_ERROS.md](docs/DECISOES_E_ERROS.md). A pessoa responsável
+decidiu diferente da IA em pontos registrados: na revisão do PR #9, mandou corrigir só os achados
+1 e 3 e transformar os achados 2, 4, 5 e 6 em melhorias; e o achado do prazo da Asaas medido por
+relógio (M-039) ficou documentado, sem mudar código.
+
+**Dados nos prompts (LGPD).** Os testes e os exemplos usam só dados fictícios. Nenhum dado
+pessoal real foi exposto, e nenhuma chave, token ou senha exposta continua valendo. A regra é
+ler segredos sem eco (`read -rs`), sem colá-los no chat com os agentes.
 
 ## Documentação
 
@@ -810,9 +991,12 @@ nada é definido.
 - [docs/adr/](docs/adr/): uma decisão técnica por arquivo, com o que abrimos mão.
 - [docs/ROLLBACK.md](docs/ROLLBACK.md): como voltar a produção para uma versão boa.
 - [docs/ASAAS.md](docs/ASAAS.md): cobranças com a Asaas, mock e sandbox, passo a passo.
+- [docs/ARQUITETURA.md](docs/ARQUITETURA.md): apps, caminho de uma requisição e fluxo da
+  cobrança, sem precisar ler o código.
 - [specs/001-fundacao/](specs/001-fundacao/),
   [specs/002-seguranca-auth-logs/](specs/002-seguranca-auth-logs/),
   [specs/003-profissionais/](specs/003-profissionais/),
   [specs/004-consultas/](specs/004-consultas/),
-  [specs/005-cicd-docs/](specs/005-cicd-docs/) e
-  [specs/006-asaas-mock/](specs/006-asaas-mock/): especificação, plano e contratos desta versão.
+  [specs/005-cicd-docs/](specs/005-cicd-docs/),
+  [specs/006-asaas-mock/](specs/006-asaas-mock/) e
+  [specs/007-entrega/](specs/007-entrega/): especificação, plano e contratos desta versão.

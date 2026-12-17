@@ -47,6 +47,7 @@ Cada decisão tem um arquivo próprio em `docs/adr/`. Esta tabela é o índice.
 | [0037](adr/0037-cpf-cnpj-da-pessoa-pagadora-so-em-transito.md) | CPF/CNPJ da pessoa pagadora só em trânsito: validado, enviado à Asaas e nunca guardado nem registrado | Reaproveitar o cliente da Asaas (M-036); documento informado a cada cobrança; o teste de segredos procura padrões | 006 | aceita |
 | [0038](adr/0038-conta-de-recebimento-no-app-de-pagamentos-sem-exclusao.md) | Conta de recebimento no app de pagamentos, uma por pessoa profissional, sem exclusão | Carteira não conferida na Asaas no cadastro (M-033, 502 na cobrança); conta de pessoa inativa continua no banco | 006 | aceita |
 | [0039](adr/0039-cobranca-e-consulta-canceladas-por-rotas-separadas.md) | Cobrança e consulta canceladas por rotas separadas, sem estorno pela API | **Risco aceito**: pagar a cobrança de consulta cancelada; estorno manual no painel da Asaas (M-034) | 006 | aceita |
+| [0040](adr/0040-producao-unica-sem-staging-com-staging-documentado.md) | Produção única, sem staging, com staging documentado no README e os passos na M-045 | Versão conferida num ambiente igual à produção antes de ir ao ar; protegem hoje a CI, o health no deploy e o rollback ensaiado em 44 s | 007 | aceita |
 
 <!-- uma linha por ADR, na ordem de criação; ex.:
 | [0001](adr/0001-autenticacao-jwt.md) | Autenticação com JWT (simplejwt) | Sem revogação de token nesta versão | 002 | aceita |
@@ -580,6 +581,40 @@ exata do Python.
   gerados ao acaso (ids, `request_id`, datas).
 - **Origem:** Claude Code, suíte inteira antes do push
 
+### E-033 — Arquitetura contava quatro rotas sem token e listava seis
+- **Data / spec:** 2026-12-14 · 007
+- **Sintoma:** no `/speckit-converge` da 007, `docs/ARQUITETURA.md` ("Caminho de uma
+  requisição") dizia "Quatro rotas não exigem token" e, na mesma frase, listava seis: obtenção e
+  renovação do token, health, schema, Swagger UI e o webhook da Asaas.
+- **Causa raiz:** o texto contou grupos (token, health, documentação, webhook) em vez de rotas;
+  a conferência da T018 checou as apps e os middlewares, mas não essa contagem.
+- **Correção:** "Seis rotas", conferidas em `apps/core/urls.py`, `config/urls.py` e
+  `apps/pagamentos/urls.py`.
+- **Como evitar:** número escrito em documentação é contado na fonte, não na lista ao lado.
+- **Origem:** Claude Code (texto da 007), encontrado pelo Claude Code no `/speckit-converge`
+
+### E-034 — Documentação da 007 afirmava fatos que o código e o ROLLBACK não sustentam
+- **Data / spec:** 2026-12-17 · 007
+- **Sintoma:** o `/code-review high` do PR #11 achou 10 pontos nos textos da 007. Em
+  `docs/ARQUITETURA.md`: "a `core` não depende de nenhuma app" (o comando `conferir_banco` lê
+  `Profissional`), dependências entre apps incompletas, toda app com `models.py` e
+  `services.py` (a `core` não tem), cobrança com "no máximo 10 s no total" (a M-039 diz que não),
+  remoção da órfã omitida, o resultado `conflito` do webhook (E-030) omitido e o 401 sem token
+  atribuído à autenticação (vem da permissão). No `README.md`: as 104 chamadas do ensaio de
+  rollback lidas como feitas nos 44 s da troca, `APITestCase` descrito como "chamadas HTTP de
+  verdade", 401 em "todo endpoint", exclusão recusada só por "consulta futura" (a regra inclui a
+  consulta em andamento) e duas lacunas fora da lista LGPD (a branch `_old_` do Neon e os
+  clientes na Asaas, M-036). No handoff da 007, a nota da T019 dizia "sem E-033".
+- **Causa raiz:** a T018 conferiu números e links na fonte, mas não as afirmações sobre
+  comportamento (o que o código faz, quem importa quem, o que um teste exercita); e frases
+  resumidas de fontes mais longas (ROLLBACK, M-039, ADR 0018) perderam a ressalva.
+- **Correção:** um commit por assunto na branch `007-entrega`, antes do merge do PR #11, com cada
+  afirmação conferida no código (`apps/*/services.py`, `apps/pagamentos/gateway/asaas.py`,
+  imports entre apps) e no `docs/ROLLBACK.md`.
+- **Como evitar:** frase que descreve comportamento é conferida no código, não só no texto de
+  outro documento; ao resumir uma fonte, manter a ressalva dela.
+- **Origem:** Claude Code (textos da 007), encontrado pelo Claude Code no `/code-review` do PR #11
+
 ### Desvios do `tasks.md` na spec 002
 1. **Contrato `texto.md`:** citava "Este campo não pode ser em branco." como a mensagem do DRF
    para campo vazio, mas a tradução pt-BR do DRF 3.18 é "Este campo pode não estar em branco."
@@ -775,6 +810,7 @@ As regras do teste que procura chave e token no repositório estão no ADR 0037.
 | M-042 | Evento do webhook sem `payment` responder 200 | O contrato diz 200 para "outro tipo de evento" e 400 para corpo sem `payment.id` e `payment.externalReference`; a validação vem antes, então um evento de outro tipo sem `payment` recebe 400 e conta como falha na fila da Asaas. Hoje só chegam os eventos marcados no painel, e os de cobrança sempre trazem `payment` (`docs/ASAAS.md`). Ex.: `payment` opcional e conferido só para os tipos de `TRANSICOES_WEBHOOK`. Achado 4 do `/code-review` do PR #9 | P | Média |
 | M-043 | Cancelar na Asaas a cobrança que o banco recusou | Se a restrição de uma cobrança ativa recusar a gravação depois de `criar_cobranca` na Asaas, a API responde 409 e a cobrança remota fica viva, sem registro na API (ADR 0035). Hoje nenhum caminho chega lá sem a trava. Ex.: chamar `cancelar_cobranca` da porta antes do 409, ou registrar o `asaas_id` em log de aviso. Achado 5 do `/code-review` do PR #9 | P | Baixa |
 | M-044 | Conferir a situação da órfã antes de removê-la | Uma órfã de tempo esgotado já paga (pelo painel) faz a Asaas recusar a remoção, e toda nova tentativa daquela consulta dá 502 (ADR 0035). Ex.: órfã paga vira a cobrança da consulta, ou um 409 claro. Achado 6 do `/code-review` do PR #9 | P | Baixa |
+| M-045 | Staging de verdade | Hoje só existem o ambiente local e a produção ([ADR 0040](adr/0040-producao-unica-sem-staging-com-staging-documentado.md)); as settings de produção já aceitam `APP_ENV=staging`. Passos: (1) branch `staging` do banco no Neon; (2) segundo serviço no Render com a mesma imagem, `APP_ENV=staging`, a `DATABASE_URL` da branch nova e segredos próprios (`DJANGO_SECRET_KEY` diferente); (3) job na CI que publica no staging com o mesmo roteiro do job `deploy` (migrate, `createcachetable`, `conferir_banco`, gancho, health); (4) ambiente `staging` no GitHub com os segredos dele; (5) regra de promoção: só vai à `main` o que passou no staging. Antes, conferir os limites dos planos gratuitos do Render e do Neon. Custo estimado: 1 a 2 dias. Fica para depois pelo prazo da entrega (18/12/2026) e pelo congelamento da `main` durante a avaliação (21 a 31/12/2026) | M | Média |
 
 ## Dependências adicionadas
 
@@ -823,4 +859,7 @@ princípio ou seção ou amplia regra; PATCH só esclarece redação.
 
 ## Uso de IA
 
-<!-- o que cada agente fez, onde o humano corrigiu ou decidiu diferente -->
+O que cada agente fez, as falhas que a IA gerou, como foram corrigidas e onde a pessoa
+responsável decidiu diferente estão na seção
+[Uso de IA e Refatoração do README](../README.md#uso-de-ia-e-refatoração), com links para os
+erros desta página.
