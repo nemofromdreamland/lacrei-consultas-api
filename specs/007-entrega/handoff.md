@@ -116,9 +116,49 @@
     "4b1a08d7e3d2837192cb177f8ac3c410c4d8505c"}`;
   - marcado no corpo do PR #11 o item "Depois do merge: job `deploy` verde e health com o SHA do
     merge".
-- **Próxima tarefa:** nenhuma na 007. Seguem os passos 2 em diante de "Depois da 007-entrega" do
-  `docs/ROADMAP.md`: verificação como quem avalia, acesso de quem avalia à produção e o e-mail
-  até 18/12/2026, 23h59 (Brasília). Correção que surgir entra por branch e PR.
+- **Verificação como quem avalia (17/12/2026, Claude Code), passo 2 de "Depois da 007-entrega":**
+  sobre a `main` em `88a2437`, num clone anônimo (`git clone` sem credenciais; repositório
+  público) numa pasta nova. A pasta foi chamada `lacrei-avaliacao` para o `docker compose` não
+  reusar os contêineres e o volume do projeto de trabalho (sem `name:` no compose, o nome do
+  projeto vem da pasta).
+  1. `cp .env.example .env` → `docker compose up --build`: health 200 em 16 s, sem editar o
+     `.env` (camadas de build já em cache nesta máquina; o README cita 43 s).
+  2. Usuário: `createsuperuser --noinput` com a senha em variável (o agente não digita no prompt
+     interativo do README); token e renovação 200; rota protegida sem token → 401
+     `not_authenticated`.
+  3. CRUDs seguindo os exemplos do README: profissionais (POST, GET lista com filtro, GET, PATCH,
+     PUT, 409 duplicado, DELETE 204 e depois 404), consultas (POST 50 min, busca por
+     profissional, GET, 409 sobreposta, PATCH remarca, PUT, DELETE cancela e continua visível),
+     exclusão de profissional com consulta agendada → 409, contas de recebimento (POST, GET
+     lista, GET, PATCH), cobranças no mock (POST 201 com 79.99/20.00 e sem o CPF na resposta, GET,
+     lista filtrada, DELETE 204). O exemplo literal com `-d` e acentos deu 400 `parse_error` no
+     Git Bash, como o README avisa logo acima (E-013); com `--data-binary`, 201 e acentos certos
+     no banco.
+  4. **Achado (E-035):** o exemplo do webhook respondeu 401, porque o `.env.example` não define
+     `ASAAS_WEBHOOK_TOKEN`. Com o token gerado e `docker compose up -d web`: 200, cobrança `paga`
+     com `data_pagamento`, evento repetido 200. Corrigido no README (branch
+     `007-verificacao-avaliacao`).
+  5. Testes no clone (`poetry install` e `coverage run manage.py test`): 722 testes, OK,
+     TOTAL 99%; `ruff check` e `ruff format --check` limpos.
+  6. Histórico do Git (394 commits, todas as refs): o único arquivo `.env*` versionado é o
+     `.env.example`; nenhum `.pem`, `.key` ou dump. Chaves `$aact_` só fictícias
+     (`$aact_ficticia…`, `CHAVE_FICTICIA` de teste); URLs `postgres://` só de exemplo
+     (`usuario:senha…@db.exemplo.org`, `lacrei:senha…@localhost`, `checagem:…@checagem` da CI);
+     `neon.tech` só como domínio solto; nenhum token do GitHub, JWT, chave privada nem URL do
+     gancho do Render. `api.asaas.com` aparece só em `specs/006-asaas-mock/` (research e tasks),
+     para dizer que a produção da Asaas está fora do escopo.
+  7. Produção: `/api/v1/docs/` 200 (Swagger UI 5.33.1 da jsDelivr, os 3 arquivos 200) e
+     `/api/v1/schema/` 200, OpenAPI 3.0.3 com 12 rotas. Sem navegador: conferido pelo HTML.
+  8. Links: 144 links relativos em 47 arquivos (`README.md` e `docs/**/*.md`, fora comentários
+     HTML e blocos de código), conferidos contra os arquivos do clone e as âncoras do HTML que o
+     GitHub gera (`gh api` com `application/vnd.github.html`): zero quebrados.
+  9. Contagens do README (722 testes, 99%) iguais às do job `test` do run 50163012879 na `main`.
+  Ficaram no computador o clone (pasta temporária da sessão) e o volume Docker
+  `lacrei-avaliacao_postgres_data`, com os contêineres parados; apagar depende da pessoa
+  responsável.
+- **Próxima tarefa:** nenhuma na 007. Falta o merge do PR da branch `007-verificacao-avaliacao`
+  (E-035) e, depois, os passos 3 e 4 de "Depois da 007-entrega" do `docs/ROADMAP.md`: acesso de
+  quem avalia à produção e o e-mail até 18/12/2026, 23h59 (Brasília).
 - **Estado de testes e lint:** `ruff check` e `ruff format --check` limpos; suíte inteira com
   cobertura na T018: 722 testes OK, 99%.
 - **Decisões tomadas que ainda não viraram ADR:** nenhuma (a da spec é o ADR 0040, já escrito).
