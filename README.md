@@ -935,6 +935,12 @@ conformidade com a LGPD (Lei Geral de Proteção de Dados): descreve o que exist
   registro de consentimento.
 - Dados apagados ou alterados continuam no histórico de restauração do Neon por até 6 h
   ([docs/ROLLBACK.md](docs/ROLLBACK.md)).
+- Uma restauração no Neon deixa uma branch `<nome>_old_<momento>` com dados pessoais, que só sai
+  quando alguém a apaga à mão ([docs/ROLLBACK.md](docs/ROLLBACK.md#caminho-3-dados-corrompidos-ou-apagados)).
+- Cada cobrança cria na Asaas um cliente com o nome social da pessoa atendida e o CPF/CNPJ de
+  quem paga; a API não guarda o documento, mas também não apaga nem reaproveita esses clientes
+  (melhoria M-036 em
+  [docs/DECISOES_E_ERROS.md](docs/DECISOES_E_ERROS.md#melhorias-propostas), [ADR 0037](docs/adr/0037-cpf-cnpj-da-pessoa-pagadora-so-em-transito.md)).
 
 ## Uso de IA e Refatoração
 
