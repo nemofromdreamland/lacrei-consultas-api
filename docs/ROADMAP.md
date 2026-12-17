@@ -11,7 +11,7 @@ Ordem de execução das specs. Atualize o status conforme as regras abaixo.
 | 005-cicd-docs | Build, deploy Render + Neon, Swagger, rollback, README | concluída | `005-cicd-docs` · [PR #6](https://github.com/nemofromdreamland/lacrei-consultas-api/pull/6) |
 | 006-asaas-mock | Cobrança com split: mock e sandbox | concluída | `006-asaas-mock` · [PR #9](https://github.com/nemofromdreamland/lacrei-consultas-api/pull/9) |
 | 007-entrega | Documentação que o desafio exige: Uso de IA, rollback e decisões no README, LGPD, arquitetura e ambientes | concluída | `007-entrega` · [PR #11](https://github.com/nemofromdreamland/lacrei-consultas-api/pull/11) |
-| 008-revisao-curta | Revisão final antes da entrega, versão curta e só de documentação (sem Spec Kit): "Teste em 2 minutos" no README, M-046 e este roadmap; fora do repositório, conta de avaliação e dados fictícios em produção | em revisão | `008-revisao-curta` |
+| 008-revisao-curta | Revisão final antes da entrega, versão curta e só de documentação (sem Spec Kit): "Teste em 2 minutos" no README, M-046 e este roadmap; fora do repositório, conta de avaliação e dados fictícios em produção | concluída | `008-revisao-curta` · [PR #15](https://github.com/nemofromdreamland/lacrei-consultas-api/pull/15) |
 
 Status possíveis: a fazer · em especificação · em implementação · em revisão · concluída.
 Regra: só uma spec fica "em implementação" por vez.
