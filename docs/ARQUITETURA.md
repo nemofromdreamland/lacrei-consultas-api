@@ -22,7 +22,7 @@ peça de infraestrutura fica num arquivo próprio (`health.py`, `autenticacao.py
 | App | Responsabilidade |
 | --- | --- |
 | `core` | Infraestrutura comum: health, envelope de erro e exceções (`exceptions.py`), middlewares de `X-Request-ID` e log de acesso, autenticação JWT (rotas de token), sanitização de texto (`SanitizedCharField`), paginação, parâmetros das listas, logs em JSON, schema OpenAPI e os comandos `wait_for_db` e `conferir_banco` |
-| `profissionais` | Cadastro de pessoas profissionais de saúde: unicidade de registro e e-mail, filtros da lista e exclusão lógica, recusada com 409 se houver consulta agendada |
+| `profissionais` | Cadastro de pessoas profissionais de saúde: unicidade de registro e e-mail, filtros da lista e exclusão lógica, recusada com 409 se houver consulta agendada que ainda não terminou |
 | `consultas` | Agenda: janela de horário, sobreposição, remarcação, cancelamento lógico e a busca por profissional |
 | `pagamentos` | Contas de recebimento e cobranças: divisão do valor, vencimento, uma cobrança ativa por consulta, a porta da Asaas (`gateway/`) e o webhook |
 
