@@ -13,8 +13,11 @@ mock sem rede (o padrão) e o sandbox da Asaas (ambiente de testes, com dinheiro
 
 ## Apps e responsabilidades
 
-As apps ficam em `apps/`. Cada uma tem `models.py`, `serializers.py` (validação de toda entrada),
-`views.py` (só recebe o pedido e chama o serviço) e `services.py` (as regras de negócio).
+As apps ficam em `apps/`. Cada app de domínio (`profissionais`, `consultas`, `pagamentos`) tem
+`models.py`, `serializers.py` (validação de toda entrada), `views.py` (só recebe o pedido e chama
+o serviço) e `services.py` (as regras de negócio). A `core` não tem modelos nem serviços: cada
+peça de infraestrutura fica num arquivo próprio (`health.py`, `autenticacao.py`,
+`exceptions.py`, `middleware.py` e outros).
 
 | App | Responsabilidade |
 | --- | --- |
@@ -23,12 +26,16 @@ As apps ficam em `apps/`. Cada uma tem `models.py`, `serializers.py` (validaçã
 | `consultas` | Agenda: janela de horário, sobreposição, remarcação, cancelamento lógico e a busca por profissional |
 | `pagamentos` | Contas de recebimento e cobranças: divisão do valor, vencimento, uma cobrança ativa por consulta, a porta da Asaas (`gateway/`) e o webhook |
 
-Dependências entre apps, sempre de serviço para serviço ou de serviço para modelo:
+Dependências entre apps (imports fora dos testes e das migrations):
 
+- `consultas` lê o modelo de `profissionais` (pessoa profissional da consulta e trava na linha
+  dela).
 - `profissionais` chama `consultas` para saber se uma exclusão deve ser recusada
-  (`tem_consulta_que_impede_exclusao`).
-- `pagamentos` lê os modelos de `consultas` e `profissionais`.
-- `core` não depende de nenhuma app de domínio.
+  (`tem_consulta_que_impede_exclusao`) e usa a mensagem dessa recusa na view.
+- `pagamentos` lê os modelos de `consultas` e `profissionais`, e o serviço e o serializer usam
+  uma mensagem de erro de `consultas`.
+- `core` não depende de app de domínio em tempo de requisição; só o comando `conferir_banco`
+  lê o modelo de `profissionais` para conferir a collation da lista por nome.
 
 ## Caminho de uma requisição
 
