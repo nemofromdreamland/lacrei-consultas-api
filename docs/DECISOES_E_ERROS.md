@@ -593,6 +593,28 @@ exata do Python.
 - **Como evitar:** número escrito em documentação é contado na fonte, não na lista ao lado.
 - **Origem:** Claude Code (texto da 007), encontrado pelo Claude Code no `/speckit-converge`
 
+### E-034 — Documentação da 007 afirmava fatos que o código e o ROLLBACK não sustentam
+- **Data / spec:** 2026-12-17 · 007
+- **Sintoma:** o `/code-review high` do PR #11 achou 10 pontos nos textos da 007. Em
+  `docs/ARQUITETURA.md`: "a `core` não depende de nenhuma app" (o comando `conferir_banco` lê
+  `Profissional`), dependências entre apps incompletas, toda app com `models.py` e
+  `services.py` (a `core` não tem), cobrança com "no máximo 10 s no total" (a M-039 diz que não),
+  remoção da órfã omitida, o resultado `conflito` do webhook (E-030) omitido e o 401 sem token
+  atribuído à autenticação (vem da permissão). No `README.md`: as 104 chamadas do ensaio de
+  rollback lidas como feitas nos 44 s da troca, `APITestCase` descrito como "chamadas HTTP de
+  verdade", 401 em "todo endpoint", exclusão recusada só por "consulta futura" (a regra inclui a
+  consulta em andamento) e duas lacunas fora da lista LGPD (a branch `_old_` do Neon e os
+  clientes na Asaas, M-036). No handoff da 007, a nota da T019 dizia "sem E-033".
+- **Causa raiz:** a T018 conferiu números e links na fonte, mas não as afirmações sobre
+  comportamento (o que o código faz, quem importa quem, o que um teste exercita); e frases
+  resumidas de fontes mais longas (ROLLBACK, M-039, ADR 0018) perderam a ressalva.
+- **Correção:** um commit por assunto na branch `007-entrega`, antes do merge do PR #11, com cada
+  afirmação conferida no código (`apps/*/services.py`, `apps/pagamentos/gateway/asaas.py`,
+  imports entre apps) e no `docs/ROLLBACK.md`.
+- **Como evitar:** frase que descreve comportamento é conferida no código, não só no texto de
+  outro documento; ao resumir uma fonte, manter a ressalva dela.
+- **Origem:** Claude Code (textos da 007), encontrado pelo Claude Code no `/code-review` do PR #11
+
 ### Desvios do `tasks.md` na spec 002
 1. **Contrato `texto.md`:** citava "Este campo não pode ser em branco." como a mensagem do DRF
    para campo vazio, mas a tradução pt-BR do DRF 3.18 é "Este campo pode não estar em branco."
