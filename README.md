@@ -27,6 +27,27 @@ Os itens que o desafio pede no README, cada um com link direto:
 - [LGPD e dados pessoais](#lgpd-e-dados-pessoais): o que a API faz e o que ainda não faz.
 - [docs/ARQUITETURA.md](docs/ARQUITETURA.md): apps, caminho de uma requisição e fluxo da cobrança.
 
+### Teste em 2 minutos
+
+Em produção, pela Swagger UI. Usuário e senha da conta de avaliação vão no e-mail de entrega,
+nunca no repositório. A conta é comum (não administra nada) e só existe durante a avaliação.
+
+1. Abra `https://lacrei-consultas-api.onrender.com/api/v1/docs/`. Se o serviço estiver parado
+   (15 min sem uso), a primeira resposta leva cerca de 50 s: é o plano gratuito do Render.
+2. Em `POST /api/v1/auth/token/`, clique em **Try it out**, preencha usuário e senha e execute.
+   Copie o valor de `access` (vale 15 min).
+3. Clique em **Authorize** no topo, cole o token e confirme.
+4. `GET /api/v1/profissionais/`: 4 cadastros fictícios. Copie o `id` de um deles.
+5. `GET /api/v1/consultas/` com o parâmetro `profissional` igual a esse `id`: é a busca de
+   consultas pela pessoa profissional.
+6. Regras de negócio: `DELETE /api/v1/profissionais/{id}/` dessa pessoa responde 409, porque há
+   consulta agendada; `POST /api/v1/consultas/` no mesmo horário de uma consulta dela também
+   responde 409. Sem o token, qualquer uma dessas rotas responde 401.
+
+Os dados de produção são fictícios (e-mails `@example.com`, registros com o prefixo `DEMO`).
+Para rodar tudo no seu computador: [Subir o serviço](#subir-o-serviço) e
+[Autenticação](#autenticação).
+
 ## O que esta versão entrega
 
 Esta versão reúne a **fundação** (spec `001-fundacao`), a camada de **segurança, autenticação e
