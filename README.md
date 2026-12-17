@@ -685,10 +685,11 @@ a rede: as settings de teste fixam o mock da Asaas.
 
 Os testes ficam em `apps/<app>/tests/test_*.py`, um teste por comportamento, com o nome dizendo
 o que se espera (por exemplo, `test_cria_consulta_no_passado_retorna_400`). Os testes de
-endpoint usam `rest_framework.test.APITestCase`, que faz chamadas HTTP de verdade à API contra o
-PostgreSQL; regras isoladas (serviços, sanitização, gateway) usam o `TestCase` ou o
-`SimpleTestCase` do Django. Todo endpoint é testado no caminho feliz e nos erros 400 (entrada
-inválida), 401 (sem token) e 404 (recurso inexistente) e, quando há regra de negócio, no 409
+endpoint usam `rest_framework.test.APITestCase`, cujo cliente simula a requisição HTTP sem
+servidor nem rede e passa por URLs, middlewares e views até o PostgreSQL; regras isoladas
+(serviços, sanitização, gateway) usam o `TestCase` ou o `SimpleTestCase` do Django. Todo endpoint
+é testado no caminho feliz e nos erros 400 (entrada inválida), 401 (sem token, nas rotas que o
+exigem) e 404 (recurso inexistente) e, quando há regra de negócio, no 409
 (conflito, como horário sobreposto), como exige o princípio II da
 [constituição](.specify/memory/constitution.md).
 
