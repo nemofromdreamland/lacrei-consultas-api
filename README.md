@@ -847,7 +847,8 @@ nova entra com valor padrão ou como opcional, e remover coluna ou tabela só nu
 Assim a versão anterior do código funciona com o banco novo.
 
 Ensaio do caminho 1 em produção, em 2026-12-11: **44 s** do clique em Rollback até o health
-mostrar o SHA anterior, com 104 chamadas ao health (uma a cada 2 s), todas 200.
+mostrar o SHA anterior. Um monitor chamou o health durante todo o ensaio, inclusive na troca
+(104 chamadas, uma a cada 2 s), e todas responderam 200.
 
 Segredo exposto por engano (em commit, log, PR ou chat): trocar o segredo em todo lugar onde ele
 é usado e, no caso da chave do Django e da senha do banco, publicar de novo o mesmo commit;
