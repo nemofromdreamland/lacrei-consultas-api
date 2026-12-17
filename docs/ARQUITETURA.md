@@ -56,8 +56,8 @@ XFrameOptionsMiddleware  X-Frame-Options: DENY
 URL (config/urls.py)     rota sob /api/v1/; rota inexistente → 404 no envelope
   ▼
 View do DRF
-  1. autenticação        JWTAuthentication; token ausente ou inválido → 401
-  2. permissão           IsAuthenticated (padrão de todas as rotas)
+  1. autenticação        JWTAuthentication; token inválido ou vencido → 401
+  2. permissão           IsAuthenticated (padrão de todas as rotas); sem token → 401
   3. limite              anônimo por IP, autenticado por conta; excedido → 429
   4. serializer          valida e sanitiza a entrada; inválida → 400
   5. services.py         regras de negócio, com trava no banco quando há corrida; conflito → 409
