@@ -581,6 +581,16 @@ no log (E-030, ver `docs/ASAAS.md`). Corpo sem
 `event`, ou sem `payment.id` e `payment.externalReference`, responde 400; token ausente ou
 diferente, 401.
 
+O `.env.example` não define `ASAAS_WEBHOOK_TOKEN`, então, logo depois do `cp .env.example .env`,
+o webhook responde 401 a tudo. Para testá-lo localmente, gere o token, grave no `.env` sem
+exibi-lo e recrie o contêiner da API para ele ler a variável nova (mesmo passo do
+[docs/ASAAS.md](docs/ASAAS.md#1-serviço-no-ar-token-do-webhook-e-conta-da-api)):
+
+```bash
+echo "ASAAS_WEBHOOK_TOKEN=$(python -c 'import secrets; print(secrets.token_urlsafe(32))')" >> .env
+docker compose up -d web
+```
+
 ```bash
 WEBHOOK_TOKEN=$(grep '^ASAAS_WEBHOOK_TOKEN=' .env | cut -d= -f2-)   # lê sem exibir
 curl -s -X POST http://localhost:8000/api/v1/webhooks/asaas/ \
