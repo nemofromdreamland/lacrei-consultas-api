@@ -1,10 +1,13 @@
 # Handoff · 007-entrega
 
-- **Agente e data/hora:** Claude Code (Opus 5.5) · 2026-12-14
-- **Branch e último commit:** `007-entrega` · commit `docs(roadmap): 007 concluída` (o último
-  antes do merge). Branch enviada à origin em 14/12/2026, com confirmação da pessoa responsável;
-  [PR #11](https://github.com/nemofromdreamland/lacrei-consultas-api/pull/11) aberto para a
-  `main`. O merge é da pessoa responsável.
+- **Agente e data/hora:** Claude Code (Opus 5.5) · 2026-12-14 (implementação) e 2026-12-17
+  (revisão, merge e esta atualização)
+- **Branch e último commit:** `007-entrega` · último commit `f910e3f` (`docs(entrega): handoff
+  com a revisão do PR #11 e a nota da T019`).
+  [PR #11](https://github.com/nemofromdreamland/lacrei-consultas-api/pull/11) **mesclado** na
+  `main` em 17/12/2026 pelo agente, com autorização da pessoa responsável só para este PR: merge
+  commit `4b1a08d`. A branch `007-entrega` foi mantida. Esta atualização vem da branch
+  `007-entrega-pos-merge`, porque a `main` não recebe commit direto.
 - **Concluído (IDs de tasks.md):** T001 a T021; T015 marcada por pedido da pessoa responsável,
   com as respostas dela (abaixo).
   - T001 `875dc93` ROADMAP "em implementação"; T002 `063a178` testes; T003 `f115697` rollback;
@@ -99,12 +102,23 @@
   - `d9ea5d9` readme: LGPD com a branch `_old_` do Neon e os clientes na Asaas (M-036). Na
     conferência, o nome enviado à Asaas é o nome social da pessoa atendida, não o de quem paga;
   - `1db1ddf` decisoes: E-034;
-  - este commit: a nota da T019 que dizia "sem E-033".
+  - `f910e3f` entrega: este registro e a nota da T019 que dizia "sem E-033".
   Nenhum achado tocou código, teste, config, CI ou dependência, nem as decisões sobre o E-028.
   Antes de cada commit: `ruff check`, `ruff format --check` e `test_transversal` (7 testes OK).
-- **Próxima tarefa:** nenhuma na 007. Falta o merge do PR #11 (autorizado ao agente em 17/12/2026); depois,
-  os passos de "Depois da 007-entrega" do `docs/ROADMAP.md` (deploy com o health no SHA do
-  merge, verificação como quem avalia, acesso de avaliação, e-mail até 18/12/2026, 23h59).
+- **Merge e deploy (17/12/2026), passo 1 de "Depois da 007-entrega" do `docs/ROADMAP.md`:**
+  - antes do merge, CI do PR verde em `f910e3f` (push e pull_request): lint, build e test com
+    "Ran 722 tests", OK e TOTAL 99%; `deploy` pulado; PR `OPEN` e `MERGEABLE`; a `main` não
+    tinha andado;
+  - `gh pr merge 11 --merge` → merge commit `4b1a08d7e3d2837192cb177f8ac3c410c4d8505c`;
+  - run 50160285941 do `ci.yml` na `main`: lint, test, build e **deploy verdes**;
+  - `GET https://lacrei-consultas-api.onrender.com/api/v1/health/` →
+    `{"status": "ok", "database": "ok", "environment": "production", "version":
+    "4b1a08d7e3d2837192cb177f8ac3c410c4d8505c"}`;
+  - marcado no corpo do PR #11 o item "Depois do merge: job `deploy` verde e health com o SHA do
+    merge".
+- **Próxima tarefa:** nenhuma na 007. Seguem os passos 2 em diante de "Depois da 007-entrega" do
+  `docs/ROADMAP.md`: verificação como quem avalia, acesso de quem avalia à produção e o e-mail
+  até 18/12/2026, 23h59 (Brasília). Correção que surgir entra por branch e PR.
 - **Estado de testes e lint:** `ruff check` e `ruff format --check` limpos; suíte inteira com
   cobertura na T018: 722 testes OK, 99%.
 - **Decisões tomadas que ainda não viraram ADR:** nenhuma (a da spec é o ADR 0040, já escrito).
