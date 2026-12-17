@@ -96,7 +96,7 @@ sequenceDiagram
     V->>S: dados validados (CPF/CNPJ só em memória)
     S->>B: trava a linha da consulta (select_for_update)
     S->>S: confere: consulta agendada, não iniciada, com conta de recebimento e sem cobrança ativa (senão 409)
-    S->>P: criar cliente, buscar órfã pela referência, criar cobrança (no máximo 10 s no total)
+    S->>P: criar cliente, buscar órfã pela referência, remover a órfã (se houver), criar cobrança (prazo de 10 s, conferido a cada chamada)
     alt falha, recusa ou prazo esgotado
         P-->>S: erro
         S-->>C: 502 payment_gateway_error, nada gravado
@@ -108,7 +108,11 @@ sequenceDiagram
 ```
 
 O prazo de 10 s começa depois da trava, para que a espera por outro pedido não consuma o tempo da
-Asaas. Uma restrição no banco garante uma cobrança ativa por consulta mesmo sem a trava (409).
+Asaas. Ele é conferido antes de cada chamada, e cada chamada recebe o que resta (no mínimo 1 s);
+um DNS lento ou uma resposta enviada aos poucos ainda podem passar dele (melhoria M-039 em
+[docs/DECISOES_E_ERROS.md](DECISOES_E_ERROS.md#melhorias-propostas)). A órfã é uma cobrança que a
+Asaas criou num pedido anterior cuja resposta não chegou; ela é removida antes da nova. Uma
+restrição no banco garante uma cobrança ativa por consulta mesmo sem a trava (409).
 
 Aviso da Asaas (`POST /api/v1/webhooks/asaas/`):
 
@@ -135,6 +139,11 @@ inofensivo):
 | `PAYMENT_OVERDUE` | `pendente` | `vencida` |
 | `PAYMENT_DELETED` | `pendente`, `vencida` | `cancelada` |
 | `PAYMENT_REFUNDED` | `paga` | `estornada` |
+
+Exceção: uma cobrança `vencida` paga quando a consulta já tem outra cobrança ativa não muda; o
+webhook responde 200 e registra um aviso no log, porque o dinheiro recebido precisa de estorno
+manual ([E-030](DECISOES_E_ERROS.md#e-030--pagamento-de-cobrança-vencida-já-substituída-derrubava-o-webhook-com-500),
+melhoria M-040).
 
 Detalhes, configuração do sandbox e testes à mão: [docs/ASAAS.md](ASAAS.md).
 
