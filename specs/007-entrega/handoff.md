@@ -15,9 +15,10 @@
     da seção de IA `40e9aaa`, `30132f4`, `68f881c` e `4ffc164`; T016 `01d9b5b`; T017 `2f32df9`
     bloco "Para quem avalia"; T018 `3871aed` conferências; T019 este commit (fechamento).
   - Fechamento (T019): o `README.md` tem todas as seções do contrato; `docs/DECISOES_E_ERROS.md`
-    tem o 0040 no índice, a M-045 e a seção "Uso de IA" apontando para o README; nenhum erro
-    novo na 007 (sem E-033); o `AGENTS.md` cita a 007 em "Stack e versões" e o
-    `docs/ARQUITETURA.md` em "Estrutura". Nada precisou de correção.
+    tem o 0040 no índice, a M-045 e a seção "Uso de IA" apontando para o README; o `AGENTS.md`
+    cita a 007 em "Stack e versões" e o `docs/ARQUITETURA.md` em "Estrutura". No fechamento,
+    nenhum erro novo; depois vieram o **E-033** (T021, converge) e o **E-034** (revisão do PR #11,
+    abaixo).
   - T021 (converge): E-033, "Seis rotas" em `docs/ARQUITETURA.md`.
 - **Em andamento (o que ficou pela metade e onde):** nada pela metade.
 - **Revisão da seção "Uso de IA e Refatoração" (T015, FR-006, R10): feita em 14/12/2026.** A
@@ -81,7 +82,27 @@
   âncoras de E-0xx em `docs/DECISOES_E_ERROS.md` também, e o `docs/ARQUITETURA.md` aparece com
   os diagramas Mermaid. CI do PR verde em `b5d3af4` (push e pull_request): lint, build, test com
   722 testes OK e cobertura de 99%; `deploy` pulado fora da `main`.
-- **Próxima tarefa:** nenhuma na 007. Falta o merge do PR #11 pela pessoa responsável; depois,
+- **Revisão do PR #11 (17/12/2026, Claude Code, Opus 5.5):** `/code-review high 11`, pedida pela
+  pessoa responsável, que autorizou nesta sessão o merge do PR #11 (exceção à regra "o merge é da
+  pessoa responsável", só para este PR). A `main` não tinha andado; o escopo do diff estava dentro
+  do permitido. 10 achados, todos de documentação, conferidos no código e corrigidos (registro:
+  **E-034**):
+  - `9778842` arquitetura: a `core` sem models/services; dependências entre apps pelos imports
+    reais (inclusive `conferir_banco` → `Profissional`);
+  - `252497e` arquitetura: 401 sem token vem da `IsAuthenticated`, não da autenticação;
+  - `ce41833` arquitetura: prazo de 10 s conferido por chamada (M-039), remoção da órfã e o
+    resultado `conflito` do webhook (E-030);
+  - `d56f402` readme: os 44 s do ensaio de rollback separados das 104 chamadas do monitor;
+  - `dccb8e1` readme: `APITestCase` simula a requisição sem servidor; 401 só nas rotas com token;
+  - `cef0733` readme e arquitetura: exclusão recusada por consulta agendada que ainda não
+    terminou (não só futura);
+  - `d9ea5d9` readme: LGPD com a branch `_old_` do Neon e os clientes na Asaas (M-036). Na
+    conferência, o nome enviado à Asaas é o nome social da pessoa atendida, não o de quem paga;
+  - `1db1ddf` decisoes: E-034;
+  - este commit: a nota da T019 que dizia "sem E-033".
+  Nenhum achado tocou código, teste, config, CI ou dependência, nem as decisões sobre o E-028.
+  Antes de cada commit: `ruff check`, `ruff format --check` e `test_transversal` (7 testes OK).
+- **Próxima tarefa:** nenhuma na 007. Falta o merge do PR #11 (autorizado ao agente em 17/12/2026); depois,
   os passos de "Depois da 007-entrega" do `docs/ROADMAP.md` (deploy com o health no SHA do
   merge, verificação como quem avalia, acesso de avaliação, e-mail até 18/12/2026, 23h59).
 - **Estado de testes e lint:** `ruff check` e `ruff format --check` limpos; suíte inteira com
