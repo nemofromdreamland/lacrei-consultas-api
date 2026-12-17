@@ -938,6 +938,10 @@ conformidade com a LGPD (Lei Geral de Proteção de Dados): descreve o que exist
 
 ### O que ainda não faz
 
+- Não há papéis nem dono por registro: toda conta autenticada lê e altera todos os cadastros,
+  consultas, contas de recebimento e cobranças. Só a equipe de operação cria contas (não há
+  cadastro público), o que limita quem entra, mas não o que cada conta vê (melhoria M-046 em
+  [docs/DECISOES_E_ERROS.md](docs/DECISOES_E_ERROS.md#melhorias-propostas)).
 - Não há política de retenção: cadastros inativos e consultas antigas ficam guardados sem prazo
   (melhorias M-012 e M-015 em [docs/DECISOES_E_ERROS.md](docs/DECISOES_E_ERROS.md#melhorias-propostas)).
 - A exclusão lógica mantém os dados de quem saiu; não existe exclusão definitiva pela API.
