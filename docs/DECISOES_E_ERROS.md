@@ -615,6 +615,23 @@ exata do Python.
   outro documento; ao resumir uma fonte, manter a ressalva dela.
 - **Origem:** Claude Code (textos da 007), encontrado pelo Claude Code no `/code-review` do PR #11
 
+### E-035 — Exemplo do webhook no README respondia 401 num clone limpo
+- **Data / spec:** 2026-12-17 · 007 (passo 2 de "Depois da 007-entrega" do `docs/ROADMAP.md`)
+- **Sintoma:** na verificação como quem avalia, num clone novo com `cp .env.example .env`, o
+  exemplo da seção "Webhook da Asaas" do README respondeu 401 `authentication_failed`, e o
+  comentário do exemplo promete `200 {"recebido": true}`. O `.env.example` traz
+  `ASAAS_WEBHOOK_TOKEN` comentado, e o `grep` do exemplo lia um token vazio.
+- **Causa raiz:** o passo de gerar o token e recriar o contêiner estava só no `docs/ASAAS.md`
+  (ciclo completo, passo 1); o exemplo do README foi resumido a partir dele sem esse passo. As
+  conferências da 006 e da 007 rodaram com um `.env` que já tinha o token.
+- **Correção:** o README ganhou, antes do exemplo, o comando que gera o token e grava no `.env`
+  sem exibi-lo, e o `docker compose up -d web` que recria o contêiner. Conferido no clone: com o
+  token, o webhook respondeu 200, a cobrança passou a `paga` e o evento repetido respondeu 200.
+- **Como evitar:** exemplo de README é conferido num clone limpo, só com o `.env.example`, não
+  no `.env` de quem desenvolve.
+- **Origem:** Claude Code (texto do README na 006), encontrado pelo Claude Code na verificação
+  como quem avalia
+
 ### Desvios do `tasks.md` na spec 002
 1. **Contrato `texto.md`:** citava "Este campo não pode ser em branco." como a mensagem do DRF
    para campo vazio, mas a tradução pt-BR do DRF 3.18 é "Este campo pode não estar em branco."
